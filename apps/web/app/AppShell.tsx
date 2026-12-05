@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   FileCheck2,
   FileText,
+  Globe,
   HandCoins,
   Landmark,
   LayoutDashboard,
@@ -49,6 +50,7 @@ const orderIcons = {
   'hotel-bookings': BedDouble,
   'flight-orders': Plane,
   'single-services': ReceiptText,
+  visas: FileText,
 };
 
 function orderMenuItem(type: (typeof orderNavigation)[number]['type']) {
@@ -119,6 +121,8 @@ const groups = [
       orderMenuItem('git-combos'),
       orderMenuItem('landtours'),
       orderMenuItem('single-services'),
+      orderMenuItem('visas'),
+      { label: 'Booking-Online', href: '/order-center?salesChannel=ONLINE', icon: Globe },
     ],
   },
   {

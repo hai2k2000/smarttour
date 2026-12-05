@@ -18,13 +18,16 @@ async function apiGet<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-export default async function OrderCenterPage() {
+export default async function OrderCenterPage({ searchParams }: { searchParams: Promise<{ salesChannel?: string }> }) {
+  const params = await searchParams;
+  const salesChannel = params.salesChannel === 'ONLINE' ? 'ONLINE' : undefined;
+  const query = salesChannel ? `&salesChannel=${salesChannel}` : '';
   const currentUser = await apiGet<PermissionUser | null>('/auth/me', null);
   const canViewOrders = hasPermission(currentUser, 'order.view');
   const canExportOrders = hasPermission(currentUser, 'order.export');
   const [dashboard, orders] = canViewOrders ? await Promise.all([
-    apiGet('/order-center/dashboard', emptyDashboard),
-    apiGet('/order-center?compact=true&take=100', []),
+    apiGet(`/order-center/dashboard${salesChannel ? `?salesChannel=${salesChannel}` : ''}`, emptyDashboard),
+    apiGet('/order-center?compact=true&take=100' + query, []),
   ]) : [emptyDashboard, []];
 
   return (
@@ -41,7 +44,7 @@ export default async function OrderCenterPage() {
       </header>
       <ServerPermissionNotice allowed={canViewOrders} label={'xem trung t\u00e2m \u0111\u01a1n h\u00e0ng'} missingPermissions={['order.view']} />
       {canViewOrders ? (
-        <OrderCenterClient initialDashboard={dashboard} initialOrders={orders} canExportOrders={canExportOrders} />
+        <OrderCenterClient initialDashboard={dashboard} initialOrders={orders} canExportOrders={canExportOrders} initialSalesChannel={salesChannel || ''} />
       ) : null}
     </section>
   );

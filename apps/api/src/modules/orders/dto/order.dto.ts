@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { OrderCostStatus, OrderServiceStatus, OrderStatus } from '@prisma/client';
+import { FlightTicketStatus, OrderCostStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
@@ -28,6 +28,10 @@ export class ListOrdersQueryDto {
   @IsInt({ message: 'Số đơn hàng mỗi trang phải là số nguyên' })
   @Min(1, { message: 'Số đơn hàng mỗi trang phải lớn hơn 0' })
   @Max(MAX_ORDERS_TAKE, { message: `Số đơn hàng mỗi trang không được vượt quá ${MAX_ORDERS_TAKE}` })
+  @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;
+  @ApiPropertyOptional({ enum: SalesChannel }) @IsOptional() @IsEnum(SalesChannel) salesChannel?: SalesChannel;
+  @ApiPropertyOptional({ enum: FlightTicketStatus }) @IsOptional() @IsEnum(FlightTicketStatus) ticketStatus?: FlightTicketStatus;
+
   take?: number;
 }
 
@@ -116,9 +120,12 @@ class OrderTermDto {
 }
 
 export class CreateOrderDto {
+  @ApiPropertyOptional({ enum: SalesChannel }) @IsOptional() @IsEnum(SalesChannel) salesChannel?: SalesChannel;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(CODE_MAX) systemCode!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) tourCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) holdCode?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketType?: string;
+  @ApiPropertyOptional({ enum: FlightTicketStatus }) @IsOptional() @IsEnum(FlightTicketStatus) ticketStatus?: FlightTicketStatus;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(NAME_MAX) name!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) route?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) marketGroup?: string;
@@ -159,6 +166,12 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() allowOverbooking?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsDateString() receiveDeadline?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() closeDeadline?: string;
+  @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) visaCountry?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) visaType?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() visaSubmittedAt?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) visaProcessingDays?: number;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() visaReturnDate?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) paidAmount?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) paidCost?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() commission?: number;

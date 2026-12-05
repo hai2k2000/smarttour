@@ -3400,3 +3400,9 @@
   - Supplier payment request submit now locks request-linked OperationForm rows before re-reading detail and checking cancelled-form guards, preventing stale REQUESTED transitions after a concurrent form cancel.
   - Verification passed: `node scripts/test-operation-payment-item-form-lock-contract.js`, `node scripts/test-phase1-operation-payment-request-concurrency-contract.js`, `node scripts/test-operation-service-supplier-lock-contract.js`, `node scripts/test-operation-form-booking-lock-contract.js`, `bash scripts/test-operations-controller-contract.sh`, `bash scripts/test-operations-service-flows.sh`, `npm run lint --workspace @smarttour/api`, and `npm run build --workspace @smarttour/api`.
   - Deploy verification passed on the VPS: Docker API rebuild/restart and `npm run ops:health` with HEALTHCHECK_OK.
+## 2026-12-05
+- Added VISA_ORDER and VisaStatus with submission/processing/return fields across schema, API, quotation conversion, order center, and web order shell.
+- Verification: Prisma validate with temporary DATABASE_URL and all requested contract tests passed. Prisma generate was blocked by restricted network; API build is blocked by unavailable generated Prisma Client.
+
+
+- 2026-12-05: Task 3 sales channel implementation added; contract and full validation pending.

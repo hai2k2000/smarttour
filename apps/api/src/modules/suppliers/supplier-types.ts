@@ -66,7 +66,7 @@ export const SUPPLIER_TYPE_METADATA_FIELDS: Record<TypedSupplierRoute, Readonly<
     regions: 'text', dailyRate: 'number',
   },
   'series-tickets': {
-    seriesCode: 'text', route: 'text', depositDeadline: 'date', nameDeadline: 'date', fullPaymentDeadline: 'date',
+    seriesCode: 'text', route: 'text', pnrCode: 'text', market: 'text', departureDate: 'date', depositDeadline: 'date', nameDeadline: 'date', fullPaymentDeadline: 'date',
   },
 };
 

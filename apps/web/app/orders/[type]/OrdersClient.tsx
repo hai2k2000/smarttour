@@ -19,6 +19,14 @@ type OrderSummary = {
   id: string;
   systemCode: string;
   tourCode: string | null;
+  holdCode?: string | null;
+  ticketType?: string | null;
+  ticketStatus?: string | null;
+  bookingDate?: string | null;
+  visaStatus?: string | null;
+  visaSubmittedAt?: string | null;
+  visaProcessingDays?: number | null;
+  visaReturnDate?: string | null;
   name: string;
   customerName: string | null;
   customerPhone: string | null;
@@ -31,6 +39,7 @@ type OrderSummary = {
   paidCost: string;
   remainingCost: string;
   profit: string;
+  commissionStatus?: string;
   status: string;
   costStatus: string;
   _count?: { members: number; salesItems: number; operationItems: number };
@@ -106,6 +115,7 @@ const orderSchema = z.object({
   route: z.string().default(''),
   marketGroup: z.string().default('Khác'),
   bookingDate: z.string().default(''),
+  salesChannel: z.enum(['ONLINE', 'OFFLINE']).default('OFFLINE'),
   paymentDate: z.string().default(''),
   startDate: z.string().default(''),
   endDate: z.string().default(''),
@@ -139,6 +149,14 @@ const orderSchema = z.object({
   allowOverbooking: z.boolean().default(false),
   receiveDeadline: z.string().default(''),
   closeDeadline: z.string().default(''),
+  visaStatus: z.string().default('NEW'),
+  ticketType: z.string().default(''),
+  ticketStatus: z.string().default('HOLDING'),
+  visaCountry: z.string().default(''),
+  visaType: z.string().default(''),
+  visaSubmittedAt: z.string().default(''),
+  visaProcessingDays: z.coerce.number().min(0).default(0),
+  visaReturnDate: z.string().default(''),
   paidAmount: z.coerce.number().min(0, 'S\u1ed1 ti\u1ec1n \u0111\u00e3 thu kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0),
   paidCost: z.coerce.number().min(0, 'S\u1ed1 ti\u1ec1n \u0111\u00e3 chi kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0),
   commission: z.coerce.number().default(0),
@@ -181,6 +199,7 @@ function makeDefaultValues(): OrderForm {
     route: '',
     marketGroup: 'Khác',
     bookingDate: '',
+    salesChannel: 'OFFLINE',
     paymentDate: '',
     startDate: '',
     endDate: '',
@@ -214,6 +233,7 @@ function makeDefaultValues(): OrderForm {
     allowOverbooking: false,
     receiveDeadline: '',
     closeDeadline: '',
+    visaStatus: 'NEW', ticketType: '', ticketStatus: 'HOLDING', visaCountry: '', visaType: '', visaSubmittedAt: '', visaProcessingDays: 0, visaReturnDate: '',
     paidAmount: 0,
     paidCost: 0,
     commission: 0,
@@ -331,6 +351,7 @@ function mapOrderToForm(order: any): OrderForm {
     createdDate: dateOnly(order.createdDate),
     receiveDeadline: dateTimeLocal(order.receiveDeadline),
     closeDeadline: dateTimeLocal(order.closeDeadline),
+    visaSubmittedAt: dateOnly(order.visaSubmittedAt), visaReturnDate: dateOnly(order.visaReturnDate),
     salesItems: Array.isArray(order.salesItems) && order.salesItems.length ? order.salesItems.map((i: any) => ({ ...emptySales, ...i, quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), unitPrice: safeNumber(i.unitPrice), vat: safeNumber(i.vat) })) : [{ ...emptySales }],
     operationItems: Array.isArray(order.operationItems) && order.operationItems.length ? order.operationItems.map((i: any) => ({ ...emptyOperation, ...i, serviceDate: dateOnly(i.serviceDate), quantity: safeNumber(i.quantity ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyOperation }],
     members: Array.isArray(order.members) && order.members.length ? order.members.map((i: any) => ({ ...emptyMember, ...i, birthday: dateOnly(i.birthday), issuedDate: dateOnly(i.issuedDate) })) : [{ ...emptyMember }],
@@ -389,6 +410,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const [originalStatus, setOriginalStatus] = useState('');
   const [activeStep, setActiveStep] = useState(0);
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const isFlightOrder = type === 'flight-orders';
   const [message, setMessage] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [financeOrder, setFinanceOrder] = useState<OrderFinanceOrder | null>(null);
@@ -417,6 +440,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   }, [orders, query]);
   const currentStatus = String(values.status || '');
   const isHotelBooking = type === 'hotel-bookings';
+  const isVisaOrder = type === 'visas';
   const showBookingInfo = isHotelBooking ? activeStep === 0 : activeStep === 1;
   const showHotelPricing = isHotelBooking && activeStep === 1;
   const showMembers = isHotelBooking ? activeStep === 2 : activeStep === 1;
@@ -434,6 +458,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     data: filtered,
     columns: useMemo(() => {
       const helper = createColumnHelper<OrderSummary>();
+      if (isVisaOrder) return [helper.display({ id: 'code', header: 'Mã hệ thống', cell: ({ row }) => row.original.systemCode }), helper.accessor('name', { header: 'Tên đơn' }), helper.display({ id: 'customer', header: 'Khách hàng', cell: ({ row }) => row.original.customerName || '-' }), helper.display({ id: 'bookingDate', header: 'Ngày nhận', cell: ({ row }) => dateOnly(row.original.bookingDate) || '-' }), helper.display({ id: 'revenue', header: 'Phần thu', cell: ({ row }) => money(row.original.totalRevenue) }), helper.display({ id: 'cost', header: 'Phần chi', cell: ({ row }) => money(row.original.totalCost) }), helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }), helper.display({ id: 'visaSubmittedAt', header: 'Ngày nộp/lăn tay', cell: ({ row }) => dateOnly(row.original.visaSubmittedAt) || '-' }), helper.display({ id: 'visaProcessingDays', header: 'TG xét duyệt', cell: ({ row }) => row.original.visaProcessingDays ? row.original.visaProcessingDays + ' ngày' : '-' }), helper.display({ id: 'visaReturnDate', header: 'Ngày trả', cell: ({ row }) => dateOnly(row.original.visaReturnDate) || '-' }), helper.display({ id: 'visaStatus', header: 'Trạng thái visa', cell: ({ row }) => <span className={statusClass(row.original.visaStatus || '')}>{viStatus(row.original.visaStatus)}</span> }), helper.display({ id: 'commissionStatus', header: 'Chốt hoa hồng', cell: ({ row }) => viStatus(row.original.commissionStatus) }), helper.display({ id: 'actions', header: 'Thao tác', cell: ({ row }) => <button type="button" onClick={() => loadOrder(row.original.id)}>Xem</button> })];
+      if (isFlightOrder) return [helper.display({ id: 'code', header: 'Mã đơn', cell: ({ row }) => row.original.systemCode }), helper.accessor('name', { header: 'Đơn hàng' }), helper.display({ id: 'holdCode', header: 'Mã PNR', cell: ({ row }) => row.original.holdCode || '-' }), helper.display({ id: 'dates', header: 'Lịch khởi hành', cell: ({ row }) => dateOnly(row.original.startDate) + ' ? ' + dateOnly(row.original.endDate) }), helper.display({ id: 'ticketType', header: 'Loại vé', cell: ({ row }) => row.original.ticketType || '-' }), helper.display({ id: 'customer', header: 'Khách hàng', cell: ({ row }) => row.original.customerName || '-' }), helper.display({ id: 'revenue', header: 'Phần thu', cell: ({ row }) => money(row.original.totalRevenue) }), helper.display({ id: 'cost', header: 'Phần chi', cell: ({ row }) => money(row.original.totalCost) }), helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }), helper.display({ id: 'ticketStatus', header: 'Trạng thái vé', cell: ({ row }) => <span className={statusClass(row.original.ticketStatus || '')}>{viStatus(row.original.ticketStatus)}</span> }), helper.display({ id: 'commissionStatus', header: 'Chốt hoa hồng', cell: ({ row }) => viStatus(row.original.commissionStatus) }), helper.display({ id: 'actions', header: 'Thao tác', cell: ({ row }) => <button type="button" onClick={() => loadOrder(row.original.id)}>Xem</button> })];
       return [
         helper.display({ id: 'code', header: 'Mã đơn', cell: ({ row }) => <div className="orderCellStack"><strong>{row.original.systemCode}</strong><span className="mutedText">{row.original.tourCode || '-'}</span></div> }),
         helper.accessor('name', { header: config.nameLabel, cell: (info) => <strong>{info.getValue()}</strong> }),
@@ -461,7 +487,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     setFinanceOrder(null);
     reset(makeDefaultValues());
   }, [permissionsReady, canViewOrders, reset]);
-  async function reload(search = '') {
+  useEffect(() => { if (permissionsReady && canViewOrders && (isVisaOrder || isFlightOrder)) void reload(query); }, [statusFilter]);
+    async function reload(search = '') {
     if (!permissionsReady || !canViewOrders) {
       setOrders([]);
       setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n xem \u0111\u01a1n h\u00e0ng.');
@@ -470,6 +497,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     const params = new URLSearchParams();
     params.set('take', '100');
     if (search.trim()) params.set('search', search.trim());
+    if (isVisaOrder && statusFilter) params.set('visaStatus', statusFilter);
+    if (isFlightOrder && statusFilter) params.set('ticketStatus', statusFilter);
     const suffix = `?${params.toString()}`;
     const response = await authFetch(`${browserApiBase()}/api/orders/${type}${suffix}`, { cache: 'no-store', headers: authHeaders() });
     if (response.ok) setOrders(await response.json());
@@ -644,7 +673,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
         </section>
         <div className="hotelFormActions"><button type="button" className="secondaryButton" disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Trước</button><button type="button" className="secondaryButton" disabled={activeStep >= lastStep} onClick={() => setActiveStep((step) => Math.min(lastStep, step + 1))}>Tiếp</button><button type="submit" disabled={!canEdit}><Save size={17}/> Lưu</button><OrderDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><button type="button" className="secondaryButton" disabled={!canUseOrderAction || !canManageOrders} onClick={() => action('copy')}><Copy size={17}/> Sao chép</button><button type="button" className="secondaryButton" disabled={!canSettle} onClick={() => action('settle')}><Lock size={17}/> Chốt quyết toán</button><button type="button" className="secondaryButton" disabled={!canUnlock} onClick={unlockSettlement}><LockOpen size={17}/> Mở khóa</button><button type="button" className="dangerButton" onClick={closeForm}><X size={17}/> Đóng</button></div>
       </form>{financeOrder ? <OrderFinancePanel order={financeOrder} /> : null}</div></div> : null}
-      <section className="panel listPanel"><div className="sectionHeader orderListHeader"><h2>Danh sách {config.shortTitle}</h2><button type="button" className="secondaryButton iconTextButton" disabled={!canManageOrders} onClick={openCreate}><Plus size={16}/> Thêm mới</button><label className="searchBox"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Tìm mã, tên, số điện thoại..." /></label></div><div className="fitTableWrap compactListTableWrap"><table className="fitTable orderListTable compactListTable"><thead>{table.getHeaderGroups().map((group)=><tr key={group.id}>{group.headers.map((header)=><th key={header.id}>{flexRender(header.column.columnDef.header,header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map((row)=><tr key={row.id}>{row.getVisibleCells().map((cell)=><td key={cell.id}>{flexRender(cell.column.columnDef.cell,cell.getContext())}</td>)}</tr>)}{table.getRowModel().rows.length === 0 ? <tr><td colSpan={orderListColumnCount} className="orderListEmptyCell"><div className="tableEmptyState">Không có đơn hàng phù hợp.</div></td></tr> : null}</tbody></table></div></section>
+      <section className="panel listPanel"><div className="sectionHeader orderListHeader"><h2>Danh sách {config.shortTitle}</h2><button type="button" className="secondaryButton iconTextButton" disabled={!canManageOrders} onClick={openCreate}><Plus size={16}/> Thêm mới</button>{(isVisaOrder || isFlightOrder) ? <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Tất cả trạng thái</option>{(isVisaOrder ? ['NEW','RECEIVED','PROCESSING','SUBMITTED','SUPPLEMENT_REQUIRED','AWAITING_RESULT','APPROVED','REJECTED','WITHDRAWN','CANCELLED'] : ['HOLDING','ISSUED','CHANGED','REFUNDED','CANCELLED']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select> : null}<label className="searchBox"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Tìm mã, tên, số điện thoại..." /></label></div><div className="fitTableWrap compactListTableWrap"><table className="fitTable orderListTable compactListTable"><thead>{table.getHeaderGroups().map((group)=><tr key={group.id}>{group.headers.map((header)=><th key={header.id}>{flexRender(header.column.columnDef.header,header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map((row)=><tr key={row.id}>{row.getVisibleCells().map((cell)=><td key={cell.id}>{flexRender(cell.column.columnDef.cell,cell.getContext())}</td>)}</tr>)}{table.getRowModel().rows.length === 0 ? <tr><td colSpan={orderListColumnCount} className="orderListEmptyCell"><div className="tableEmptyState">Không có đơn hàng phù hợp.</div></td></tr> : null}</tbody></table></div></section>
         </>
       ) : null}
     </div>
