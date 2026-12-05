@@ -22,6 +22,8 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-05 Added VISA_ORDER order type: Prisma enum/migration, visa fields/status logging, quotation conversion, order-center filtering, and shared Visa order UI/menu/labels. Contract tests pass; Prisma generate/build remain blocked by missing local Prisma engine/network.
 ## Latest Session Notes
 
+- 2026-12-06 Sales-screen review fixes on `fix/sales-review-items`: receipt drafting from payment reminders, installment cap, feedback duplicate guard, staff picker endpoint/UI, KPI targeted rates, supplier category display labels. Not deployed.
+
 - Luutru public endpoint candidate:
   - The existing SmartTour Nginx edge joins only the external `luutru_frontend` network and proxies `luutru.aitour.io.vn` through runtime Docker DNS without opening a new host port or coupling SmartTour startup to Luutru availability.
   - A separate ECDSA Let's Encrypt lineage isolates Luutru TLS from the `aitour.io.vn` certificate; public OpenAPI/docs are blocked and login/API routes retain dedicated rate limits.

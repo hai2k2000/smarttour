@@ -2,6 +2,7 @@
 import { Loader2, Search, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
+import { useStaffNames } from '../StaffSelect';
 
 export type Campaign = { id: string; code: string; name: string };
 type Lead = {
@@ -40,7 +41,8 @@ export default function LeadAssignmentClient({ campaigns, canManage }: Props) {
   const [total, setTotal] = useState(0);
   const [conversion, setConversion] = useState<Conversion>(emptyConversion);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [owners, setOwners] = useState('');
+  const staffNames = useStaffNames();
+  const [owners, setOwners] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -93,7 +95,9 @@ export default function LeadAssignmentClient({ campaigns, canManage }: Props) {
   const allSelected = leads.length > 0 && leads.every((lead) => selected.has(lead.id));
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(leads.map((lead) => lead.id)));
 
-  const ownerList = owners.split(',').map((owner) => owner.trim()).filter(Boolean);
+  // Keep the staff-list order so the split is predictable.
+  const ownerList = staffNames.filter((name) => owners.includes(name));
+  const toggleOwner = (name: string) => setOwners((current) => (current.includes(name) ? current.filter((item) => item !== name) : [...current, name]));
 
   const assign = async () => {
     const ids = leads.filter((lead) => selected.has(lead.id)).map((lead) => lead.id);
@@ -172,18 +176,29 @@ export default function LeadAssignmentClient({ campaigns, canManage }: Props) {
 
       {canManage ? (
         <section className="panel filterPanel">
+          <fieldset style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
+            <legend>Chia cho</legend>
+            {staffNames.length ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px' }}>
+                {staffNames.map((name) => (
+                  <label key={name} style={{ display: 'inline-flex', flexDirection: 'row', alignItems: 'center', gap: 6, fontWeight: 400, whiteSpace: 'nowrap' }}>
+                    <input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={ownerList.includes(name)} onChange={() => toggleOwner(name)} />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p>Chưa tải được danh sách nhân viên.</p>
+            )}
+          </fieldset>
           <div className="filterGrid">
-            <label>
-              Chia cho
-              <input placeholder="Tên nhân viên, cách nhau bằng dấu phẩy" value={owners} onChange={(event) => setOwners(event.target.value)} />
-            </label>
             <label>
               Ghi chú
               <input value={note} onChange={(event) => setNote(event.target.value)} />
             </label>
           </div>
           <p>
-            Nhập nhiều nhân viên để chia đều các khách đang chọn theo thứ tự trong bảng.
+            Chọn nhiều nhân viên để chia đều các khách đang chọn theo thứ tự trong bảng.
             {selected.size && ownerList.length
               ? ' Dự kiến: ' + splitEvenly([...selected], ownerList).map((part) => `${part.owner} ${part.items.length}`).join(', ') + '.'
               : ''}

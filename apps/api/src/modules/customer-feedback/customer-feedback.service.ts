@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FeedbackStatus, OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { BulkCustomerFeedbackDto, CreateCustomerFeedbackDto, CustomerFeedbackQueryDto, UpdateCustomerFeedbackDto } from './dto/customer-feedback.dto';
+import { sameFeedbackPerson } from './feedback-person';
 
 @Injectable()
 export class CustomerFeedbackService {
@@ -80,6 +81,8 @@ export class CustomerFeedbackService {
   private actor(user?: RequestUser) { return user?.name || user?.email || user?.username || user?.id; }
   async create(dto: CreateCustomerFeedbackDto, user?: RequestUser) {
     const order = await this.getOrder(dto.orderId, user); const score = dto.score ?? null;
+    const existing = await this.prisma.orderFeedback.findMany({ where: { orderId: order.id }, select: { phone: true, memberName: true } });
+    if (existing.some(feedback => sameFeedbackPerson(feedback, dto))) throw new ConflictException('Khách này đã có phản hồi cho đơn hàng này');
     const row = await this.prisma.orderFeedback.create({
       data: { ...dto, customerId: dto.customerId ?? order.customerId, score,
         status: score === null ? FeedbackStatus.PENDING : FeedbackStatus.RATED,
@@ -94,12 +97,15 @@ export class CustomerFeedbackService {
   }
   async bulk(dto: BulkCustomerFeedbackDto, user?: RequestUser) {
     const order = await this.getOrder(dto.orderId, user);
+    const existing = await this.prisma.orderFeedback.findMany({ where: { orderId: order.id }, select: { phone: true, memberName: true } });
+    const accepted: typeof dto.members = [];
+    for (const member of dto.members) if (!existing.some(feedback => sameFeedbackPerson(feedback, member)) && !accepted.some(previous => sameFeedbackPerson(previous, member))) accepted.push(member);
     const rows = await this.prisma.orderFeedback.createMany({
-      data: dto.members.map(member => ({ orderId: order.id, customerId: order.customerId, memberName: member.memberName,
+      data: accepted.map(member => ({ orderId: order.id, customerId: order.customerId, memberName: member.memberName,
         phone: member.phone, status: FeedbackStatus.PENDING, createdBy: this.actor(user) })),
     });
     await this.prisma.orderLog.create({ data: { orderId: order.id, userId: user?.id, action: 'CUSTOMER_FEEDBACK', newValue: { bulkCount: rows.count } } });
-    return { count: rows.count };
+    return { count: rows.count, skipped: dto.members.length - rows.count };
   }
   async update(id: string, dto: UpdateCustomerFeedbackDto, user?: RequestUser) {
     const current = await this.prisma.orderFeedback.findFirst({ where: { id, order: this.orderWhere(user) } });

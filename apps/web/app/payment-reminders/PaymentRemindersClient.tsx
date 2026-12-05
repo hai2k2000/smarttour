@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { authFetch, authHeaders } from '../authFetch';
 import { orderRouteByType } from '../orders/order-config';
+import { StaffSelect } from '../StaffSelect';
 
 type Order = { id: string; systemCode: string; name: string; customerName?: string | null };
 type Row = { id: string; label: string; amount: string; dueAt: string; status: string; level: string | null; overdueDays: number; owner: string | null; note: string | null; order: Order & {
@@ -17,6 +18,15 @@ const statusLabels: Record<string, string> = { WAITING: 'Chờ thu', REMINDED: '
 const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN');
 
 const dateOnly = (value: string) => value.slice(0, 10).split('-').reverse().join('/');
+
+async function errorMessage(response: Response, fallback: string) {
+  try {
+    const body = (await response.json()) as { message?: string | string[] };
+    return Array.isArray(body.message) ? body.message.join('; ') : body.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 
 function ReminderForm({ value, editing, selectedOrder, onSelectOrder, onClearOrder, onChange, onSave, onCancel }: { value: FormValue; editing: boolean; selectedOrder: Order | null;
@@ -48,7 +58,7 @@ onClick={() => { onChange('orderId', ''); onClearOrder(); }}>Bỏ chọn</button
 </label>
 <label>Hạn thu<input type="date" value={value.dueAt} onChange={event => onChange('dueAt', event.target.value)} />
 </label>
-<label>NV phụ trách<input value={value.owner} onChange={event => onChange('owner', event.target.value)} />
+<label>NV phụ trách<StaffSelect value={value.owner} onChange={next => onChange('owner', next)} />
 </label>
 <label>Ghi chú<input value={value.note} onChange={event => onChange('note', event.target.value)} />
 </label>
@@ -80,16 +90,21 @@ export default function PaymentRemindersClient({ initialData, canAdjust, canExpo
  const response = await authFetch('/api/payment-reminders?' + params, { headers: authHeaders() });
  if (!response.ok) throw new Error('Không tải được dữ liệu nhắc nợ.');
  setData(await response.json()); } catch (error) { setMessage(error instanceof Error ? error.message : 'Có lỗi xảy ra.'); } finally { setLoading(false); } }
-  async function action(id: string, next: string) { await authFetch('/api/payment-reminders/' + id, { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+  async function action(id: string, next: string) { setMessage('');
+ const response = await authFetch('/api/payment-reminders/' + id, { method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
 body: JSON.stringify({ status: next }) });
+ if (!response.ok) { setMessage(await errorMessage(response, 'Không cập nhật được đợt thanh toán.')); return; }
+ const result = (await response.json()) as { receipt?: { receiptCode: string }; receiptError?: string };
+ if (result.receipt) setMessage(`Đã ghi nhận đã thu và tạo phiếu thu nháp ${result.receipt.receiptCode}, chờ kế toán duyệt ở Tài chính.`);
+ else if (result.receiptError) setMessage(`Đã ghi nhận đã thu nhưng chưa tạo được phiếu thu: ${result.receiptError}. Vui lòng lập phiếu thu ở Tài chính.`);
  await load(); }
   async function remove(row: Row) { if (!window.confirm('Xoá đợt thanh toán này?')) return;
  await authFetch('/api/payment-reminders/' + row.id, { method: 'DELETE', headers: authHeaders() });
  await load(); }
   async function save() { const response = await authFetch(editing ? '/api/payment-reminders/' + editing.id : '/api/payment-reminders', { method: editing ? 'PATCH' : 'POST', headers: {
 ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
- if (!response.ok) { setMessage('Không lưu được đợt thanh toán.');
- return; } setFormOpen(false);
+ if (!response.ok) { setMessage(await errorMessage(response, 'Không lưu được đợt thanh toán.'));
+ return; } setMessage(''); setFormOpen(false);
  setEditing(null);
  await load(); }
   function edit(row: Row) { setEditing(row);
@@ -111,7 +126,7 @@ load(); }}><span>{levelLabels[key]}</span>
 <label>Trạng thái<select value={status} onChange={event => setStatus(event.target.value)}><option value="">Tất cả</option>{Object.entries(statusLabels).map(([key, label]) => <option
 key={key} value={key}>{label}</option>)}</select>
 </label>
-<label>NV phụ trách<input value={owner} onChange={event => setOwner(event.target.value)} />
+<label>NV phụ trách<StaffSelect value={owner} onChange={setOwner} emptyLabel="Tất cả" />
 </label>
 <label>Tìm mã đơn, tên khách, SĐT<input value={search} onChange={event => setSearch(event.target.value)} />
 </label>
@@ -138,7 +153,8 @@ className="panel listPanel">
 <td>{row.owner || row.order.operatorOwner || '-'}</td>
 <td>{row.note || '-'}</td>
 <td>{canAdjust ? <><button onClick={() => void action(row.id, 'REMINDED')}>Đã nhắc</button>
-<button onClick={() => void action(row.id, 'PAID')}>Đã thu</button>
+{row.status !== 'PAID' ? <button onClick={() => {
+ if (window.confirm(`Ghi nhận đã thu ${money(row.amount)} đ và tạo phiếu thu nháp?`)) void action(row.id, 'PAID'); }}>Đã thu</button> : null}
 <button onClick={() => edit(row)}>Sửa</button>
 <button onClick={() => void remove(row)}>Xoá</button>
 </> : null}</td>

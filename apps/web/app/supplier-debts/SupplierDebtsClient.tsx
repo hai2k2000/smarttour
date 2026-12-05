@@ -3,6 +3,7 @@ import { Download, Loader2, Search, X } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { authFetch, authHeaders } from '../authFetch';
 import { orderRouteByType } from '../orders/order-config';
+import { supplierCategoryLabel } from '../supplierCategoryLabel';
 
 type DebtAging = {
   current: number;
@@ -225,7 +226,7 @@ export default function SupplierDebtsClient({ initialData, categories, canExport
             Loại nhà cung cấp
             <select value={filters.categoryId || ''} onChange={(event) => setFilter('categoryId', event.target.value)}>
               <option value="">Tất cả</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+              {categories.map((category) => <option key={category.id} value={category.id}>{supplierCategoryLabel(category.name)}</option>)}
             </select>
           </label>
           <label>
@@ -279,7 +280,7 @@ export default function SupplierDebtsClient({ initialData, categories, canExport
                       <br />
                       {row.phone || '-'}
                     </td>
-                    <td>{row.categoryName || '-'}</td>
+                    <td>{row.categoryName ? supplierCategoryLabel(row.categoryName) : '-'}</td>
                     <td>{row.province || '-'}</td>
                     <td>{money(row.debitTotal)}</td>
                     <td>{money(row.creditTotal)}</td>
