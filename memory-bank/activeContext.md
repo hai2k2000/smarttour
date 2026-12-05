@@ -3956,3 +3956,11 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-05: Rewrote customer debts page/client with Vietnamese labels, service-type filter, formatted dates, API error/loading handling, debt empty state, and contract assertions.
 
 - 2026-12-05: Task 7 customer feedback schema/API/UI added; validation pending.
+
+- 2026-12-05 Added departure schedule API and web screen without schema changes.
+
+- 2026-12-05: Added supplier payment schedule API, CSV export, SSR dashboard, deep-link voucher opening, menu entry, and contract test.
+
+- 2026-12-05 Task 10: added supplier debt category/province filters, supplier CSV/XLSX export, and API contract coverage. No schema or web changes.
+
+- 2026-12-05 Task 11: added guide calendar API contract, conflict helper, and API-only tests.

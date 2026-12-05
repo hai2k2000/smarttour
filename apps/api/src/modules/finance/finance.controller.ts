@@ -327,6 +327,18 @@ export class FinanceController {
     return this.ledgerService.supplierDebt(query as Record<string, string>, request.user);
   }
 
+  @Get('debt/suppliers/export')
+  @RequirePermissions('finance.debt.view', 'finance.payment.export')
+  async exportSupplierDebt(@Query() query: FinanceQueryDto, @Req() request: { user?: RequestUser }, @Res({ passthrough: true }) response: ServerResponse) {
+    const csv = await this.ledgerService.exportSupplierDebt(query as Record<string, string>, request.user);
+    if (query.format === 'xlsx') {
+      this.setExportHeaders(response, XLSX_MIME, 'smarttour-supplier-debts.xlsx');
+      return new StreamableFile(csvToXlsxWorkbook('supplier-debts', csv));
+    }
+    this.setExportHeaders(response, 'text/csv; charset=utf-8', 'smarttour-supplier-debts.csv');
+    return csv;
+  }
+
   @Post('debt/suppliers/:supplierId/adjustments')
   @RequirePermissions('finance.debt.adjust')
   createSupplierDebtAdjustment(@Param('supplierId') supplierId: string, @Body() dto: FinanceDebtAdjustmentDto, @Req() request: { user?: RequestUser }) {

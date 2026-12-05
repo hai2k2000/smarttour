@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { ServerResponse } from 'http';
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
-import { AddOperationVoucherPaymentDto, CreateOperationVoucherDto, ListOperationVouchersQueryDto, UpdateOperationVoucherDto } from './dto/operation-voucher.dto';
+import { AddOperationVoucherPaymentDto, CreateOperationVoucherDto, ListOperationVouchersQueryDto, PaymentScheduleQueryDto, UpdateOperationVoucherDto } from './dto/operation-voucher.dto';
 import { OperationVouchersService } from './operation-vouchers.service';
 
 @ApiTags('operation-vouchers')
@@ -14,6 +15,25 @@ export class OperationVouchersController {
   @Get()
   list(@Query() query: ListOperationVouchersQueryDto, @Req() request?: { user?: RequestUser }) {
     return this.service.list(query.search, query.status, request?.user, query.take ?? query.limit, query.skip ?? query.offset);
+  }
+
+  @Get('payment-schedule')
+  @RequirePermissions('finance.payment.view')
+  paymentSchedule(@Query() query: PaymentScheduleQueryDto, @Req() request?: { user?: RequestUser }) {
+    return this.service.paymentSchedule(query, request?.user);
+  }
+
+  @Get('payment-schedule/export')
+  @RequirePermissions('finance.payment.view', 'order.export')
+  async paymentScheduleExport(
+    @Query() query: PaymentScheduleQueryDto,
+    @Req() request: { user?: RequestUser } | undefined,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ) {
+    const csv = await this.service.paymentScheduleExport(query, request?.user);
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader('Content-Disposition', 'attachment; filename="smarttour-supplier-payment-schedule.csv"');
+    return csv;
   }
 
   @Get(':id')

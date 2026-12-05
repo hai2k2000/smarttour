@@ -5,6 +5,8 @@ import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataSco
 import { FilesService } from '../files/files.service';
 import { normalizeListSearch } from '../list-search';
 import { CreateTourGuideDto, DEFAULT_TOUR_GUIDES_TAKE, ListTourGuidesQueryDto, MAX_TOUR_GUIDES_TAKE, UpdateTourGuideDto } from './dto/tour-guide.dto';
+import { GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
+import { findScheduleConflicts } from './guide-schedule-conflicts';
 
 const GUIDE_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 const GUIDE_SCHEDULE_STATUSES = ['AVAILABLE', 'BUSY', 'CONFIRMED', 'OPERATING', 'COMPLETED', 'CANCELLED'] as const;
@@ -35,6 +37,21 @@ export class TourGuidesService {
     if (!searchText) return rows;
     const needle = this.normalizeSearchText(searchText);
     return rows.filter((item) => this.guideSearchValues(item).some((value) => this.normalizeSearchText(value).includes(needle))).slice(0, take);
+  }
+
+  async schedules(query: GuideScheduleCalendarQueryDto, user?: RequestUser) {
+    // from/to are Vietnam calendar days (YYYY-MM-DD); `to` is inclusive, so the window ends at the next VN midnight.
+    const offset = VIETNAM_TIMEZONE_OFFSET_MINUTES * 60000;
+    const vnDay = (value: string) => new Date(Date.parse(value.slice(0, 10) + 'T00:00:00Z') - offset);
+    const from = vnDay(query.from ?? new Date(Date.now() + offset).toISOString());
+    const to = query.to ? new Date(vnDay(query.to).getTime() + 86400000) : new Date(from.getTime() + 14 * 86400000);
+    if (to.getTime() <= from.getTime() || to.getTime() - from.getTime() > 62 * 86400000) throw new BadRequestException('Khoảng ngày tối đa 62 ngày');
+    const marketWhere: Prisma.GuideScheduleWhereInput = query.marketGroup ? { OR: [{ order: { is: { marketGroup: { contains: query.marketGroup, mode: 'insensitive' } } } }, { tour: { is: { marketGroup: { contains: query.marketGroup, mode: 'insensitive' } } } }] } : {};
+    // AND keeps the data-scope OR and the market OR from overwriting each other.
+    const scheduleWhere: Prisma.GuideScheduleWhereInput = { AND: [this.guideScheduleScopeWhere(user), marketWhere], startDate: { lt: to }, endDate: { gt: from }, ...(query.status ? { status: query.status } : {}) };
+    const rows = await this.prisma.guideProfile.findMany({ where: this.guideScopeWhere({ deletedAt: null, ...(query.search ? { OR: [{ fullName: { contains: query.search, mode: 'insensitive' } }, { guideCode: { contains: query.search, mode: 'insensitive' } }, { phone: { contains: query.search, mode: 'insensitive' } }] } : {}), ...(query.marketGroup || query.status ? { schedules: { some: scheduleWhere } } : {}) }, user), orderBy: { fullName: 'asc' }, take: 200, include: { schedules: { where: scheduleWhere, orderBy: { startDate: 'asc' }, select: { id: true, title: true, startDate: true, endDate: true, status: true, note: true, order: { select: { id: true, type: true, systemCode: true, name: true, marketGroup: true } }, tour: { select: { id: true, tourCode: true, name: true } } } } } });
+    const guides = rows.map((guide) => ({ id: guide.id, guideCode: guide.guideCode, fullName: guide.fullName, phone: guide.phone, schedules: guide.schedules.map((schedule) => ({ ...schedule, tour: schedule.tour ? { id: schedule.tour.id, code: schedule.tour.tourCode, name: schedule.tour.name } : null })) }));
+    return { from: from.toISOString(), to: to.toISOString(), guides, conflicts: guides.flatMap((guide) => findScheduleConflicts(guide.schedules).map((conflict) => ({ guideId: guide.id, ...conflict }))) };
   }
 
   async detail(id: string, user?: RequestUser) {

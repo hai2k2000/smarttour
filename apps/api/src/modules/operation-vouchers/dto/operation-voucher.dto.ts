@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { OperationVoucherStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
-import { IsArray, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export const OPERATION_VOUCHER_LIST_DEFAULT_TAKE = 100;
 export const OPERATION_VOUCHER_LIST_MAX_TAKE = 500;
@@ -76,6 +76,18 @@ export class ListOperationVouchersQueryDto {
   @IsInt({ message: 'Phieu offset phai la so nguyen' })
   @Min(0, { message: 'Phieu offset khong duoc am' })
   offset?: number;
+}
+
+export const paymentScheduleLevels = ['OVERDUE', 'TODAY', 'SOON', 'ON_TIME', 'PAID'] as const;
+export type PaymentScheduleLevel = (typeof paymentScheduleLevels)[number];
+export class PaymentScheduleQueryDto {
+  @IsOptional() @IsIn(paymentScheduleLevels) level?: PaymentScheduleLevel;
+  @IsOptional() @IsString() @MaxLength(100) serviceType?: string;
+  @IsOptional() @IsUUID() supplierId?: string;
+  @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @IsOptional() @IsDateString() dueFrom?: string;
+  @IsOptional() @IsDateString() dueTo?: string;
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(500) take = 200;
 }
 
 export class CreateOperationVoucherDto {

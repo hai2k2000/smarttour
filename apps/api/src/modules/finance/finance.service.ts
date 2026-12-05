@@ -763,10 +763,15 @@ export class FinanceService {
   async supplierDebt(query: Record<string, string>, user?: RequestUser) {
     const search = normalizeListSearch(query.search);
     const contains = search ? containsSearch(search) : undefined;
+    const supplierFilters = [
+      ...(contains ? [{ OR: [{ name: contains }, { phone: contains }, { supplierCode: contains }] }] : []),
+      ...(query.categoryId ? [{ categoryId: query.categoryId }] : []),
+      ...(query.province ? [{ province: { contains: query.province, mode: 'insensitive' as const } }] : []),
+    ];
     const where = branchDepartmentScopeWhere<Prisma.SupplierLedgerEntryWhereInput>({
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
       ...(query.tourId ? { tourId: query.tourId } : {}),
-      ...(contains ? { supplier: { is: { OR: [{ name: contains }, { phone: contains }, { supplierCode: contains }] } } } : {}),
+      ...(supplierFilters.length ? { supplier: { is: { AND: supplierFilters } } } : {}),
       ...(query.from || query.to ? { documentDate: { gte: this.queryDate(query.from, 'from'), lte: query.to ? this.endOfDateFilter(query.to) : undefined } } : {}),
     }, user);
     const include = { supplier: true, order: true, operationVoucher: true, payment: true };
@@ -777,6 +782,30 @@ export class FinanceService {
       this.supplierLedgerSummaryFromDb(where),
     ]);
     return { rows, entries, summary };
+  }
+
+  async exportSupplierDebt(query: Record<string, string>, user?: RequestUser) {
+    const result = await this.supplierDebt({ ...query, take: '1000' }, user);
+    const columns = [
+      'Mã NCC', 'Tên NCC', 'SĐT', 'Loại NCC', 'Tỉnh thành', 'Phát sinh', 'Đã trả', 'Còn nợ',
+      'Trong hạn', 'Quá hạn 1-30', 'Quá hạn 31-60', 'Quá hạn 61-90', 'Quá hạn trên 90',
+    ];
+    const rows = result.rows.map((row) => ({
+      'Mã NCC': row.code,
+      'Tên NCC': row.name,
+      'SĐT': row.phone,
+      'Loại NCC': row.categoryName,
+      'Tỉnh thành': row.province,
+      'Phát sinh': row.debitTotal,
+      'Đã trả': row.creditTotal,
+      'Còn nợ': row.balance,
+      'Trong hạn': row.aging.current,
+      'Quá hạn 1-30': row.aging.overdue1To30,
+      'Quá hạn 31-60': row.aging.overdue31To60,
+      'Quá hạn 61-90': row.aging.overdue61To90,
+      'Quá hạn trên 90': row.aging.overdueOver90,
+    }));
+    return this.csv(rows, columns);
   }
 
   async createCustomerDebtAdjustment(customerId: string, dto: AnyRecord, user?: RequestUser) {
@@ -1637,7 +1666,7 @@ export class FinanceService {
       .slice(0, take);
     const suppliers = await this.prisma.supplier.findMany({
       where: { id: { in: rows.map((row) => row.supplierId) }, deletedAt: null },
-      select: { id: true, supplierCode: true, name: true, phone: true },
+      select: { id: true, supplierCode: true, name: true, phone: true, province: true, category: { select: { id: true, name: true } } },
     });
     const entries = await this.prisma.supplierLedgerEntry.findMany({
       where: { AND: [where, { supplierId: { in: rows.map((row) => row.supplierId) } }] },
@@ -1653,6 +1682,8 @@ export class FinanceService {
         code: supplier?.supplierCode || '',
         name: supplier?.name || '',
         phone: supplier?.phone || undefined,
+        province: supplier?.province || null,
+        categoryName: supplier?.category?.name || null,
         debitTotal: row.debitTotal,
         creditTotal: row.creditTotal,
         balance: row.balance,

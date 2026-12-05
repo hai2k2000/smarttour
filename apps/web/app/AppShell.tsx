@@ -173,6 +173,11 @@ const groups = [
     title: 'Điều hành Tour',
     icon: ClipboardCheck,
     items: [
+      { label: 'Lịch khởi hành', href: '/departure-schedule', icon: CalendarDays },
+      { label: 'Lịch thanh toán NCC', href: '/supplier-payment-schedule', icon: CalendarDays },
+      { label: 'Công nợ NCC', href: '/supplier-debts', icon: HandCoins },
+      { label: 'Lịch điều HDV', href: '/tour-guide-calendar', icon: CalendarDays },
+      { label: 'Quỹ phòng', href: '/room-fund', icon: BedDouble },
       { label: 'Booking tour', href: '/bookings', icon: FileCheck2 },
       { label: 'Phiếu điều hành', href: '/operation-vouchers', icon: FileCheck2 },
       { label: 'Vận hành tour', href: '/operations', icon: ClipboardCheck },

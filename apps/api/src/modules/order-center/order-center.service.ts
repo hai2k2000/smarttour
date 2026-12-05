@@ -156,6 +156,7 @@ export class OrderCenterService {
     };
   }
 
+
   async list(query: OrderCenterQuery, user?: RequestUser) {
     const where = branchDepartmentScopeWhere(this.where(query), user);
     const take = this.take(query.take ?? query.limit, 500);
@@ -229,6 +230,20 @@ export class OrderCenterService {
     });
     return hasDebt ? { rows, totals: await this.debtTotals(where) } : rows;
   }
+
+  async departures(query: OrderCenterQuery, user?: RequestUser) {
+    const range = this.vietnamDepartureRange(query);
+    const where = this.andWhere(branchDepartmentScopeWhere(this.where({ ...query, startFrom: range.from, startTo: range.to }), user), { startDate: { not: null } });
+    const take = this.take(query.take, 200);
+    const [groups, pax, upcoming, running, completed, unsettled, cancelled, rows] = await Promise.all([
+      this.prisma.order.count({ where }), this.prisma.order.aggregate({ where, _sum: { adultQty: true, childQty: true } }),
+      this.prisma.order.count({ where: this.andWhere(where, { status: OrderStatus.UPCOMING }) }), this.prisma.order.count({ where: this.andWhere(where, { status: OrderStatus.RUNNING }) }),
+      this.prisma.order.count({ where: this.andWhere(where, { status: { in: [OrderStatus.COMPLETED, OrderStatus.SETTLED] } }) }), this.prisma.order.count({ where: this.andWhere(where, { status: OrderStatus.COMPLETED }) }),
+      this.prisma.order.count({ where: this.andWhere(where, { status: OrderStatus.CANCELLED }) }), this.prisma.order.findMany({ where, select: { id: true, type: true, systemCode: true, name: true, tourCode: true, marketGroup: true, startDate: true, endDate: true, status: true, adultQty: true, childQty: true, customerName: true, operatorOwner: true, branch: true }, orderBy: [{ startDate: 'asc' }, { systemCode: 'asc' }], take }),
+    ]);
+    return { summary: { groups, pax: Number(pax._sum.adultQty ?? 0) + Number(pax._sum.childQty ?? 0), upcoming, running, completed, unsettled, cancelled }, rows };
+  }
+  private vietnamDepartureRange(query: OrderCenterQuery) { if (query.startFrom || query.startTo) return { from: query.startFrom, to: query.startTo }; const now = new Date(Date.now() + 7 * 60 * 60 * 1000); return { from: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 30) - 7 * 60 * 60 * 1000).toISOString(), to: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 91) - 7 * 60 * 60 * 1000 - 1).toISOString() }; }
 
   async exportCsv(query: OrderCenterQuery, user?: RequestUser) {
     const result = await this.list(query, user);
