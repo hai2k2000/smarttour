@@ -16,6 +16,10 @@ export class FinanceLedgerService {
     return this.finance.supplierDebt(query, user);
   }
 
+  exportSupplierDebt(query: Record<string, string>, user?: RequestUser) {
+    return this.finance.exportSupplierDebt(query, user);
+  }
+
   createCustomerAdjustment(customerId: string, dto: AnyRecord, user?: RequestUser) {
     return this.finance.createCustomerDebtAdjustment(customerId, dto, user);
   }

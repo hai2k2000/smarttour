@@ -5,6 +5,7 @@ import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { fileUploadInterceptorOptions } from '../files/files.service';
 import { CreateTourGuideDto, ListTourGuidesQueryDto, UpdateTourGuideDto } from './dto/tour-guide.dto';
+import { GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
 import { TourGuidesService } from './tour-guides.service';
 
 @ApiTags('tour-guides')
@@ -16,6 +17,11 @@ export class TourGuidesController {
   @Get()
   list(@Query() query: ListTourGuidesQueryDto, @Req() request?: { user?: RequestUser }) {
     return this.service.list(query, request?.user);
+  }
+
+  @Get('schedules')
+  schedules(@Query() query: GuideScheduleCalendarQueryDto, @Req() request?: { user?: RequestUser }) {
+    return this.service.schedules(query, request?.user);
   }
 
   @Get(':id')

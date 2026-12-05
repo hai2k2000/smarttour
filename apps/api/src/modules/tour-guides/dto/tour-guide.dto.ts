@@ -8,11 +8,11 @@ const GUIDE_SCHEDULE_STATUSES = ['AVAILABLE', 'BUSY', 'CONFIRMED', 'OPERATING', 
 export const DEFAULT_TOUR_GUIDES_TAKE = 100;
 export const MAX_TOUR_GUIDES_TAKE = 200;
 
-function Trimmed() {
+export function Trimmed() {
   return Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 }
 
-function EmptyToUndefined() {
+export function EmptyToUndefined() {
   return Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? undefined : value));
 }
 

@@ -3414,3 +3414,11 @@
 - 2026-12-05: Rewrote customer debts page/client with Vietnamese labels, service-type filter, formatted dates, API error/loading handling, debt empty state, and contract assertions.
 
 - 2026-12-05: Added customer feedback after-sales module, page, migration and contract test.
+
+- 2026-12-05 Added departure schedule screen, scoped aggregate API, filters, grouping, and contract test.
+
+- 2026-12-05: Added supplier payment schedule API, CSV export, SSR dashboard, deep-link voucher opening, menu entry, and contract test.
+
+- 2026-12-05 Task 10: added supplier debt category/province filters, supplier CSV/XLSX export, and API contract coverage. No schema or web changes.
+
+- 2026-12-05 Task 11: guide calendar API and conflict contract added.

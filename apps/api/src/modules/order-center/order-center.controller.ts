@@ -18,6 +18,9 @@ export class OrderCenterController {
     return this.service.dashboard(query, request?.user);
   }
 
+  @Get('departures')
+  departures(@Query() query: OrderCenterQueryDto, @Req() request?: { user?: RequestUser }) { return this.service.departures(query, request?.user); }
+
   @Get()
   list(@Query() query: OrderCenterQueryDto, @Req() request?: { user?: RequestUser }) {
     return this.service.list(query, request?.user);

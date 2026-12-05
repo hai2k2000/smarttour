@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { CreditCard, Loader2, Pencil, Plus, RefreshCcw, Save, Search, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -261,6 +262,7 @@ function buildPayload(data: VoucherForm) {
 }
 
 export default function OperationVouchersClient({ initialVouchers }: { initialVouchers: VoucherSummary[] }) {
+  const searchParams = useSearchParams();
   const { can, canAny, permissionsReady } = usePermissions();
   const [vouchers, setVouchers] = useState(() => Array.isArray(initialVouchers) ? initialVouchers : []);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -477,6 +479,8 @@ export default function OperationVouchersClient({ initialVouchers }: { initialVo
     reset(newVoucherDefaults());
     setFormOpen(true);
   }
+
+  useEffect(() => { const openId = searchParams.get('open'); if (openId && permissionsReady && canViewVouchers) void loadVoucher(openId); }, [searchParams, permissionsReady, canViewVouchers]);
 
   const formBusy = isSubmitting || Boolean(loadingVoucherId);
 

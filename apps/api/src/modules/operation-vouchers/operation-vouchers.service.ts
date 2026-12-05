@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { OperationVoucherStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import { csvRows } from '../../common/csv-export';
+import { reminderDays, reminderRange } from '../payment-reminders/payment-reminder-level';
+import { PaymentScheduleLevel, PaymentScheduleQueryDto } from './dto/operation-voucher.dto';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataScope, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
@@ -106,6 +109,113 @@ export class OperationVouchersService {
       skip: this.skip(skip),
     });
   }
+
+  async paymentSchedule(query: PaymentScheduleQueryDto, user?: RequestUser) {
+    const now = new Date();
+    const base = this.paymentScheduleWhere(query, user);
+    const todayStart = reminderRange('TODAY', now).gte;
+    const soonEnd = reminderRange('SOON', now).lt;
+    const unpaid: Prisma.OperationVoucherWhereInput = { remainAmount: { gt: 0 }, status: { not: OperationVoucherStatus.PAID } };
+    const paid: Prisma.OperationVoucherWhereInput = { OR: [{ status: OperationVoucherStatus.PAID }, { remainAmount: { lte: 0 } }] };
+    const levelWhere: Record<PaymentScheduleLevel, Prisma.OperationVoucherWhereInput> = {
+      OVERDUE: { AND: [unpaid, { paymentDeadline: { lt: todayStart } }] },
+      TODAY: { AND: [unpaid, { paymentDeadline: reminderRange('TODAY', now) }] },
+      SOON: { AND: [unpaid, { paymentDeadline: reminderRange('SOON', now) }] },
+      ON_TIME: { AND: [unpaid, { paymentDeadline: reminderRange('ON_TIME', now) }] },
+      PAID: paid,
+    };
+    const rows = await this.prisma.operationVoucher.findMany({
+      where: query.level ? { AND: [base, levelWhere[query.level]] } : base,
+      select: {
+        id: true,
+        voucherCode: true,
+        supplierId: true,
+        supplierName: true,
+        serviceType: true,
+        serviceName: true,
+        serviceDate: true,
+        totalAmount: true,
+        paidAmount: true,
+        remainAmount: true,
+        paymentDeadline: true,
+        status: true,
+        supplier: { select: { name: true } },
+        order: { select: { id: true, type: true, systemCode: true, name: true } },
+      },
+      orderBy: { paymentDeadline: 'asc' },
+      take: Math.min(500, query.take || 200),
+    });
+    const sum = async (extra: Prisma.OperationVoucherWhereInput, field: 'remainAmount' | 'totalAmount') => {
+      const result = await this.prisma.operationVoucher.aggregate({ where: { AND: [base, extra] }, _sum: { [field]: true }, _count: { _all: true } });
+      return { amount: Number(result._sum[field] ?? 0), count: result._count._all };
+    };
+    const [toPay, overdue, dueSoon, paidSummary] = await Promise.all([
+      sum(unpaid, 'remainAmount'),
+      sum(levelWhere.OVERDUE, 'remainAmount'),
+      sum({ AND: [unpaid, { paymentDeadline: { gte: todayStart, lt: soonEnd } }] }, 'remainAmount'),
+      sum(paid, 'totalAmount'),
+    ]);
+    return {
+      summary: { toPay, overdue, dueSoon, paid: paidSummary },
+      rows: rows.map((row) => {
+        const days = row.paymentDeadline ? reminderDays(row.paymentDeadline, now) : 0;
+        const isPaid = row.status === OperationVoucherStatus.PAID || Number(row.remainAmount) <= 0;
+        const level: PaymentScheduleLevel = isPaid ? 'PAID' : days > 0 ? 'OVERDUE' : days === 0 ? 'TODAY' : days >= -3 ? 'SOON' : 'ON_TIME';
+        return { ...row, supplierName: row.supplier?.name || row.supplierName, level, overdueDays: isPaid ? 0 : Math.max(0, days) };
+      }),
+    };
+  }
+
+  async paymentScheduleExport(query: PaymentScheduleQueryDto, user?: RequestUser) {
+    const data = await this.paymentSchedule({ ...query, take: 500 }, user);
+    const levelLabels: Record<PaymentScheduleLevel, string> = {
+      OVERDUE: 'Quá hạn',
+      TODAY: 'Đến hạn hôm nay',
+      SOON: 'Sắp đến hạn',
+      ON_TIME: 'Trong hạn',
+      PAID: 'Đã thanh toán',
+    };
+    const columns = [
+      'Mức', 'Mã phiếu', 'Nhà cung cấp', 'Loại dịch vụ', 'Dịch vụ', 'Ngày sử dụng', 'Hạn thanh toán',
+      'Tổng tiền', 'Đã trả', 'Còn lại', 'Quá hạn (ngày)', 'Đơn hàng',
+    ];
+    const vnDate = (value: Date | null) => (value ? value.toISOString().slice(0, 10).split('-').reverse().join('/') : '');
+    return csvRows(columns, data.rows.map((row) => ({
+      'Mức': levelLabels[row.level],
+      'Mã phiếu': row.voucherCode,
+      'Nhà cung cấp': row.supplierName,
+      'Loại dịch vụ': row.serviceType,
+      'Dịch vụ': row.serviceName,
+      'Ngày sử dụng': vnDate(row.serviceDate),
+      'Hạn thanh toán': vnDate(row.paymentDeadline),
+      'Tổng tiền': row.totalAmount,
+      'Đã trả': row.paidAmount,
+      'Còn lại': row.remainAmount,
+      'Quá hạn (ngày)': row.overdueDays,
+      'Đơn hàng': row.order?.systemCode || '',
+    })));
+  }
+
+  private paymentScheduleWhere(query: PaymentScheduleQueryDto, user?: RequestUser): Prisma.OperationVoucherWhereInput {
+    const where: Prisma.OperationVoucherWhereInput = { deletedAt: null, paymentDeadline: { not: null } };
+    if (query.serviceType) where.serviceType = { contains: query.serviceType, mode: 'insensitive' };
+    if (query.supplierId) where.supplierId = query.supplierId;
+    if (query.dueFrom || query.dueTo) {
+      const dueTo = query.dueTo ? new Date(query.dueTo) : undefined;
+      if (dueTo) dueTo.setUTCDate(dueTo.getUTCDate() + 1);
+      where.paymentDeadline = { not: null, ...(query.dueFrom ? { gte: new Date(query.dueFrom) } : {}), ...(dueTo ? { lt: dueTo } : {}) };
+    }
+    if (query.search) {
+      where.OR = [
+        { voucherCode: { contains: query.search, mode: 'insensitive' } },
+        { supplierName: { contains: query.search, mode: 'insensitive' } },
+        { serviceName: { contains: query.search, mode: 'insensitive' } },
+        { supplier: { name: { contains: query.search, mode: 'insensitive' } } },
+      ];
+    }
+    return this.scopeWhere(where, user);
+  }
+
 
   async detail(id: string, user?: RequestUser) {
     const voucher = await this.prisma.operationVoucher.findFirst({
