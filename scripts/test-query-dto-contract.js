@@ -64,8 +64,15 @@ for (const token of [
   'compact?: string | boolean',
 ]) requireText(orderCenterQueryDto, token, `order center query DTO missing ${token}`);
 
+// The import may list more query DTOs; only these two must come from customer-query.dto.
+const customerQueryImport = /import \{([^}]*)\} from '\.\/dto\/customer-query\.dto';/.exec(customersController);
+for (const name of ['CustomerActivityQueryDto', 'CustomerListQueryDto']) {
+  if (!customerQueryImport || !customerQueryImport[1].split(',').map((item) => item.trim()).includes(name)) {
+    failures.push(`CustomersController must import ${name} from './dto/customer-query.dto'`);
+  }
+}
+
 for (const token of [
-  "import { CustomerActivityQueryDto, CustomerListQueryDto } from './dto/customer-query.dto';",
   'list(@Query() query: CustomerListQueryDto',
   'dashboard(@Query() query: CustomerListQueryDto',
   'export(@Query() query: CustomerListQueryDto',
