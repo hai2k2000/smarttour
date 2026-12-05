@@ -22,7 +22,7 @@ import {
   CustomerTransferOwnerDto,
   CustomerTypeBodyDto,
 } from './dto/customer-body.dto';
-import { CustomerActivityQueryDto, CustomerListQueryDto } from './dto/customer-query.dto';
+import { CustomerActivityQueryDto, CustomerCareTaskQueryDto, CustomerListQueryDto } from './dto/customer-query.dto';
 import { CustomersService } from './customers.service';
 
 @ApiTags('customers')
@@ -130,6 +130,14 @@ export class CustomersController {
   removeFile(@Param('id') id: string, @Param('fileId') fileId: string, @Req() request: { user?: RequestUser }) {
     return this.service.deleteFile(id, fileId, request.user);
   }
+
+  @Get('care-tasks')
+  @RequirePermissions('customer.view')
+  careTasks(@Query() query: CustomerCareTaskQueryDto, @Req() request: { user?: RequestUser }) { return this.service.listCareTasks(query as Record<string, string>, request.user); }
+
+  @Get('care-tasks/summary')
+  @RequirePermissions('customer.view')
+  careTaskSummary(@Req() request: { user?: RequestUser }) { return this.service.careTaskSummary(request.user); }
 
   @Get(':id')
   @RequirePermissions('customer.view')

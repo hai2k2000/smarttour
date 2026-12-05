@@ -3406,3 +3406,11 @@
 
 
 - 2026-12-05: Task 3 sales channel implementation added; contract and full validation pending.
+
+- 2026-12-05 Added customer-care aggregate API and /customer-care list/week view.
+
+- 2026-12-05 Completed Task 5 customer debt screen/API and customer-care Vietnam-time pending-only summary fixes; contract tests and API/web TypeScript checks passed.
+
+- 2026-12-05: Rewrote customer debts page/client with Vietnamese labels, service-type filter, formatted dates, API error/loading handling, debt empty state, and contract assertions.
+
+- 2026-12-05: Added customer feedback after-sales module, page, migration and contract test.

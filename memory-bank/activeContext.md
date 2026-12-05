@@ -3948,3 +3948,11 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
   - Verification/deploy passed on the VPS: payment item form-lock contract, payment request concurrency contract, operation service supplier-lock contract, operation form booking-lock contract, operations controller contract, operations service flow, API lint/build, Docker API rebuild/restart, and HEALTHCHECK_OK.
 
 - 2026-12-05: Added order SalesChannel ONLINE/OFFLINE, order-center filter and Booking-Online menu; validation pending.
+
+- 2026-12-05 Added customer-care aggregate API and /customer-care list/week view.
+
+- 2026-12-05 Completed Task 5 customer debt screen/API and customer-care Vietnam-time pending-only summary fixes; contract tests and API/web TypeScript checks passed.
+
+- 2026-12-05: Rewrote customer debts page/client with Vietnamese labels, service-type filter, formatted dates, API error/loading handling, debt empty state, and contract assertions.
+
+- 2026-12-05: Task 7 customer feedback schema/API/UI added; validation pending.

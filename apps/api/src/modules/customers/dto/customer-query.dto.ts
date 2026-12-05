@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
 class CustomerQueryBaseDto {
   [key: string]: string | undefined;
@@ -148,3 +148,11 @@ export class CustomerListQueryDto extends CustomerQueryBaseDto {
 }
 
 export class CustomerActivityQueryDto extends CustomerQueryBaseDto {}
+
+export class CustomerCareTaskQueryDto extends CustomerQueryBaseDto {
+  @IsOptional() @IsIn(['PENDING', 'DONE', 'CANCELLED']) status?: string;
+  @IsOptional() @IsString() owner?: string;
+  @IsOptional() @IsDateString() from?: string;
+  @IsOptional() @IsDateString() to?: string;
+  @IsOptional() @IsString() @MaxLength(100) search?: string;
+}
