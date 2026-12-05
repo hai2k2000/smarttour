@@ -3964,3 +3964,10 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-05 Task 10: added supplier debt category/province filters, supplier CSV/XLSX export, and API contract coverage. No schema or web changes.
 
 - 2026-12-05 Task 11: added guide calendar API contract, conflict helper, and API-only tests.
+
+- 2026-12-05 Added API sales opportunity pipeline endpoints, DTO validation, stage update transaction, and contract coverage.
+- 2026-12-05 Task 14 API: th?m l?c kh?ch ch?a ph?n c?ng, b?o c?o t? l? ch?t theo ng??i ph? tr?ch/chi?n d?ch, route v? contract test; kh?ng ??i schema, kh?ng s?a apps/web.
+
+- 2026-12-05 Task 15: added commission rule API CRUD/activation endpoints, validation/overlap guard, and contract test; no schema or web changes.
+
+- 2026-12-05 Added KPI SalesTarget schema/migration, reports actualsByScope, KPI API and contract test; no database migration run.

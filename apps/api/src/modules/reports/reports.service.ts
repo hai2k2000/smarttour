@@ -709,6 +709,11 @@ export class ReportsService {
     };
   }
 
+  async actualsByScope(scope: 'EMPLOYEE' | 'BRANCH', from: string, to: string, user?: RequestUser) {
+    const groupBy = scope === 'EMPLOYEE' ? 'by-employee' : 'by-branch';
+    const rows = await this.orderGroupedRowsFromDb({ dateField: 'createdAt', createdFrom: from, createdTo: to }, groupBy, user);
+    return rows.map((row) => ({ name: row.label, revenue: row.revenue, orderCount: row.orderCount, profit: row.profit }));
+  }
   private async orderGroupedRowsFromDb(query: ReportQuery, groupBy: ReportGroupKey, user?: RequestUser) {
     this.assertOrderQuery(query);
     const where = branchDepartmentScopeWhere(this.orderWhere(query), user);

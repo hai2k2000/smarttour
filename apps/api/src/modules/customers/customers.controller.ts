@@ -18,11 +18,12 @@ import {
   CustomerImportRowsDto,
   CustomerMergeDto,
   CustomerOpportunityDto,
+  OpportunityStageDto,
   CustomerTagBodyDto,
   CustomerTransferOwnerDto,
   CustomerTypeBodyDto,
 } from './dto/customer-body.dto';
-import { CustomerActivityQueryDto, CustomerCareTaskQueryDto, CustomerListQueryDto } from './dto/customer-query.dto';
+import { CustomerActivityQueryDto, CustomerCareTaskQueryDto, CustomerListQueryDto, LeadConversionQueryDto, OpportunityPipelineQueryDto } from './dto/customer-query.dto';
 import { CustomersService } from './customers.service';
 
 @ApiTags('customers')
@@ -94,6 +95,24 @@ export class CustomersController {
   @RequirePermissions('customer.manage')
   createCampaign(@Body() dto: CustomerCampaignBodyDto) {
     return this.service.createCampaign(dto);
+  }
+
+  @Get('leads/conversion')
+  @RequirePermissions('customer.view')
+  leadConversion(@Query() query: LeadConversionQueryDto, @Req() request: { user?: RequestUser }) {
+    return this.service.leadConversion(query, request.user);
+  }
+
+  @Get('opportunities')
+  @RequirePermissions('customer.view')
+  pipeline(@Query() query: OpportunityPipelineQueryDto, @Req() request: { user?: RequestUser }) {
+    return this.service.pipeline(query, request.user);
+  }
+
+  @Patch('opportunities/:opportunityId/stage')
+  @RequirePermissions('customer.manage')
+  updateOpportunityStage(@Param('opportunityId') opportunityId: string, @Body() dto: OpportunityStageDto, @Req() request: { user?: RequestUser }) {
+    return this.service.updateOpportunityStage(opportunityId, dto, request.user);
   }
 
   @Post('import')

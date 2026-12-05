@@ -6,6 +6,8 @@ import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataSco
 import { bookingScopeWhere } from '../bookings/booking-scope';
 import { FilesService } from '../files/files.service';
 import { containsSearch, normalizeListSearch } from '../list-search';
+import { OpportunityStageDto } from './dto/customer-body.dto';
+import { LeadConversionQueryDto, OpportunityPipelineQueryDto } from './dto/customer-query.dto';
 
 type AnyRecord = Record<string, unknown>;
 
@@ -228,7 +230,7 @@ export class CustomersService {
       if (Object.keys(data).length) await tx.customer.updateMany({ where: { id: { in: scopedCustomerIds } }, data });
       if (tagIds.length) await tx.customerTagMap.createMany({ data: scopedCustomerIds.flatMap((customerId) => tagIds.map((tagId) => ({ customerId, tagId }))), skipDuplicates: true });
       await tx.customerTimeline.createMany({
-        data: scopedCustomerIds.map((customerId) => ({ customerId, eventType: 'BULK_UPDATE', title: 'Cap nhat hang loat', actor, content: note })),
+        data: scopedCustomerIds.map((customerId) => ({ customerId, eventType: 'BULK_UPDATE', title: 'Cập nhật hàng loạt', actor, content: note })),
       });
       return { affectedCustomers: scopedCustomerIds.length };
     });
@@ -501,6 +503,169 @@ export class CustomersService {
     return this.detail(id, user);
   }
 
+  async pipeline(query: OpportunityPipelineQueryDto, user?: RequestUser) {
+    const customer: Prisma.CustomerWhereInput = branchDepartmentScopeWhere(
+      {
+        status: { not: CustomerStatus.MERGED },
+        ...(query.source ? { source: query.source } : {}),
+        ...(query.campaignId ? { campaignId: query.campaignId } : {}),
+      },
+      user,
+    );
+    // closeFrom/closeTo are Vietnam calendar days; closeTo is inclusive.
+    const vnDay = (value: string) => new Date(Date.parse(value + 'T00:00:00Z') - 7 * 3600000);
+    const search = query.search?.trim();
+    const baseWhere: Prisma.CustomerOpportunityWhereInput = {
+      customer: { is: customer },
+      ...(query.owner ? { owner: { contains: query.owner, mode: 'insensitive' } } : {}),
+      ...(query.closeFrom || query.closeTo
+        ? {
+            expectedCloseAt: {
+              ...(query.closeFrom ? { gte: vnDay(query.closeFrom) } : {}),
+              ...(query.closeTo ? { lt: new Date(vnDay(query.closeTo).getTime() + 86400000) } : {}),
+            },
+          }
+        : {}),
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { customer: { is: { fullName: { contains: search, mode: 'insensitive' } } } },
+              { customer: { is: { code: { contains: search, mode: 'insensitive' } } } },
+              { customer: { is: { phone: { contains: search } } } },
+            ],
+          }
+        : {}),
+    };
+    const where: Prisma.CustomerOpportunityWhereInput = { ...baseWhere, ...(query.stage ? { stage: query.stage } : {}) };
+    const [rows, total, grouped] = await Promise.all([
+      this.prisma.customerOpportunity.findMany({
+        where,
+        select: this.pipelineSelect(),
+        orderBy: [{ expectedCloseAt: 'asc' }, { createdAt: 'desc' }],
+        take: query.take ?? 200,
+        skip: query.skip ?? 0,
+      }),
+      this.prisma.customerOpportunity.count({ where }),
+      // Stage cards ignore the stage filter so every stage keeps its count.
+      this.prisma.customerOpportunity.groupBy({
+        by: ['stage'],
+        where: baseWhere,
+        _count: true,
+        _sum: { value: true, expectedRevenue: true },
+      }),
+    ]);
+    return {
+      rows,
+      total,
+      stages: grouped.map((item) => ({
+        stage: item.stage,
+        count: item._count,
+        value: Number(item._sum.value ?? 0),
+        expectedRevenue: Number(item._sum.expectedRevenue ?? 0),
+      })),
+    };
+  }
+
+  async leadConversion(query: LeadConversionQueryDto, user?: RequestUser) {
+    const vnDay = (value: string) => new Date(Date.parse(`${value}T00:00:00Z`) - 7 * 3600000);
+    const where = branchDepartmentScopeWhere<Prisma.CustomerWhereInput>({
+      status: { not: CustomerStatus.MERGED },
+      ...(query.campaignId ? { campaignId: query.campaignId } : {}),
+      ...(query.source ? { source: query.source } : {}),
+      ...(query.createdFrom || query.createdTo ? { createdAt: { ...(query.createdFrom ? { gte: vnDay(query.createdFrom) } : {}), ...(query.createdTo ? { lt: new Date(vnDay(query.createdTo).getTime() + 86400000) } : {}) } } : {}),
+    }, user);
+    const [groups, convertedGroups] = await Promise.all([
+      this.prisma.customer.groupBy({ by: ['owner', 'campaignId'], where, _count: true }),
+      this.prisma.customer.groupBy({ by: ['owner', 'campaignId'], where: { AND: [where, { orders: { some: { deletedAt: null } } }] }, _count: true }),
+    ]);
+    const campaigns = await this.prisma.customerCampaign.findMany({
+      where: { id: { in: groups.map((row) => row.campaignId).filter((id): id is string => !!id) } },
+      select: { id: true, code: true, name: true },
+    });
+    const names = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]));
+    const rate = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
+    // owner null and '' both mean "unassigned", so they share one row.
+    const keyOf = (row: { owner: string | null; campaignId: string | null }) => `${row.owner || ''}|${row.campaignId || ''}`;
+    const merged = new Map<string, { owner: string | null; campaignId: string | null; customers: number; converted: number }>();
+    for (const row of groups) {
+      const current = merged.get(keyOf(row)) ?? { owner: row.owner || null, campaignId: row.campaignId, customers: 0, converted: 0 };
+      current.customers += row._count;
+      merged.set(keyOf(row), current);
+    }
+    for (const row of convertedGroups) {
+      const current = merged.get(keyOf(row));
+      if (current) current.converted += row._count;
+    }
+    const rows = [...merged.values()]
+      .map((row) => ({
+        ...row,
+        campaignName: row.campaignId ? names.get(row.campaignId) ?? null : null,
+        rate: rate(row.converted, row.customers),
+      }))
+      .sort((left, right) => right.customers - left.customers);
+    const customers = rows.reduce((sum, row) => sum + row.customers, 0);
+    const convertedTotal = rows.reduce((sum, row) => sum + row.converted, 0);
+    return { rows, totals: { customers, converted: convertedTotal, rate: rate(convertedTotal, customers) } };
+  }
+
+  async updateOpportunityStage(opportunityId: string, dto: OpportunityStageDto, user?: RequestUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.customerOpportunity.findUnique({
+        where: { id: opportunityId },
+        select: { id: true, customerId: true, title: true, stage: true, value: true },
+      });
+      if (!existing) throw new NotFoundException('Không tìm thấy cơ hội bán');
+      await this.lockWritableCustomerForWrite(tx, existing.customerId, user);
+      const probability = dto.stage === 'WON' ? 100 : dto.stage === 'LOST' ? 0 : undefined;
+      const updated = await tx.customerOpportunity.update({
+        where: { id: opportunityId },
+        data: {
+          stage: dto.stage,
+          ...(probability === undefined ? {} : { probability, expectedRevenue: (Number(existing.value) * probability) / 100 }),
+        },
+        select: this.pipelineSelect(),
+      });
+      await tx.customerTimeline.create({
+        data: {
+          customerId: existing.customerId,
+          eventType: 'OPPORTUNITY',
+          title: `Đổi giai đoạn: ${existing.title}`,
+          content: `${existing.stage} → ${dto.stage}${dto.note ? `: ${dto.note}` : ''}`,
+          actor: this.actorName(user),
+        },
+      });
+      return updated;
+    });
+  }
+
+  private pipelineSelect() {
+    return {
+      id: true,
+      customerId: true,
+      title: true,
+      stage: true,
+      value: true,
+      probability: true,
+      expectedRevenue: true,
+      expectedCloseAt: true,
+      owner: true,
+      note: true,
+      createdAt: true,
+      customer: {
+        select: {
+          id: true,
+          code: true,
+          fullName: true,
+          phone: true,
+          source: true,
+          owner: true,
+          campaign: { select: { id: true, code: true, name: true } },
+        },
+      },
+    } satisfies Prisma.CustomerOpportunitySelect;
+  }
+
   async addOpportunity(id: string, dto: AnyRecord, user?: RequestUser) {
     const actor = this.actorName(user);
     await this.prisma.$transaction(async (tx) => {
@@ -660,13 +825,14 @@ export class CustomersService {
       ];
     }
     for (const field of ['branch', 'department', 'owner', 'market', 'province', 'gender', 'source', 'groupName', 'createdBy', 'collaborator', 'agencyType', 'companyName', 'taxCode', 'email', 'phone'] as const) {
-      if (query[field]) where[field] = { contains: query[field], mode: 'insensitive' };
+      if (query[field] && !(field === 'owner' && query.unassigned === 'true')) where[field] = { contains: query[field], mode: 'insensitive' };
     }
     if (query.kind) where.kind = query.kind;
     if (query.typeId) where.typeId = query.typeId;
     if (query.campaignId) where.campaignId = query.campaignId;
     if (query.tagId) where.tags = { some: { tagId: query.tagId } };
     if (query.createdFrom || query.createdTo) where.createdAt = { gte: this.date(query.createdFrom), lte: this.date(query.createdTo) };
+    if (query.unassigned === 'true') where.AND = [...(Array.isArray(where.AND) ? where.AND : []), { OR: [{ owner: null }, { owner: '' }] }];
     return where;
   }
 
