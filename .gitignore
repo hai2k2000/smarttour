@@ -17,3 +17,10 @@ coverage
 /backups
 
 *.tsbuildinfo
+
+# Server-only files on the production VPS (hand-made nginx backups, compose override)
+docker-compose.override.yml
+*.bak-*
+*.candidate
+*.pre-*
+deploy/nginx/backups/
