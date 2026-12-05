@@ -2,6 +2,16 @@ export const orderRouteTypes = ['fit-tours', 'git-combos', 'landtours', 'hotel-b
 
 export type OrderRouteType = (typeof orderRouteTypes)[number];
 
+export const orderRouteByType: Record<string, OrderRouteType> = {
+  FIT_TOUR: 'fit-tours',
+  GIT_COMBO: 'git-combos',
+  LANDTOUR: 'landtours',
+  HOTEL_BOOKING: 'hotel-bookings',
+  FLIGHT_ORDER: 'flight-orders',
+  SINGLE_SERVICE: 'single-services',
+  VISA_ORDER: 'visas',
+};
+
 export type OrderConfig = {
   pageTitle: string;
   title: string;

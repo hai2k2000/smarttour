@@ -1,0 +1,6 @@
+import { serverAuthHeaders } from '../serverAuth';
+import { serverApiBase } from '../serverApiBase';
+import { ServerPermissionNotice, hasPermission, type PermissionUser } from '../serverPermissions';
+import CustomerFeedbackClient from './CustomerFeedbackClient';
+export const dynamic = 'force-dynamic';
+export default async function CustomerFeedbackPage() { const headers = await serverAuthHeaders(); const base = serverApiBase(); const me = await fetch(base + '/api/auth/me', { headers, cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) as PermissionUser | null; const canView = hasPermission(me, 'customer.view'); const canManage = hasPermission(me, 'customer.manage'); const empty = { rows: [], summary: { total: 0, rated: 0, pending: 0, averageScore: 0 } }; const data = canView ? await fetch(base + '/api/customer-feedback?take=100', { headers, cache: 'no-store' }).then(r => r.ok ? r.json() : empty).catch(() => empty) : empty; return <section className="workspace orderWorkspace"><header className="pageHeader"><div><p className="eyebrow">CRM</p><h1>Phản hồi khách hàng</h1></div></header><ServerPermissionNotice allowed={canView} label="xem phản hồi khách hàng" missingPermissions={['customer.view']} />{canView ? <CustomerFeedbackClient initialData={data} canManage={canManage} /> : null}</section>; }

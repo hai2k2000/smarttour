@@ -190,6 +190,18 @@ enum OrderStatus {
   SETTLED
 }
 
+enum FeedbackStatus {
+  PENDING
+  RATED
+}
+
+enum PaymentInstallmentStatus {
+  WAITING
+  REMINDED
+  PAID
+  CANCELLED
+}
+
 enum OrderPaymentStatus {
   UNPAID
   PARTIAL
@@ -721,6 +733,8 @@ model Order {
   allotmentLocks    SupplierAllotmentAllocation[]
   guideSchedules    GuideSchedule[]
   operationForms    OperationForm[]
+  paymentInstallments OrderPaymentInstallment[]
+  feedbacks          OrderFeedback[]
   fitTours          FitTour[]
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
@@ -734,6 +748,25 @@ model Order {
   @@index([deletedAt, updatedAt], map: "idx_order_deleted_updated")
   @@index([deletedAt, startDate], map: "idx_order_deleted_start")
   @@index([deletedAt, status], map: "idx_order_deleted_status")
+}
+
+model OrderPaymentInstallment {
+  id        String                   @id @default(uuid())
+  orderId   String
+  order     Order                    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  label     String
+  amount    Decimal                  @db.Decimal(18, 2)
+  dueAt     DateTime
+  status    PaymentInstallmentStatus  @default(WAITING)
+  remindedAt DateTime?
+  paidAt    DateTime?
+  owner     String?
+  note      String?
+  sortOrder Int                      @default(0)
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+  @@index([orderId])
+  @@index([status, dueAt])
 }
 
 model CommissionRule {
@@ -1877,6 +1910,7 @@ model Customer {
   opportunities   CustomerOpportunity[]
   files           CustomerFile[]
   orders          Order[]
+  feedbacks       OrderFeedback[]
   bookings        Booking[]
   tourCustomers   TourCustomer[]
   tourQuotes      TourQuote[]
@@ -2755,4 +2789,26 @@ model AuditLog {
   @@index([actorId])
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+model OrderFeedback {
+  id String @id @default(uuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  memberName String
+  phone String?
+  score Int?
+  comment String?
+  channel String?
+  status FeedbackStatus @default(PENDING)
+  careOwner String?
+  ratedAt DateTime?
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([orderId])
+  @@index([status])
+  @@index([customerId])
 }

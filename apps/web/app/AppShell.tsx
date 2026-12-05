@@ -7,6 +7,7 @@ import {
   BookOpen,
   BriefcaseBusiness,
   Calculator,
+  CalendarDays,
   ChevronDown,
   ClipboardList,
   ClipboardCheck,
@@ -99,6 +100,10 @@ const groups = [
     icon: Users,
     items: [
       { label: 'CRM khách hàng', href: '/customers', icon: Users },
+      { label: 'Lịch hẹn khách hàng', href: '/customer-care', icon: CalendarDays },
+      { label: 'Công nợ khách hàng', href: '/customer-debts', icon: ReceiptText },
+      { label: 'Nhắc nợ khách hàng', href: '/payment-reminders', icon: ReceiptText },
+      { label: 'Phản hồi khách hàng', href: '/customer-feedback', icon: ReceiptText },
     ],
   },
   {

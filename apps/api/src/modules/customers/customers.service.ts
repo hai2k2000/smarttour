@@ -49,6 +49,36 @@ export class CustomersService {
     } satisfies Prisma.CustomerSelect;
   }
 
+
+  async listCareTasks(query: Record<string, string>, user?: RequestUser) {
+    const customerWhere = branchDepartmentScopeWhere({}, user);
+    const where: Prisma.CustomerCareTaskWhereInput = { customer: customerWhere };
+    if (query.status) where.status = query.status;
+    if (query.owner) where.owner = { contains: query.owner, mode: 'insensitive' };
+    if (query.from || query.to) where.scheduledAt = { ...(query.from ? { gte: new Date(query.from) } : {}), ...(query.to ? { lte: new Date(query.to) } : {}) };
+    if (query.search) where.OR = [
+      { channel: { contains: query.search, mode: 'insensitive' } },
+      { note: { contains: query.search, mode: 'insensitive' } },
+      { customer: { fullName: { contains: query.search, mode: 'insensitive' } } },
+      { customer: { phone: { contains: query.search, mode: 'insensitive' } } },
+    ];
+    const take = Math.min(Math.max(Number(query.take || 100) || 100, 1), 500);
+    return this.prisma.customerCareTask.findMany({ where, take, orderBy: { scheduledAt: 'asc' }, include: { customer: { select: { id: true, fullName: true, phone: true, owner: true } } } });
+  }
+
+  async careTaskSummary(user?: RequestUser) {
+    const customer = branchDepartmentScopeWhere({}, user); const now = new Date();
+    const vietnamNow = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+    const todayStart = new Date(Date.UTC(vietnamNow.getUTCFullYear(), vietnamNow.getUTCMonth(), vietnamNow.getUTCDate()) - 7 * 60 * 60 * 1000);
+    const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+    const end = new Date(tomorrowStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const [today, overdue, upcoming] = await Promise.all([
+      this.prisma.customerCareTask.count({ where: { customer, scheduledAt: { gte: todayStart, lt: tomorrowStart } } }),
+      this.prisma.customerCareTask.count({ where: { customer, scheduledAt: { lt: now }, status: 'PENDING' } }),
+      this.prisma.customerCareTask.count({ where: { customer, scheduledAt: { gte: now, lte: end }, status: 'PENDING' } }),
+    ]); return { today, overdue, upcoming };
+  }
+
   async list(query: Record<string, string>, user?: RequestUser) {
     const where = branchDepartmentScopeWhere(this.customerWhere(query), user);
     const [rows, total, dashboard, types, tags, campaigns] = await Promise.all([

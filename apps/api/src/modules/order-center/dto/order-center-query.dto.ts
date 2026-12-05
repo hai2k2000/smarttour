@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderCostStatus, FlightTicketStatus, OrderPaymentStatus, OrderStatus, OrderType, SalesChannel, VisaStatus } from '@prisma/client';
-import { IsDateString, IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsBooleanString, IsDateString, IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
 
 export class OrderCenterQueryDto {
   [key: string]: string | number | boolean | undefined;
@@ -139,6 +139,11 @@ export class OrderCenterQueryDto {
   @IsOptional()
   @IsString()
   operatorOwner?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBooleanString()
+  hasDebt?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

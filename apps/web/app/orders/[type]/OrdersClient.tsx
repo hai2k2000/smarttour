@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { Copy, Lock, LockOpen, Pencil, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { FieldArrayWithId, useFieldArray, useForm, UseFieldArrayReturn, UseFormRegister, UseFormSetValue, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -475,6 +476,14 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     getCoreRowModel: getCoreRowModel(),
   });
   const orderListColumnCount = table.getVisibleLeafColumns().length;
+  const searchParams = useSearchParams();
+  const openId = searchParams.get('open');
+  const [openedFromQuery, setOpenedFromQuery] = useState(false);
+  useEffect(() => {
+    if (!permissionsReady || !canViewOrders || !openId || openedFromQuery) return;
+    setOpenedFromQuery(true);
+    void loadOrder(openId);
+  }, [permissionsReady, canViewOrders, openId, openedFromQuery]);
   useEffect(() => {
     if (!permissionsReady || canViewOrders) return;
     setOrders([]);

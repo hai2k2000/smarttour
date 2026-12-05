@@ -49,6 +49,7 @@ type OrderCenterQuery = {
   department?: string;
   sales?: string;
   operatorOwner?: string;
+  hasDebt?: string | boolean;
   supplier?: string;
   commissionStatus?: string;
   customerType?: string;
@@ -158,8 +159,9 @@ export class OrderCenterService {
   async list(query: OrderCenterQuery, user?: RequestUser) {
     const where = branchDepartmentScopeWhere(this.where(query), user);
     const take = this.take(query.take ?? query.limit, 500);
+    const hasDebt = query.hasDebt === true || query.hasDebt === 'true';
     if (this.isCompact(query.compact)) {
-      return this.prisma.order.findMany({
+      const rows = await this.prisma.order.findMany({
         where,
         select: {
           id: true,
@@ -200,8 +202,9 @@ export class OrderCenterService {
         orderBy: [{ updatedAt: 'desc' }, { systemCode: 'asc' }],
         take,
       });
+      return hasDebt ? { rows, totals: await this.debtTotals(where) } : rows;
     }
-    return this.prisma.order.findMany({
+    const rows = await this.prisma.order.findMany({
       where,
       include: {
         _count: { select: { members: true, salesItems: true, operationItems: true } },
@@ -224,10 +227,12 @@ export class OrderCenterService {
       orderBy: [{ updatedAt: 'desc' }, { systemCode: 'asc' }],
       take,
     });
+    return hasDebt ? { rows, totals: await this.debtTotals(where) } : rows;
   }
 
   async exportCsv(query: OrderCenterQuery, user?: RequestUser) {
-    const rows = await this.list(query, user);
+    const result = await this.list(query, user);
+    const rows = Array.isArray(result) ? result : result.rows;
     const header = [
       'systemCode',
       'type',
@@ -257,7 +262,7 @@ export class OrderCenterService {
   private where(query: OrderCenterQuery): Prisma.OrderWhereInput {
     const search = normalizeListSearch(query.search);
     const contains = search ? containsSearch(search) : undefined;
-    return {
+    const where: Prisma.OrderWhereInput = {
       deletedAt: null,
       ...(query.type ? { type: query.type } : {}),
       ...(query.salesChannel === SalesChannel.OFFLINE ? { AND: [{ OR: [{ salesChannel: SalesChannel.OFFLINE }, { salesChannel: null }] }] } : query.salesChannel ? { salesChannel: query.salesChannel } : {}),
@@ -297,6 +302,12 @@ export class OrderCenterService {
       ...this.dateRange('endDate', query.endFrom, query.endTo),
       ...this.dateRange('paymentDate', query.paymentFrom, query.paymentTo),
     };
+    return query.hasDebt === true || query.hasDebt === 'true' ? this.andWhere(where, { remainingRevenue: { gt: 0 }, status: { not: OrderStatus.CANCELLED } }) : where;
+  }
+
+  private async debtTotals(where: Prisma.OrderWhereInput) {
+    const sums = await this.prisma.order.aggregate({ where, _sum: { totalRevenue: true, paidAmount: true, remainingRevenue: true } });
+    return { totalRevenue: Number(sums._sum.totalRevenue ?? 0), paidAmount: Number(sums._sum.paidAmount ?? 0), remainingRevenue: Number(sums._sum.remainingRevenue ?? 0) };
   }
 
   private dateRange(field: 'createdAt' | 'startDate' | 'endDate' | 'paymentDate', from?: string, to?: string) {
