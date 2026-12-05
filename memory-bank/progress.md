@@ -3422,3 +3422,10 @@
 - 2026-12-05 Task 10: added supplier debt category/province filters, supplier CSV/XLSX export, and API contract coverage. No schema or web changes.
 
 - 2026-12-05 Task 11: guide calendar API and conflict contract added.
+
+- 2026-12-05 Added API sales opportunity pipeline endpoints, DTO validation, stage update transaction, and contract coverage.
+- 2026-12-05 Task 14 API ho?n t?t: customer assignment filter v? lead conversion report; lint API v? contract tests ch?nh ?? pass.
+
+- 2026-12-05 Task 15: commission rules API and contract test added; API lint passed.
+
+- 2026-12-05 KPI contract implementation added; Prisma validate (with local DATABASE_URL placeholder), generate, API lint, KPI contract, and report contracts pass; no database migration run.

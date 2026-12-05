@@ -100,6 +100,8 @@ const groups = [
     icon: Users,
     items: [
       { label: 'CRM khách hàng', href: '/customers', icon: Users },
+      { label: 'Sale Pipeline', href: '/sales-pipeline', icon: HandCoins },
+      { label: 'Chia số Sale', href: '/lead-assignment', icon: Users },
       { label: 'Lịch hẹn khách hàng', href: '/customer-care', icon: CalendarDays },
       { label: 'Công nợ khách hàng', href: '/customer-debts', icon: ReceiptText },
       { label: 'Nhắc nợ khách hàng', href: '/payment-reminders', icon: ReceiptText },
@@ -207,6 +209,7 @@ const groups = [
     items: [
       { label: 'Tổng quan KPIs', href: '/reports?view=kpis', icon: BarChart3 },
       { label: 'Hiệu suất nhân viên', href: '/reports?tab=employee-performance', icon: Users },
+      { label: 'Thiết lập KPI', href: '/kpi', icon: Settings },
     ],
   },
   {
@@ -215,6 +218,7 @@ const groups = [
     icon: HandCoins,
     items: [
       { label: 'Báo cáo hoa hồng', href: '/commission-reports', icon: HandCoins },
+      { label: 'Thiết lập % hoa hồng', href: '/commission-rules', icon: Settings },
       { label: 'Công nợ hoa hồng', href: '/finance?tab=debt', icon: WalletCards },
     ],
   },

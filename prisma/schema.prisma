@@ -360,6 +360,21 @@ model User {
   @@index([department])
 }
 
+model SalesTarget {
+  id            String   @id @default(uuid())
+  period        String
+  scope         String
+  targetName    String
+  revenueTarget Decimal  @default(0)
+  orderTarget   Int      @default(0)
+  note          String?
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([period, scope, targetName])
+  @@index([period, scope])
+}
 model Role {
   id          String           @id @default(uuid())
   code        String           @unique

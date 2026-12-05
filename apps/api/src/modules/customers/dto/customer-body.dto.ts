@@ -1,4 +1,5 @@
 import { Allow, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { OPPORTUNITY_STAGES } from '../opportunity-stages';
 
 const customerStatuses = ['ACTIVE', 'INACTIVE'] as const;
 const customerKinds = ['INDIVIDUAL', 'COMPANY', 'AGENCY'] as const;
@@ -473,6 +474,21 @@ export class CustomerOpportunityDto extends CustomerRequestDto {
 
 export class CustomerCareTaskUpdateDto extends CustomerRequestDto {
   @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  channel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  scheduledAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  owner?: string;
+
+  @IsOptional()
   @IsIn(careTaskStatuses)
   status?: typeof careTaskStatuses[number];
 
@@ -485,6 +501,16 @@ export class CustomerCareTaskUpdateDto extends CustomerRequestDto {
   @IsString()
   @MaxLength(40)
   completedAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class OpportunityStageDto extends CustomerRequestDto {
+  @IsIn(OPPORTUNITY_STAGES)
+  stage!: string;
 
   @IsOptional()
   @IsString()

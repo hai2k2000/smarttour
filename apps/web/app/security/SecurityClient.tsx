@@ -87,6 +87,7 @@ const commonPermissionGroups = [
       'commission.export',
       'report.view',
       'report.export',
+      'kpi.manage',
     ],
   },
   {

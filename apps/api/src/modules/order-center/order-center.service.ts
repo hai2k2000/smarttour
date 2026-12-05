@@ -179,6 +179,7 @@ export class OrderCenterService {
           paymentStatus: true,
           costStatus: true,
           totalRevenue: true,
+          paidAmount: true,
           remainingRevenue: true,
           totalCost: true,
           remainingCost: true,

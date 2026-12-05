@@ -200,6 +200,7 @@ const permissionLabels: Record<string, string> = {
   'quote.approve': '\u0044\u0075\u0079\u1ec7\u0074 \u0074\u00ed\u006e\u0068 \u0067\u0069\u00e1',
   'report.view': 'Xem báo cáo',
   'report.export': 'Xuất báo cáo',
+  'kpi.manage': 'Quản lý chỉ tiêu KPI',
   'supplier.view': 'Xem nhà cung cấp',
   'supplier.manage': 'Quản lý nhà cung cấp',
   'tour.view': 'Xem tour',
