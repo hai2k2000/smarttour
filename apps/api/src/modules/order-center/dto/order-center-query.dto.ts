@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { OrderCostStatus, OrderPaymentStatus, OrderStatus, OrderType } from '@prisma/client';
+import { OrderCostStatus, FlightTicketStatus, OrderPaymentStatus, OrderStatus, OrderType, SalesChannel, VisaStatus } from '@prisma/client';
 import { IsDateString, IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
 
 export class OrderCenterQueryDto {
@@ -85,10 +85,25 @@ export class OrderCenterQueryDto {
   @IsEnum(OrderType)
   type?: OrderType;
 
+  @ApiPropertyOptional({ enum: SalesChannel })
+  @IsOptional()
+  @IsEnum(SalesChannel)
+  salesChannel?: SalesChannel;
+
   @ApiPropertyOptional({ enum: OrderStatus })
   @IsOptional()
   @IsEnum(OrderStatus)
   status?: OrderStatus;
+
+  @ApiPropertyOptional({ enum: VisaStatus })
+  @IsOptional()
+  @IsEnum(VisaStatus)
+  visaStatus?: VisaStatus;
+
+  @ApiPropertyOptional({ enum: FlightTicketStatus })
+  @IsOptional()
+  @IsEnum(FlightTicketStatus)
+  ticketStatus?: FlightTicketStatus;
 
   @ApiPropertyOptional({ enum: OrderPaymentStatus })
   @IsOptional()

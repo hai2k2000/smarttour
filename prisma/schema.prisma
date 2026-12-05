@@ -146,6 +146,33 @@ enum OrderType {
   HOTEL_BOOKING
   SINGLE_SERVICE
   FLIGHT_ORDER
+  VISA_ORDER
+}
+
+enum SalesChannel {
+  ONLINE
+  OFFLINE
+}
+
+enum FlightTicketStatus {
+  HOLDING
+  ISSUED
+  CHANGED
+  REFUNDED
+  CANCELLED
+}
+
+enum VisaStatus {
+  NEW
+  RECEIVED
+  PROCESSING
+  SUBMITTED
+  SUPPLEMENT_REQUIRED
+  AWAITING_RESULT
+  APPROVED
+  REJECTED
+  WITHDRAWN
+  CANCELLED
 }
 
 enum OperationVoucherStatus {
@@ -600,11 +627,14 @@ model QuotationApprovalLog {
 model Order {
   id                String                @id @default(uuid())
   type              OrderType
+  salesChannel      SalesChannel?
   systemCode        String                @unique
   customerId        String?
   customer          Customer?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
   tourCode          String?
   holdCode          String?
+  ticketType        String?
+  ticketStatus      FlightTicketStatus?
   name              String
   route             String?
   marketGroup       String?
@@ -642,6 +672,12 @@ model Order {
   pickupPoint       String?
   dropoffPoint      String?
   visaDeadline      String?
+  visaStatus        VisaStatus?
+  visaCountry       String?
+  visaType          String?
+  visaSubmittedAt   DateTime?
+  visaProcessingDays Int?
+  visaReturnDate    DateTime?
   seatTotal         Int                   @default(0)
   seatHeld          Int                   @default(0)
   seatSold          Int                   @default(0)
@@ -689,6 +725,8 @@ model Order {
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
+  @@index([salesChannel])
+  @@index([type, visaStatus])
   @@index([type, status])
   @@index([startDate])
   @@index([customerPhone])

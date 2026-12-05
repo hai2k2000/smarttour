@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { OrderCostStatus, OrderPaymentStatus, OrderStatus, OrderType, Prisma } from '@prisma/client';
+import { FlightTicketStatus, OrderCostStatus, SalesChannel, OrderPaymentStatus, OrderStatus, OrderType, Prisma, VisaStatus } from '@prisma/client';
 import { csvRows } from '../../common/csv-export';
 import { PrismaService } from '../../database/prisma.service';
 import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
@@ -38,7 +38,10 @@ type OrderCenterQuery = {
   paymentFrom?: string;
   paymentTo?: string;
   type?: OrderType;
+  salesChannel?: SalesChannel;
   status?: OrderStatus;
+  visaStatus?: VisaStatus;
+  ticketStatus?: FlightTicketStatus;
   paymentStatus?: OrderPaymentStatus;
   costStatus?: OrderCostStatus;
   marketGroup?: string;
@@ -162,6 +165,7 @@ export class OrderCenterService {
           id: true,
           systemCode: true,
           type: true,
+          salesChannel: true,
           tourCode: true,
           name: true,
           customerName: true,
@@ -179,6 +183,16 @@ export class OrderCenterService {
           branch: true,
           department: true,
           operatorOwner: true,
+          bookingDate: true,
+          visaStatus: true,
+          holdCode: true,
+          ticketType: true,
+          ticketStatus: true,
+          visaCountry: true,
+          visaType: true,
+          visaSubmittedAt: true,
+          visaProcessingDays: true,
+          visaReturnDate: true,
           createdBy: true,
           marketGroup: true,
           updatedAt: true,
@@ -246,7 +260,10 @@ export class OrderCenterService {
     return {
       deletedAt: null,
       ...(query.type ? { type: query.type } : {}),
+      ...(query.salesChannel === SalesChannel.OFFLINE ? { AND: [{ OR: [{ salesChannel: SalesChannel.OFFLINE }, { salesChannel: null }] }] } : query.salesChannel ? { salesChannel: query.salesChannel } : {}),
       ...(query.status ? { status: query.status } : {}),
+      ...(query.visaStatus ? { visaStatus: query.visaStatus } : {}),
+      ...(query.ticketStatus ? { ticketStatus: query.ticketStatus } : {}),
       ...(query.paymentStatus ? { paymentStatus: query.paymentStatus } : {}),
       ...(query.costStatus ? { costStatus: query.costStatus } : {}),
       ...(query.systemCode ? { systemCode: { contains: query.systemCode, mode: 'insensitive' } } : {}),

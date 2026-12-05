@@ -28,6 +28,8 @@ const ORDER_TYPES: Record<string, OrderType> = {
   'single-services': 'SINGLE_SERVICE',
   flights: 'FLIGHT_ORDER',
   'flight-orders': 'FLIGHT_ORDER',
+  visas: 'VISA_ORDER',
+  'visa-orders': 'VISA_ORDER',
 };
 
 @Injectable()
@@ -54,6 +56,7 @@ export class OrdersService {
     return {
       id: true,
       type: true,
+      salesChannel: true,
       status: true,
       paymentStatus: true,
       costStatus: true,
@@ -76,6 +79,16 @@ export class OrdersService {
       branch: true,
       department: true,
       operatorOwner: true,
+      bookingDate: true,
+      holdCode: true,
+      ticketType: true,
+      ticketStatus: true,
+      visaStatus: true,
+      visaCountry: true,
+      visaType: true,
+      visaSubmittedAt: true,
+      visaProcessingDays: true,
+      visaReturnDate: true,
       updatedAt: true,
       _count: { select: { members: true, salesItems: true, operationItems: true, allotmentLocks: true } },
     } satisfies Prisma.OrderSelect;
@@ -88,6 +101,8 @@ export class OrdersService {
     const where: Prisma.OrderWhereInput = {
       type,
       deletedAt: null,
+      ...(query.visaStatus ? { visaStatus: query.visaStatus } : {}),
+      ...(query.ticketStatus ? { ticketStatus: query.ticketStatus } : {}),
       ...(searchText
         ? {
             OR: [
@@ -164,6 +179,8 @@ export class OrdersService {
           data: {
             type,
             ...toOrderData(orderDto),
+            ...(type === 'VISA_ORDER' && orderDto.visaStatus === undefined ? { visaStatus: 'NEW' } : {}),
+            ...(type === 'FLIGHT_ORDER' && orderDto.ticketStatus === undefined ? { ticketStatus: 'HOLDING' } : {}),
             ...totals,
           } as Prisma.OrderCreateInput,
         });
@@ -202,6 +219,12 @@ export class OrdersService {
         });
         await this.children.sync(tx, id, orderDto);
         if (hotelNeedsAllotmentResync) await this.allotments.alignAutoLocksForStatus(tx, id, orderStatusForAllotment(current.status, orderDto), 'UPDATE');
+        if (orderDto.ticketStatus !== undefined && orderDto.ticketStatus !== current.ticketStatus) {
+          await tx.orderLog.create({ data: { orderId: id, action: 'TICKET_STATUS', oldValue: { ticketStatus: current.ticketStatus }, newValue: { ticketStatus: orderDto.ticketStatus } } });
+        }
+        if (orderDto.visaStatus !== undefined && orderDto.visaStatus !== current.visaStatus) {
+          await tx.orderLog.create({ data: { orderId: id, action: 'VISA_STATUS', oldValue: { visaStatus: current.visaStatus }, newValue: { visaStatus: orderDto.visaStatus } } });
+        }
         await tx.orderLog.create({
           data: {
             orderId: id,

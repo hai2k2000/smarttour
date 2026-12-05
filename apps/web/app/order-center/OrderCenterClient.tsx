@@ -26,13 +26,16 @@ type OrderRow = {
   profit: string;
   branch: string | null;
   operatorOwner: string | null;
+  salesChannel: 'ONLINE' | 'OFFLINE' | null;
 };
 
 type Filters = Record<string, string>;
-const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER'];
+const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER', 'VISA_ORDER'];
 const statusOptions = ['', 'DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'CANCELLED', 'SETTLED'];
 const paymentOptions = ['', 'UNPAID', 'PARTIAL', 'PAID', 'REFUND'];
 const costOptions = ['', 'PENDING', 'PARTIAL', 'PAID', 'OVERDUE'];
+const salesChannelOptions = ['', 'ONLINE', 'OFFLINE'];
+const salesChannelLabels: Record<string, string> = { ONLINE: 'Online', OFFLINE: 'Offline' };
 const orderTypeLabels: Record<string, string> = {
   FIT_TOUR: 'Tour FIT',
   GIT_COMBO: 'Tour GIT / Combo',
@@ -82,14 +85,16 @@ export default function OrderCenterClient({
   initialDashboard,
   initialOrders,
   canExportOrders,
+  initialSalesChannel = '',
 }: {
   initialDashboard: Dashboard;
   initialOrders: OrderRow[];
   canExportOrders: boolean;
+  initialSalesChannel?: string;
 }) {
   const [dashboard, setDashboard] = useState(initialDashboard);
   const [orders, setOrders] = useState(initialOrders);
-  const [filters, setFilters] = useState<Filters>({});
+  const [filters, setFilters] = useState<Filters>(initialSalesChannel ? { salesChannel: initialSalesChannel } : {});
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -99,6 +104,7 @@ export default function OrderCenterClient({
       const helper = createColumnHelper<OrderRow>();
       return [
         helper.display({ id: 'code', header: 'Mã đơn', cell: ({ row }) => <span><strong>{row.original.systemCode}</strong><span className="mutedText"> · {orderTypeLabel(row.original.type)}</span></span> }),
+                helper.display({ id: 'channel', header: 'Kênh bán', cell: ({ row }) => salesChannelLabels[row.original.salesChannel || 'OFFLINE'] || 'Offline' }),
         helper.display({ id: 'tour', header: 'Tour / Dịch vụ', cell: ({ row }) => <span>{row.original.tourCode || '-'} · {row.original.name}</span> }),
         helper.display({ id: 'customer', header: 'Khách hàng', cell: ({ row }) => <span>{row.original.customerName || '-'} · {row.original.customerPhone || '-'}</span> }),
         helper.display({ id: 'dates', header: 'Lịch', cell: ({ row }) => <span>{dateOnly(row.original.startDate)} - {dateOnly(row.original.endDate)}</span> }),

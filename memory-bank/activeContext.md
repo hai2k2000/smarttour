@@ -18,6 +18,8 @@ Tour Management core redesign is now the active implementation area after the fi
 The repository lives on the VPS under `/opt/smarttour` and tracks `git@github.com:hai2k2000/smarttour.git`.
 Docker build remains the authoritative deploy path for API/web on the VPS. Latest host-level API/web lint and production builds also passed. Booking service and tour-type APIs have current isolated coverage and production smoke coverage.
 
+
+- 2026-12-05 Added VISA_ORDER order type: Prisma enum/migration, visa fields/status logging, quotation conversion, order-center filtering, and shared Visa order UI/menu/labels. Contract tests pass; Prisma generate/build remain blocked by missing local Prisma engine/network.
 ## Latest Session Notes
 
 - Luutru public endpoint candidate:
@@ -3944,3 +3946,5 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
   - Supplier payment request submit now locks request-linked OperationForm rows before re-reading request detail and checking CANCELLED form guards.
   - Added docs/superpowers/specs/2026-07-20-operation-payment-item-form-lock-design.md, docs/superpowers/plans/2026-07-20-operation-payment-item-form-lock.md, and RED/GREEN source coverage in scripts/test-operation-payment-item-form-lock-contract.js.
   - Verification/deploy passed on the VPS: payment item form-lock contract, payment request concurrency contract, operation service supplier-lock contract, operation form booking-lock contract, operations controller contract, operations service flow, API lint/build, Docker API rebuild/restart, and HEALTHCHECK_OK.
+
+- 2026-12-05: Added order SalesChannel ONLINE/OFFLINE, order-center filter and Booking-Online menu; validation pending.

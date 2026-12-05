@@ -17,6 +17,9 @@ export function viPermission(value: unknown) {
 }
 
 const statusLabels: Record<string, string> = {
+  HOLDING: 'Đang giữ chỗ',
+  CHANGED: 'Đã đổi vé',
+  REFUNDED: 'Đã hoàn vé',
   ACTIVE: 'Đang hoạt động',
   INACTIVE: 'Ngừng hoạt động',
   DRAFT: 'Nháp',
