@@ -685,9 +685,14 @@ export class CustomersService {
       const task = await tx.customerCareTask.update({
         where: { id: taskId },
         data: {
+          ...(dto.channel !== undefined ? { channel: this.text(dto.channel) || 'PHONE' } : {}),
+          ...(dto.scheduledAt !== undefined ? { scheduledAt: this.date(dto.scheduledAt) } : {}),
+          ...(dto.owner !== undefined ? { owner: this.text(dto.owner) } : {}),
           ...(dto.status !== undefined ? { status: this.text(dto.status) || 'PENDING' } : {}),
           ...(dto.result !== undefined ? { result: this.text(dto.result) } : {}),
-          ...(dto.completedAt !== undefined ? { completedAt: this.date(dto.completedAt) } : {}),
+          ...(dto.completedAt !== undefined
+            ? { completedAt: this.date(dto.completedAt) }
+            : dto.status === 'DONE' && !existing.completedAt ? { completedAt: new Date() } : {}),
           ...(dto.note !== undefined ? { note: this.text(dto.note) } : {}),
         },
       });

@@ -16,4 +16,14 @@ assert(service.includes('branchDepartmentScopeWhere') && service.includes('async
 assert(fs.existsSync('apps/web/app/customer-care/page.tsx') && page.includes(label));
 assert(shell.includes("href: '/customer-care'") && shell.includes(label));
 for (const file of ['apps/web/app/customer-care/page.tsx', 'apps/web/app/customer-care/CustomerCareClient.tsx', 'apps/web/app/AppShell.tsx']) assert(!/\b[A-Za-z]\?[ A-Za-z]\b/.test(read(file)), 'broken Vietnamese text in ' + file);
+const client = read('apps/web/app/customer-care/CustomerCareClient.tsx');
+const body = read('apps/api/src/modules/customers/dto/customer-body.dto.ts');
+const updateDto = body.slice(body.indexOf('export class CustomerCareTaskUpdateDto'), body.indexOf('export class OpportunityStageDto'));
+for (const field of ['channel?: string', 'scheduledAt?: string', 'owner?: string']) assert(updateDto.includes(field), 'care task update must accept ' + field);
+const update = service.slice(service.indexOf('async updateCareTask'), service.indexOf('async orders('));
+assert(update.includes('scheduledAt: this.date(dto.scheduledAt)') && update.includes("dto.status === 'DONE'"), 'update saves schedule and stamps completedAt');
+// "Hoàn tất" must PATCH the row directly, not call save() right after setState (stale form).
+assert(client.includes("{ status: 'DONE' }") && !/setForm\([^;]*\);\s*save\(\)/.test(client), 'complete button sends its own PATCH');
+assert(client.includes("':00+07:00'") && client.includes("timeZone: 'Asia/Ho_Chi_Minh'"), 'times are entered and shown in Vietnam time');
+assert(client.includes("PHONE: 'Điện thoại'") && client.split(/\r?\n/).length > 100, 'channels are translated and the client is not minified');
 console.log('customer-care contract: ok');

@@ -140,9 +140,9 @@ export default function CommissionRulesClient({ initialRules, canManage }: Props
     <div className="orderPage">
       <section className="panel listPanel">
         <p>
-          Khi đồng bộ báo cáo hoa hồng, mỗi đơn dùng quy tắc đang bật khớp loại đơn và mốc doanh thu; nếu không có thì dùng quy tắc cùng loại đơn,
-          sau đó tới quy tắc áp dụng cho mọi loại đơn. Đơn đã nhập sẵn tiền hoa hồng thì giữ số đã nhập.
-          Các khoảng doanh thu của quy tắc đang bật cùng loại đơn không được chồng nhau.
+          Khi đồng bộ báo cáo hoa hồng, mỗi đơn dùng quy tắc đang bật khớp loại đơn và mốc doanh thu; nếu không có thì dùng quy tắc mặc định
+          của loại đơn đó (quy tắc không đặt khoảng doanh thu), sau đó tới quy tắc áp dụng cho mọi loại đơn. Đơn đã nhập sẵn tiền hoa hồng thì giữ số đã nhập.
+          Các khoảng doanh thu của quy tắc đang bật cùng loại đơn không được chồng nhau; mỗi loại đơn chỉ có một quy tắc mặc định đang bật.
         </p>
         {canManage ? (
           <div className="hotelFormActions orderActions">

@@ -2,11 +2,12 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { CommissionRule, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CommissionRuleBodyDto, CommissionRuleQueryDto } from './dto/commission-rule.dto';
-import { rangesOverlap } from './commission-rule-ranges';
+import { isFallbackRule, rulesConflict } from './commission-rule-ranges';
 
 export const COMMISSION_RULE_MESSAGES = {
   revenueRange: 'Doanh thu đến phải lớn hơn hoặc bằng doanh thu từ',
   revenueOverlap: 'Khoảng doanh thu bị chồng với một quy tắc đang áp dụng cùng loại đơn',
+  fallbackDuplicate: 'Loại đơn này đã có một quy tắc mặc định (không đặt khoảng doanh thu) đang áp dụng',
   notFound: 'Không tìm thấy quy tắc hoa hồng',
 };
 
@@ -51,7 +52,8 @@ export class CommissionRulesService {
     // isActive defaults to true, so only an explicit false skips the overlap check.
     if (dto.isActive === false) return;
     const active = await this.prisma.commissionRule.findMany({ where: { isActive: true, productType: dto.productType ?? null, ...(excludeId ? { id: { not: excludeId } } : {}) } });
-    if (active.some((rule) => rangesOverlap(dto, { minRevenue: rule.minRevenue == null ? null : Number(rule.minRevenue), maxRevenue: rule.maxRevenue == null ? null : Number(rule.maxRevenue) }))) throw new ConflictException(COMMISSION_RULE_MESSAGES.revenueOverlap);
+    const conflict = active.find((rule) => rulesConflict(dto, rule));
+    if (conflict) throw new ConflictException(isFallbackRule(dto) ? COMMISSION_RULE_MESSAGES.fallbackDuplicate : COMMISSION_RULE_MESSAGES.revenueOverlap);
   }
 
   private data(dto: CommissionRuleBodyDto): Prisma.CommissionRuleUncheckedCreateInput {

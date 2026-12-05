@@ -474,6 +474,21 @@ export class CustomerOpportunityDto extends CustomerRequestDto {
 
 export class CustomerCareTaskUpdateDto extends CustomerRequestDto {
   @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  channel?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  scheduledAt?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  owner?: string;
+
+  @IsOptional()
   @IsIn(careTaskStatuses)
   status?: typeof careTaskStatuses[number];
 

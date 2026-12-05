@@ -4,6 +4,7 @@ import { csvRows } from '../../common/csv-export';
 import { PrismaService } from '../../database/prisma.service';
 import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
+import { pickCommissionRule } from './commission-rule-ranges';
 import type { CommissionReportActionDto, CommissionReportsQueryDto, PayCommissionReportDto } from './dto/commission-report.dto';
 
 type AnyRecord = Record<string, unknown>;
@@ -333,9 +334,7 @@ export class CommissionReportsService {
     };
   }
   private pickRule(rules: CommissionRule[], type: unknown, revenue: number) {
-    return rules.find((rule) => rule.productType === type && (rule.minRevenue == null || Number(rule.minRevenue) <= revenue) && (rule.maxRevenue == null || Number(rule.maxRevenue) >= revenue))
-      || rules.find((rule) => rule.productType === type)
-      || rules.find((rule) => rule.productType == null);
+    return pickCommissionRule(rules, type, revenue);
   }
 
   private milestoneDate(order: { createdDate: Date | null; createdAt: Date; paymentDate: Date | null; startDate: Date | null; endDate: Date | null; settledAt: Date | null }, type: string) {
