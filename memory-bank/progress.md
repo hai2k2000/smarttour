@@ -3,6 +3,12 @@
 - Company settings candidate (2026-12-06): schema + API + admin page + public page wiring, contract `scripts/test-company-settings-contract.js`. Local check: 401 without login, invalid email rejected, public endpoint hides tax code/bank account, Vietnamese values save and show on `/lich-khoi-hanh`. Migration not yet applied on prod; admins need `system.config.manage` granted (or `*`).
 
 - Public departure schedule candidate (2026-12-06): additive Order fields, public API + page `/lich-khoi-hanh`, order form fields, contract `scripts/test-public-departures-contract.js`. Local browser check: API without login, filters, hidden order disappears, edit/save persists. Migration not yet applied on prod.
+- 2026-12-06 Sales-screen review fixes (branch fix/sales-review-items):
+  - Payment reminder "Đã thu" drafts one FinanceReceipt per installment and returns `receipt` or `receiptError`. Orders without a linked tour cannot get a receipt (existing finance rule).
+  - Non-cancelled installment totals are capped at the order `totalRevenue` on create/update.
+  - Feedback rejects a second entry for the same person per order (phone digits, else name); bulk import skips duplicates and returns `skipped`.
+  - Added `GET /api/auth/staff` (active users id/name, login required) and `StaffSelect` for owner fields on reminders, customer care, feedback, sales pipeline and lead assignment.
+  - KPI total rates count only rows with a target; English supplier category names are translated for display via shared `supplierCategoryLabel`.
 
 - Luutru public endpoint implementation candidate:
   - Added a source contract for the exact SmartTour Nginx network boundary, Luutru hostname, certificate lineage, rate limits, gateway proxy, package command, and CI wiring.

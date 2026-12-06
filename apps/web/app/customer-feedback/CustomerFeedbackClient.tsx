@@ -3,6 +3,15 @@ import { useEffect, useState } from 'react';
 import { authFetch, authHeaders } from '../authFetch';
 import { orderRouteByType } from '../orders/order-config';
 import { orderTypeLabels } from '../customer-debts/CustomerDebtsClient';
+import { StaffSelect } from '../StaffSelect';
+async function errorMessage(response: Response, fallback: string) {
+  try {
+    const body = (await response.json()) as { message?: string | string[] };
+    return Array.isArray(body.message) ? body.message.join('; ') : body.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
 type Order = { id: string; type: string; systemCode: string; name: string; startDate?: string | null; endDate?: string | null };
 type Row = { id: string; memberName: string; phone?: string | null; score?: number | null; comment?: string | null; channel?: string | null; careOwner?: string | null;
 
@@ -46,7 +55,7 @@ function FeedbackForm({ value, editing, selectedOrder, onChange, onSelect, onCle
     <label>Kênh<select value={value.channel} onChange={event => onChange('channel', event.target.value)}><option value="">Chọn kênh
 </option><option>Điện thoại</option><option>Zalo</option><option>Trực tiếp</option><option>Khác</option></select></label>
     <label>Nhận xét<textarea value={value.comment} onChange={event => onChange('comment', event.target.value)} /></label>
-    <label>NV chăm sóc<input value={value.careOwner} onChange={event => onChange('careOwner', event.target.value)} /></label>
+    <label>NV chăm sóc<StaffSelect value={value.careOwner} onChange={next => onChange('careOwner', next)} /></label>
     <button onClick={onSave} disabled={!value.orderId || !value.memberName.trim()}>Lưu</button>
     <button onClick={onCancel}>Huỷ</button>
   </section>;
@@ -64,7 +73,9 @@ function BulkForm({ selectedOrder, onSelect, onClear, onDone }: PickerProps & { 
         body: JSON.stringify({ orderId: selectedOrder.id, members }),
       });
 
-      if (!response.ok) throw new Error('Không thể nạp danh sách khách'); setMessage('Đã nạp ' + members.length + ' khách'); onDone();
+      if (!response.ok) throw new Error(await errorMessage(response, 'Không thể nạp danh sách khách'));
+      const result = (await response.json()) as { count: number; skipped?: number };
+      setMessage('Đã nạp ' + result.count + ' khách' + (result.skipped ? `, bỏ qua ${result.skipped} khách đã có phản hồi hoặc bị trùng` : '')); onDone();
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Có lỗi xảy ra'); } finally { setSaving(false); } };
   return <section className="panel filterPanel"><h2>Nạp danh sách khách</h2><OrderPicker selectedOrder={selectedOrder} onSelect={onSelect} onClear={onClear} />
     <textarea placeholder="Mỗi dòng: Tên, SĐT" value={text} onChange={event => setText(event.target.value)} />
@@ -116,7 +127,7 @@ export default function CustomerFeedbackClient({ initialData, canManage }: Props
         body: JSON.stringify(form),
       });
 
-    if (!response.ok) throw new Error('Không thể lưu phản hồi'); setFormOpen(false); setEditing(null); await load();
+    if (!response.ok) throw new Error(await errorMessage(response, 'Không thể lưu phản hồi')); setMessage(''); setFormOpen(false); setEditing(null); await load();
   } catch (error) { setMessage(error instanceof Error ? error.message : 'Có lỗi xảy ra'); } finally { setLoading(false); } };
   const claim = async (id: string) => {
     const response = await authFetch('/api/customer-feedback/' + id + '/claim', { method: 'PATCH', headers: authHeaders() });
@@ -200,7 +211,7 @@ export default function CustomerFeedbackClient({ initialData, canManage }: Props
               <option value="">Điểm ≤</option>
               {[1, 2, 3, 4, 5].map(value => <option key={value}>{value}</option>)}
             </select>
-            <input placeholder="NV chăm sóc" value={careOwner} onChange={event => setCareOwner(event.target.value)} />
+            <StaffSelect value={careOwner} onChange={setCareOwner} emptyLabel="Mọi NV chăm sóc" />
           </>
         ) : null}
         <input placeholder="Tìm mã đơn, tên tour, thành viên" value={search} onChange={event => setSearch(event.target.value)} />

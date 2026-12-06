@@ -90,6 +90,11 @@ export class AuthController {
     return this.service.listUsers(request.user);
   }
 
+  @Get('staff')
+  staff() {
+    return this.service.listStaff();
+  }
+
   @Post('users')
   @RequirePermissions('auth.user.manage')
   createUser(@Body() dto: CreateAuthUserDto, @Req() request: AuthRequest) {

@@ -206,6 +206,7 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
         <p>
           Thực tế tính từ các đơn tạo trong {periodLabel(period)}, cùng cách tính với báo cáo Hiệu suất nhân viên
           (nhân viên là người điều hành hoặc người tạo đơn). Tên phải khớp đúng tên trong báo cáo.
+          Tỷ lệ đạt tổng chỉ tính trên những dòng đã đặt chỉ tiêu; doanh thu và số đơn thực tế ở trên vẫn là tổng của mọi dòng.
         </p>
         {message ? <p className="formMessage">{message}</p> : null}
       </section>

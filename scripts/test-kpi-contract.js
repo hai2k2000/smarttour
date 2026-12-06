@@ -46,3 +46,8 @@ for (const [name, text] of [['page', page], ['client', client], ['service', serv
 }
 
 console.log('kpi contract: PASS');
+{
+  const kpi = require('fs').readFileSync('apps/api/src/modules/reports/kpi.service.ts', 'utf8');
+  if (!kpi.includes('this.rate(totals.targetedRevenue, totals.revenueTarget)') || !kpi.includes('this.rate(totals.targetedOrderCount, totals.orderTarget)')) throw Error('total rates must use targeted rows only');
+  console.log('kpi targeted totals contract: PASS');
+}

@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderStatus, PaymentInstallmentStatus, Prisma } from '@prisma/client';
 import { csvRows } from '../../common/csv-export';
 import { PrismaService } from '../../database/prisma.service';
 import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
+import { FinanceService } from '../finance/finance.service';
 import { PaymentRemindersQueryDto, CreatePaymentReminderDto, UpdatePaymentReminderDto } from './dto/payment-reminders.dto';
 import { reminderDays, reminderLevel, reminderRange } from './payment-reminder-level';
 
@@ -28,7 +29,7 @@ const statusLabels: Record<string, string> = {
 
 @Injectable()
 export class PaymentRemindersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly finance: FinanceService) {}
   private orderWhere(user?: RequestUser): Prisma.OrderWhereInput { return branchDepartmentScopeWhere({ status: { not: OrderStatus.CANCELLED } }, user); }
   private baseWhere(query: ReminderQuery, user?: RequestUser): Prisma.OrderPaymentInstallmentWhereInput {
     const where: Prisma.OrderPaymentInstallmentWhereInput = { order: this.orderWhere(user) };
@@ -107,6 +108,8 @@ true, remainingRevenue: true } } } as const;
 
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
 
+    await this.assertInstallmentCap(order.id, undefined, new Prisma.Decimal(dto.amount), order.totalRevenue);
+
     const row = await this.prisma.orderPaymentInstallment.create({
       data: { orderId: dto.orderId, label: dto.label, amount: new Prisma.Decimal(dto.amount), dueAt: new Date(dto.dueAt), owner: dto.owner, note: dto.note, sortOrder: dto.sortOrder },
     });
@@ -117,7 +120,7 @@ true, remainingRevenue: true } } } as const;
   }
 
   async update(id: string, dto: UpdatePaymentReminderDto, user?: RequestUser) {
-    const current = await this.prisma.orderPaymentInstallment.findFirst({ where: { id, order: this.orderWhere(user) } });
+    const current = await this.prisma.orderPaymentInstallment.findFirst({ where: { id, order: this.orderWhere(user) }, include: { order: true } });
 
     if (!current) throw new NotFoundException('Không tìm thấy đợt thanh toán');
 
@@ -144,12 +147,42 @@ true, remainingRevenue: true } } } as const;
 
       if (dto.status === PaymentInstallmentStatus.WAITING) data.paidAt = null;
     }
+    const reactivated = current.status === PaymentInstallmentStatus.CANCELLED && dto.status !== undefined && dto.status !== PaymentInstallmentStatus.CANCELLED;
+    if (dto.amount !== undefined || reactivated) {
+      const amount = dto.amount === undefined ? current.amount : new Prisma.Decimal(dto.amount);
+      await this.assertInstallmentCap(current.orderId, id, amount, current.order.totalRevenue);
+    }
     const row = await this.prisma.orderPaymentInstallment.update({ where: { id }, data });
 
-    if (dto.status && dto.status !== current.status) await this.prisma.orderLog.create({ data: { orderId: row.orderId, userId: user?.id, action: 'PAYMENT_INSTALLMENT', oldValue: { status:
-current.status }, newValue: { status: row.status } } });
+    let receipt: { id: string; receiptCode: string } | undefined;
+    let receiptError: string | undefined;
+    if (dto.status === PaymentInstallmentStatus.PAID && current.status !== PaymentInstallmentStatus.PAID) {
+      try {
+        const title = `Thu ${row.label} - đơn ${current.order.systemCode}`;
+        const created = await this.finance.createReceipt({
+          orders: [{ orderId: row.orderId, amount: row.amount }], receiptAmount: row.amount, totalAmount: row.amount,
+          customerId: current.order.customerId, payerName: current.order.customerName, payerPhone: current.order.customerPhone,
+          receiptName: title, reason: title, paymentDate: new Date().toISOString(),
+        }, user);
+        receipt = { id: created.id, receiptCode: created.receiptCode };
+      } catch (error) { receiptError = error instanceof Error ? error.message : String(error); }
+    }
+    if (dto.status && dto.status !== current.status) {
+      const newValue = { status: row.status, ...(receipt ? { receiptCode: receipt.receiptCode } : {}), ...(receiptError ? { receiptError } : {}) };
+      await this.prisma.orderLog.create({ data: { orderId: row.orderId, userId: user?.id, action: 'PAYMENT_INSTALLMENT', oldValue: { status: current.status }, newValue } });
+    }
+    return { ...row, ...(receipt ? { receipt } : {}), ...(receiptError ? { receiptError } : {}) };
+  }
 
-    return row;
+  private async assertInstallmentCap(orderId: string, excludeId: string | undefined, amount: Prisma.Decimal, orderTotal: Prisma.Decimal) {
+    const others = await this.prisma.orderPaymentInstallment.findMany({
+      where: { orderId, status: { not: PaymentInstallmentStatus.CANCELLED }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      select: { amount: true },
+    });
+    const total = others.reduce((sum, installment) => sum.add(installment.amount), amount);
+    if (!total.gt(orderTotal)) return;
+    const money = (value: Prisma.Decimal) => Number(value.toFixed(2)).toLocaleString('vi-VN');
+    throw new BadRequestException(`Tổng các đợt thanh toán (${money(total)}) vượt tổng giá trị đơn hàng (${money(orderTotal)})`);
   }
 
   async remove(id: string, user?: RequestUser) { const current = await this.prisma.orderPaymentInstallment.findFirst({ where: { id, order: this.orderWhere(user) } });

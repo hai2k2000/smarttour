@@ -4,6 +4,7 @@ import { CalendarDays, Check, List, Loader2, Pencil, Plus, Save, Search, X } fro
 import { useEffect, useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
 import { viStatus } from '../i18n';
+import { StaffSelect } from '../StaffSelect';
 
 type Customer = { id: string; code?: string | null; fullName: string; phone?: string | null; owner?: string | null };
 type Row = { id: string; channel: string; status: string; result?: string | null; scheduledAt?: string | null; owner?: string | null; note?: string | null; customer: Customer };
@@ -204,7 +205,7 @@ export default function CustomerCareClient({ initialRows, initialSummary, canMan
           </label>
           <label>
             NV phụ trách
-            <input value={filters.owner} onChange={(event) => setFilters({ ...filters, owner: event.target.value })} />
+            <StaffSelect value={filters.owner} onChange={(owner) => setFilters({ ...filters, owner })} emptyLabel="Tất cả" />
           </label>
           <label>
             Từ ngày
@@ -265,7 +266,7 @@ export default function CustomerCareClient({ initialRows, initialSummary, canMan
             </label>
             <label>
               NV phụ trách
-              <input maxLength={180} value={form.owner} onChange={(event) => setForm({ ...form, owner: event.target.value })} />
+              <StaffSelect value={form.owner} onChange={(owner) => setForm({ ...form, owner })} />
             </label>
             <label>
               Trạng thái
