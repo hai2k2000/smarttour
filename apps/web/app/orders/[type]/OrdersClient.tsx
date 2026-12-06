@@ -195,7 +195,7 @@ const stepDescriptions = [
 
 function makeDefaultValues(): OrderForm {
   return {
-    systemCode: `DH${Date.now().toString().slice(-6)}`,
+    systemCode: `DH${Date.now().toString(36).toUpperCase()}`,
     tourCode: '',
     holdCode: '',
     name: '',
@@ -270,7 +270,9 @@ function dateOnly(value?: string | null) { return value ? String(value).slice(0,
 function dateTimeLocal(value?: string | null) { return value ? String(value).slice(0, 16) : ''; }
 function text(value: unknown) { return typeof value === 'string' ? value.trim() : ''; }
 function hasAnyText(row: Record<string, unknown>, keys: string[]) { return keys.some((key) => Boolean(text(row[key]))); }
-function cleanRow<T extends Record<string, unknown>>(row: T) { return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== '' && value !== null && value !== undefined)); }
+// API rows carry null for empty columns; drop them so the form defaults ('') apply.
+function withoutNulls(row: Record<string, unknown>) { return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null)); }
+function cleanRow<T extends Record<string, unknown>>(row: T, keepNull = false) { return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== '' && value !== undefined && (keepNull || value !== null))); }
 async function apiMessage(response: Response) {
   const data = await response.json().catch(() => ({}));
   return data.message || response.statusText || `HTTP ${response.status}`;
@@ -349,7 +351,7 @@ function mapOrderToForm(order: any): OrderForm {
   return {
     ...defaults,
     // API detail returns null for empty columns; keep the form defaults ('') so validation passes.
-    ...Object.fromEntries(Object.entries(order).filter(([, value]) => value !== null)),
+    ...withoutNulls(order),
     bookingDate: dateOnly(order.bookingDate),
     paymentDate: dateOnly(order.paymentDate),
     startDate: dateOnly(order.startDate),
@@ -358,14 +360,14 @@ function mapOrderToForm(order: any): OrderForm {
     receiveDeadline: dateTimeLocal(order.receiveDeadline),
     closeDeadline: dateTimeLocal(order.closeDeadline),
     visaSubmittedAt: dateOnly(order.visaSubmittedAt), visaReturnDate: dateOnly(order.visaReturnDate),
-    salesItems: Array.isArray(order.salesItems) && order.salesItems.length ? order.salesItems.map((i: any) => ({ ...emptySales, ...i, quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), unitPrice: safeNumber(i.unitPrice), vat: safeNumber(i.vat) })) : [{ ...emptySales }],
-    operationItems: Array.isArray(order.operationItems) && order.operationItems.length ? order.operationItems.map((i: any) => ({ ...emptyOperation, ...i, serviceDate: dateOnly(i.serviceDate), quantity: safeNumber(i.quantity ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyOperation }],
-    members: Array.isArray(order.members) && order.members.length ? order.members.map((i: any) => ({ ...emptyMember, ...i, birthday: dateOnly(i.birthday), issuedDate: dateOnly(i.issuedDate) })) : [{ ...emptyMember }],
-    itineraries: Array.isArray(order.itineraries) && order.itineraries.length ? order.itineraries.map((i: any) => ({ ...defaults.itineraries[0], ...i, dayNo: safeNumber(i.dayNo ?? 1) })) : defaults.itineraries,
-    guides: Array.isArray(order.guides) && order.guides.length ? order.guides.map((i: any) => ({ ...defaults.guides[0], ...i })) : defaults.guides,
-    handoverItems: Array.isArray(order.handoverItems) && order.handoverItems.length ? order.handoverItems.map((i: any) => ({ id: '', itemName: '', note: '', ...i, quantity: safeNumber(i.quantity ?? 1) })) : defaults.handoverItems,
-    surveyQuestions: Array.isArray(order.surveyQuestions) && order.surveyQuestions.length ? order.surveyQuestions.map((i: any) => ({ id: '', question: '', note: '', ...i })) : defaults.surveyQuestions,
-    terms: Array.isArray(order.terms) && order.terms.length ? order.terms.map((i: any) => ({ id: '', language: 'VN', terms: '', notes: '', ...i })) : defaults.terms,
+    salesItems: Array.isArray(order.salesItems) && order.salesItems.length ? order.salesItems.map((i: any) => ({ ...emptySales, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), unitPrice: safeNumber(i.unitPrice), vat: safeNumber(i.vat) })) : [{ ...emptySales }],
+    operationItems: Array.isArray(order.operationItems) && order.operationItems.length ? order.operationItems.map((i: any) => ({ ...emptyOperation, ...withoutNulls(i), serviceDate: dateOnly(i.serviceDate), quantity: safeNumber(i.quantity ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyOperation }],
+    members: Array.isArray(order.members) && order.members.length ? order.members.map((i: any) => ({ ...emptyMember, ...withoutNulls(i), birthday: dateOnly(i.birthday), issuedDate: dateOnly(i.issuedDate) })) : [{ ...emptyMember }],
+    itineraries: Array.isArray(order.itineraries) && order.itineraries.length ? order.itineraries.map((i: any) => ({ ...defaults.itineraries[0], ...withoutNulls(i), dayNo: safeNumber(i.dayNo ?? 1) })) : defaults.itineraries,
+    guides: Array.isArray(order.guides) && order.guides.length ? order.guides.map((i: any) => ({ ...defaults.guides[0], ...withoutNulls(i) })) : defaults.guides,
+    handoverItems: Array.isArray(order.handoverItems) && order.handoverItems.length ? order.handoverItems.map((i: any) => ({ id: '', itemName: '', note: '', ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1) })) : defaults.handoverItems,
+    surveyQuestions: Array.isArray(order.surveyQuestions) && order.surveyQuestions.length ? order.surveyQuestions.map((i: any) => ({ id: '', question: '', note: '', ...withoutNulls(i) })) : defaults.surveyQuestions,
+    terms: Array.isArray(order.terms) && order.terms.length ? order.terms.map((i: any) => ({ id: '', language: 'VN', terms: '', notes: '', ...withoutNulls(i) })) : defaults.terms,
     paidAmount: safeNumber(order.paidAmount),
     paidCost: safeNumber(order.paidCost),
     commission: safeNumber(order.commission),
@@ -396,19 +398,23 @@ function confirmSensitiveOrderAction(action: 'settle' | 'unlock') {
   return window.confirm(message);
 }
 
-function buildPayload(data: OrderForm) {
+function buildPayload(data: OrderForm, editing: boolean) {
+  // Paid amounts come from approved receipts/payments; the API ignores them.
+  const { paidAmount: _paidAmount, paidCost: _paidCost, ...rest } = data;
+  // On edit an emptied field is sent as null so the API clears it; on create it is just left out.
+  const top = editing ? Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value === '' ? null : value])) : rest;
   return cleanRow({
-    ...data,
-    publicPrice: data.publicPrice.trim() === '' ? undefined : Number(data.publicPrice),
-    guides: data.guides.filter((row) => hasAnyText(row, ['guideName', 'phone', 'language', 'note'])).map(cleanRow),
-    salesItems: data.salesItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || lineRevenue(row) > 0).map(cleanRow),
-    operationItems: data.operationItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'bookingCode', 'note']) || lineCost(row) > 0).map(cleanRow),
-    members: data.members.filter((row) => hasAnyText(row, ['fullName', 'phone', 'email', 'identityNumber'])).map(cleanRow),
-    itineraries: data.itineraries.filter((row) => hasAnyText(row, ['title', 'content', 'destination', 'meals', 'hotel', 'restaurant', 'services', 'note'])).map(cleanRow),
-    handoverItems: data.handoverItems.filter((row) => hasAnyText(row, ['itemName', 'note'])).map(cleanRow),
-    surveyQuestions: data.surveyQuestions.filter((row) => hasAnyText(row, ['question', 'note'])).map(cleanRow),
-    terms: data.terms.filter((row) => hasAnyText(row, ['terms', 'notes'])).map(cleanRow),
-  });
+    ...top,
+    publicPrice: data.publicPrice.trim() === '' ? (editing ? null : undefined) : Number(data.publicPrice),
+    guides: data.guides.filter((row) => hasAnyText(row, ['guideName', 'phone', 'language', 'note'])).map((row) => cleanRow(row)),
+    salesItems: data.salesItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || lineRevenue(row) > 0).map((row) => cleanRow(row)),
+    operationItems: data.operationItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'bookingCode', 'note']) || lineCost(row) > 0).map((row) => cleanRow(row)),
+    members: data.members.filter((row) => hasAnyText(row, ['fullName', 'phone', 'email', 'identityNumber'])).map((row) => cleanRow(row)),
+    itineraries: data.itineraries.filter((row) => hasAnyText(row, ['title', 'content', 'destination', 'meals', 'hotel', 'restaurant', 'services', 'note'])).map((row) => cleanRow(row)),
+    handoverItems: data.handoverItems.filter((row) => hasAnyText(row, ['itemName', 'note'])).map((row) => cleanRow(row)),
+    surveyQuestions: data.surveyQuestions.filter((row) => hasAnyText(row, ['question', 'note'])).map((row) => cleanRow(row)),
+    terms: data.terms.filter((row) => hasAnyText(row, ['terms', 'notes'])).map((row) => cleanRow(row)),
+  }, editing);
 }
 
 export default function OrdersClient({ type, config, initialOrders, initialHotelSuppliers }: { type: OrderRouteType; config: OrderConfig; initialOrders: OrderSummary[]; initialHotelSuppliers: HotelSupplierOption[] }) {
@@ -440,7 +446,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const totals = useMemo(() => {
     const revenue = (values.salesItems || []).reduce((sum, item) => sum + lineRevenue(item), 0);
     const cost = (values.operationItems || []).reduce((sum, item) => sum + lineCost(item), 0);
-    return { revenue, cost, profit: revenue - cost, remainRevenue: Math.max(0, revenue - safeNumber(values.paidAmount)), remainCost: Math.max(0, cost - safeNumber(values.paidCost)), seatsLeft: safeNumber(values.seatTotal) - safeNumber(values.seatSold) };
+    return { revenue, cost, profit: revenue - cost, remainRevenue: Math.max(0, revenue - safeNumber(values.paidAmount)), remainCost: Math.max(0, cost - safeNumber(values.paidCost)), seatsLeft: safeNumber(values.seatTotal) - safeNumber(values.seatSold) - safeNumber(values.seatHeld) };
   }, [values]);
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -541,8 +547,15 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     reset(mapOrderToForm(order));
   }
   function onInvalid(errors: Record<string, unknown>) {
-    const first = Object.values(errors).find((error) => typeof (error as { message?: unknown })?.message === 'string') as { message: string } | undefined;
-    setMessage(`Chưa lưu được: ${first?.message || 'dữ liệu trong form chưa hợp lệ'}.`);
+    // Errors nest for row arrays (salesItems[0].quantity), so search depth-first for the first message.
+    const firstMessage = (node: unknown): string | undefined => {
+      if (!node || typeof node !== 'object') return undefined;
+      const message = (node as { message?: unknown }).message;
+      if (typeof message === 'string' && message) return message;
+      for (const child of Object.values(node)) { const found = firstMessage(child); if (found) return found; }
+      return undefined;
+    };
+    setMessage(`Chưa lưu được: ${firstMessage(errors) || 'dữ liệu trong form chưa hợp lệ'}.`);
   }
   async function onSubmit(data: OrderForm) {
     if (!canManageOrders) {
@@ -553,7 +566,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
       setMessage('Ngày về không được trước ngày đi.');
       return;
     }
-    const payload = buildPayload(data);
+    const payload = buildPayload(data, Boolean(editingId));
     const requestedStatus = String(data.status || '');
     const response = await authFetch(`${browserApiBase()}/api/orders/${type}${editingId ? `/${editingId}` : ''}`, { method: editingId ? 'PUT' : 'POST', headers: authJsonHeaders(), body: JSON.stringify(editingId ? stripLifecycleStatusForUpdate(payload) : payload) });
     if (!response.ok) {
@@ -649,12 +662,12 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
               <div className="sectionHeader"><h2>{config.steps[activeStep] || 'Thông tin đơn hàng'}</h2><span>{config.shortTitle}</span></div>
               <div className="orderFormSections">
                 {activeStep === 0 ? <fieldset><legend>Số lượng / giá trị</legend><div className="quoteFormGrid">
-                  <label>Người lớn<input type="number" min={0} {...register('adultQty')} /></label><label>Trẻ em<input type="number" min={0} {...register('childQty')} /></label><label>Em bé<input type="number" min={0} {...register('infantQty')} /></label><label>Số lượng<input type="number" min={0} {...register('quantity')} /></label><label>Tổng chỗ<input type="number" min={0} {...register('seatTotal')} /></label><label>Đã giữ<input type="number" min={0} {...register('seatHeld')} /></label><label>Đã bán<input type="number" min={0} {...register('seatSold')} /></label><label>Giá công khai / khách<input type="number" min={0} placeholder="Để trống: hiện Liên hệ" {...register('publicPrice')} /></label><label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" style={{ width: "auto" }} {...register('publicSchedule')} /> Hiện trên lịch khởi hành công khai</label><label>Đã thu<input type="number" min={0} {...register('paidAmount')} /></label><label>Đã chi<input type="number" min={0} {...register('paidCost')} /></label><label>Hoa hồng<input type="number" {...register('commission')} /></label>
+                  <label>Người lớn<input type="number" min={0} {...register('adultQty')} /></label><label>Trẻ em<input type="number" min={0} {...register('childQty')} /></label><label>Em bé<input type="number" min={0} {...register('infantQty')} /></label><label>Số lượng<input type="number" min={0} {...register('quantity')} /></label><label>Tổng chỗ<input type="number" min={0} {...register('seatTotal')} /></label><label>Đã giữ<input type="number" min={0} {...register('seatHeld')} /></label><label>Đã bán<input type="number" min={0} {...register('seatSold')} /></label><label>Giá công khai / khách<input type="number" min={0} placeholder="Để trống: hiện Liên hệ" {...register('publicPrice')} /></label><label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" style={{ width: "auto" }} {...register('publicSchedule')} /> Hiện trên lịch khởi hành công khai</label><label>Đã thu (theo phiếu thu đã duyệt)<input type="number" readOnly title="Tự cập nhật khi phiếu thu được duyệt" {...register('paidAmount')} /></label><label>Đã chi (theo phiếu chi đã duyệt)<input type="number" readOnly title="Tự cập nhật khi phiếu chi được duyệt" {...register('paidCost')} /></label><label>Hoa hồng<input type="number" {...register('commission')} /></label>
                 </div></fieldset> : null}
                 {showBookingInfo ? <>
                   <fieldset><legend>Thông tin chung</legend><div className="quoteFormGrid">
                     <label>Mã hệ thống<input required {...register('systemCode')} /></label><label>{config.codeLabel}<input {...register('tourCode')} /></label><label>Mã giữ chỗ<input {...register('holdCode')} /></label><label>{config.nameLabel}<input required {...register('name')} /></label><label>Tuyến / hành trình<input {...register('route')} /></label><label>Thị trường<input {...register('marketGroup')} /></label>
-                    <label>Ngày đặt<input type="date" {...register('bookingDate')} /></label><label>Ngày thanh toán<input type="date" {...register('paymentDate')} /></label><label>Ngày đi / check-in<input type="date" {...register('startDate')} /></label><label>Ngày về / check-out<input type="date" {...register('endDate')} /></label><label>Trạng thái<select disabled={Boolean(editingId) && !canChangeStatus} {...register('status')}>{statusOptions.map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select></label><label>Chi nhánh<input {...register('branch')} /></label>
+                    <label>Ngày đặt<input type="date" {...register('bookingDate')} /></label><label>Ngày thanh toán<input type="date" {...register('paymentDate')} /></label><label>Ngày đi / check-in<input type="date" {...register('startDate')} /></label><label>Ngày về / check-out<input type="date" {...register('endDate')} /></label><label>Trạng thái<select disabled={Boolean(editingId) && !canChangeStatus} {...register('status')}>{(editingId ? statusOptions : ['DRAFT', 'UPCOMING']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select></label><label>Chi nhánh<input {...register('branch')} /></label>
                   </div></fieldset>
                   <fieldset><legend>Khách hàng</legend><div className="quoteFormGrid">
                     <label>Họ tên khách<input {...register('customerName')} /></label><label>Loại khách<input {...register('customerType')} /></label><label>Số điện thoại<input {...register('customerPhone')} /></label><label>Email<input type="email" {...register('customerEmail')} /></label><label>Địa chỉ<input {...register('customerAddress')} /></label><label>Đại lý<input {...register('agencyName')} /></label><label>Cộng tác viên<input {...register('collaborator')} /></label><label>Nhân viên điều hành<input {...register('operatorOwner')} /></label>

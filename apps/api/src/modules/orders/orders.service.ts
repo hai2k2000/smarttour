@@ -8,7 +8,7 @@ import { OrderAllotmentService } from './order-allotment-sync';
 import { calculateOrderTotals } from './order-calculator';
 import { OrderChildrenSyncService } from './order-children-sync';
 import { OrderCustomerSnapshotService } from './order-customer-snapshot';
-import { mergeOrderDateInput, mergeOrderTotalsInput, orderStatusForAllotment, ScopedOrderDto, shouldResyncHotelAllotments, toOrderCopyDto, toOrderData, validateOrderDates } from './order-data-mapper';
+import { assertSeatCapacity, mergeOrderDateInput, mergeOrderTotalsInput, NEW_ORDER_STATUSES, orderStatusForAllotment, ScopedOrderDto, shouldResyncHotelAllotments, toOrderCopyDto, toOrderData, validateOrderDates } from './order-data-mapper';
 import { getHotelBookingOrderDocument } from './order-document';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
@@ -169,12 +169,17 @@ export class OrdersService {
     const type = this.resolveType(typePath);
     const scopedDto = applyWriteDataScope(dto as ScopedOrderDto, user) as ScopedOrderDto;
     if (scopedDto.status === 'SETTLED') throw new BadRequestException('Order settlement must use the settle action endpoint');
+    if (scopedDto.status != null && !NEW_ORDER_STATUSES.includes(scopedDto.status)) {
+      throw new BadRequestException('Đơn mới chỉ được ở trạng thái Nháp hoặc Sắp chạy');
+    }
     validateOrderDates(scopedDto);
+    assertSeatCapacity(scopedDto);
     try {
       return await this.prisma.$transaction(async (tx) => {
         const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
         await assertHotelOrderSupplierServiceLinks(tx, type, orderDto);
-        const totals = calculateOrderTotals(orderDto);
+        // A new order has collected and paid nothing until finance approves receipts/payments.
+        const totals = calculateOrderTotals({ ...orderDto, paidAmount: 0, paidCost: 0 });
         const order = await tx.order.create({
           data: {
             type,
@@ -202,6 +207,7 @@ export class OrdersService {
         const current = await this.lockOrderForWrite(tx, typePath, id, user);
         this.lifecycle.assertEditable(current);
         validateOrderDates(mergeOrderDateInput(current, scopedDto));
+        assertSeatCapacity(current, scopedDto);
         const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
         await assertHotelOrderSupplierServiceLinks(tx, current.type, orderDto, current);
         const hotelNeedsAllotmentResync = current.type === 'HOTEL_BOOKING' && shouldResyncHotelAllotments(orderDto);
@@ -252,6 +258,8 @@ export class OrdersService {
 
   async updateStatus(typePath: string, id: string, status: OrderStatus, user?: RequestUser) {
     return this.prisma.$transaction(async (tx) => {
+      // Settling needs the separate order.settle permission, so it only goes through the settle endpoint.
+      if (status === 'SETTLED') throw new BadRequestException('Dùng chức năng Quyết toán để chốt đơn');
       const order = await this.lockOrderForWrite(tx, typePath, id, user);
       return this.lifecycle.applyStatus(tx, order, status, this.editInclude());
     });

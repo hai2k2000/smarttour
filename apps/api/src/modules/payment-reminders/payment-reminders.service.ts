@@ -128,6 +128,10 @@ true, remainingRevenue: true } } } as const;
 
     if (dto.label !== undefined) data.label = dto.label;
 
+    // The drafted receipt carries the paid amount, so a PAID installment's amount is frozen.
+    if (current.status === PaymentInstallmentStatus.PAID && dto.amount !== undefined && !new Prisma.Decimal(dto.amount).equals(current.amount)) {
+      throw new BadRequestException('Đợt đã thu không được sửa số tiền');
+    }
     if (dto.amount !== undefined) data.amount = new Prisma.Decimal(dto.amount);
 
     if (dto.dueAt !== undefined) data.dueAt = new Date(dto.dueAt);
@@ -159,7 +163,12 @@ true, remainingRevenue: true } } } as const;
     if (dto.status === PaymentInstallmentStatus.PAID && current.status !== PaymentInstallmentStatus.PAID) {
       try {
         const title = `Thu ${row.label} - đơn ${current.order.systemCode}`;
-        const created = await this.finance.createReceipt({
+        // shortcut: matches an earlier live receipt by title, since installments store no receipt id; link them in the schema if labels can repeat.
+        const existing = await this.prisma.financeReceipt.findFirst({
+          where: { receiptName: title, deletedAt: null, approvalStatus: { notIn: ['REJECTED', 'CANCELLED'] }, orders: { some: { orderId: row.orderId } } },
+          select: { id: true, receiptCode: true },
+        });
+        const created = existing ?? await this.finance.createReceipt({
           orders: [{ orderId: row.orderId, amount: row.amount }], receiptAmount: row.amount, totalAmount: row.amount,
           customerId: current.order.customerId, payerName: current.order.customerName, payerPhone: current.order.customerPhone,
           receiptName: title, reason: title, paymentDate: new Date().toISOString(),

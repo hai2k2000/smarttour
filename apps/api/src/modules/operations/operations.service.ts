@@ -863,6 +863,8 @@ export class OperationsService {
     const duplicateCostId = items.map((item) => item.costId).find((id, index, ids) => ids.indexOf(id) !== index);
     if (duplicateCostId) throw new BadRequestException('Chi ph\u00ed \u0111i\u1ec1u h\u00e0nh b\u1ecb tr\u00f9ng trong y\u00eau c\u1ea7u thanh to\u00e1n nh\u00e0 cung c\u1ea5p');
     const supplierIds = Array.from(new Set(items.map((item) => item.supplierId)));
+    // One finance payment voucher pays one supplier; a mixed request could never be approved in finance.
+    if (supplierIds.length > 1) throw new BadRequestException('Mỗi yêu cầu thanh toán chỉ được cho một nhà cung cấp');
     const costIds = items.map((item) => item.costId);
     const [suppliers, costs] = await Promise.all([
       client.supplier.findMany({ where: { id: { in: supplierIds }, deletedAt: null }, select: { id: true } }),
