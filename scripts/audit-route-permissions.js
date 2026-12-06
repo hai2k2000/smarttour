@@ -15,6 +15,7 @@ const allowedPublicRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:login',
   'apps/api/src/modules/quotations/quotations.controller.ts:publicDetail',
   'apps/api/src/modules/order-center/public-departures.controller.ts:list',
+  'apps/api/src/modules/settings/public-company.controller.ts:get',
 ]);
 const nonRoutePermissionCatalog = new Set(['*', 'data.scope.all', 'data.scope.branch', 'data.scope.department']);
 

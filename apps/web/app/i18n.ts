@@ -141,6 +141,7 @@ const permissionLabels: Record<string, string> = {
   '*': 'Toàn quyền hệ thống',
   'auth.user.manage': 'Quản lý người dùng',
   'auth.role.manage': 'Quản lý vai trò',
+  'system.config.manage': 'Cấu hình hệ thống',
   'data.scope.all': 'Xem toàn bộ dữ liệu',
   'data.scope.branch': 'Xem dữ liệu theo chi nhánh',
   'data.scope.department': 'Xem dữ liệu theo phòng ban',

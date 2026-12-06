@@ -6,6 +6,7 @@ import {
   Bell,
   BookOpen,
   BriefcaseBusiness,
+  Building2,
   Calculator,
   CalendarDays,
   ChevronDown,
@@ -266,6 +267,7 @@ const groups = [
     items: [
       { label: 'Hồ sơ cá nhân', href: '/profile', icon: UserRoundCog },
       { label: 'Phân quyền', href: '/security', icon: ShieldCheck },
+      { label: 'Cấu hình công ty', href: '/settings/company', icon: Building2 },
       { label: 'Đăng nhập', href: '/login', icon: LogIn },
     ],
   },

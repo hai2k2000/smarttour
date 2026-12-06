@@ -14,6 +14,7 @@ import { OperationsModule } from './modules/operations/operations.module';
 import { OperationVouchersModule } from './modules/operation-vouchers/operation-vouchers.module';
 import { OrderCenterModule } from './modules/order-center/order-center.module';
 import { PaymentRemindersModule } from './modules/payment-reminders/payment-reminders.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { CustomerFeedbackModule } from './modules/customer-feedback/customer-feedback.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
@@ -25,7 +26,7 @@ import { TourGuidesModule } from './modules/tour-guides/tour-guides.module';
 import { ToursModule } from './modules/tours/tours.module';
 
 @Module({
-  imports: [DatabaseModule, AuthModule, FilesModule, OperationsModule, OperationVouchersModule, OrderCenterModule, PaymentRemindersModule, CustomerFeedbackModule, CommissionReportsModule, FinanceModule, SuppliersModule, TourProgramsModule, TourGuidesModule, CustomersModule, BookingsModule, ToursModule, FitToursModule, GitToursModule, LandToursModule, QuotesModule, QuotationsModule, OrdersModule, ReportsModule],
+  imports: [DatabaseModule, AuthModule, FilesModule, OperationsModule, OperationVouchersModule, OrderCenterModule, PaymentRemindersModule, CustomerFeedbackModule, CommissionReportsModule, FinanceModule, SuppliersModule, TourProgramsModule, TourGuidesModule, CustomersModule, BookingsModule, ToursModule, FitToursModule, GitToursModule, LandToursModule, QuotesModule, QuotationsModule, OrdersModule, ReportsModule, SettingsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

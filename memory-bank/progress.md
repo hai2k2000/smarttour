@@ -1,5 +1,7 @@
 # Progress
 
+- Company settings candidate (2026-12-06): schema + API + admin page + public page wiring, contract `scripts/test-company-settings-contract.js`. Local check: 401 without login, invalid email rejected, public endpoint hides tax code/bank account, Vietnamese values save and show on `/lich-khoi-hanh`. Migration not yet applied on prod; admins need `system.config.manage` granted (or `*`).
+
 - Public departure schedule candidate (2026-12-06): additive Order fields, public API + page `/lich-khoi-hanh`, order form fields, contract `scripts/test-public-departures-contract.js`. Local browser check: API without login, filters, hidden order disappears, edit/save persists. Migration not yet applied on prod.
 
 - Luutru public endpoint implementation candidate:

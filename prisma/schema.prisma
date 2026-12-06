@@ -1847,6 +1847,27 @@ model SupplierFile {
   createdAt  DateTime @default(now())
 }
 
+/// Company profile shown on documents and the public departure page. Single row with id "default".
+model CompanySetting {
+  id                  String   @id @default("default")
+  name                String?
+  legalName           String?
+  licenseNumber       String?
+  taxCode             String?
+  representative      String?
+  representativeTitle String?
+  address             String?
+  phone               String?
+  email               String?
+  website             String?
+  bankAccount         String?
+  branchAddress       String?
+  branchPhone         String?
+  logoUrl             String?
+  updatedBy           String?
+  updatedAt           DateTime @updatedAt
+}
+
 model CustomerTypeConfig {
   id          String     @id @default(uuid())
   code        String     @unique
