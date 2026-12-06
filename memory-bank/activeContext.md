@@ -23,6 +23,7 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 ## Latest Session Notes
 
 - 2026-12-06 Public departure schedule (`feat/public-departures`): Order gains `publicSchedule`/`publicPrice` (additive migration `20261206120000_order_public_schedule`), no-login `GET /api/public/departures` (safe fields only), public page `/lich-khoi-hanh` without the app shell. Company info is hard-coded in `apps/web/app/lich-khoi-hanh/company.ts` until the general settings page exists. Order form now drops null API values before filling the form (previously saving an edited order with empty text fields failed silently) and shows the first validation error.
+- 2026-12-06 Sales-screen review fixes on `fix/sales-review-items`: receipt drafting from payment reminders, installment cap, feedback duplicate guard, staff picker endpoint/UI, KPI targeted rates, supplier category display labels. Not deployed.
 
 - Luutru public endpoint candidate:
   - The existing SmartTour Nginx edge joins only the external `luutru_frontend` network and proxies `luutru.aitour.io.vn` through runtime Docker DNS without opening a new host port or coupling SmartTour startup to Luutru availability.

@@ -291,6 +291,10 @@ export class AuthService {
     return rows.filter((row) => this.canManageUser(actor, row)).map((row) => this.managementUser(row));
   }
 
+  async listStaff() {
+    return this.prisma.user.findMany({ where: { status: 'ACTIVE' }, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  }
+
   async createUser(dto: AnyRecord, actorInput?: ActorInput) {
     const email = this.normalizeEmail(dto.email);
     const password = this.requiredSecret(dto.password, 'Cần nhập mật khẩu');

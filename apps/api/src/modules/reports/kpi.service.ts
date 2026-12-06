@@ -31,8 +31,8 @@ export class KpiService {
       const orderCount = actual?.orderCount || 0;
       return { id: target?.id || null, targetName: name, revenueTarget, orderTarget, note: target?.note || null, revenue, orderCount, profit: actual?.profit || 0, revenueRate: revenueTarget ? this.rate(revenue, revenueTarget) : null, orderRate: orderTarget ? this.rate(orderCount, orderTarget) : null };
     }).sort((a, b) => (b.revenueRate ?? -1) - (a.revenueRate ?? -1) || b.revenue - a.revenue);
-    const totals = rows.reduce((total, row) => ({ revenueTarget: total.revenueTarget + row.revenueTarget, orderTarget: total.orderTarget + row.orderTarget, revenue: total.revenue + row.revenue, orderCount: total.orderCount + row.orderCount }), { revenueTarget: 0, orderTarget: 0, revenue: 0, orderCount: 0 });
-    return { period: query.period, scope: query.scope, from, to, rows, totals: { ...totals, revenueRate: totals.revenueTarget ? this.rate(totals.revenue, totals.revenueTarget) : null, orderRate: totals.orderTarget ? this.rate(totals.orderCount, totals.orderTarget) : null } };
+    const totals = rows.reduce((total, row) => ({ revenueTarget: total.revenueTarget + row.revenueTarget, orderTarget: total.orderTarget + row.orderTarget, revenue: total.revenue + row.revenue, orderCount: total.orderCount + row.orderCount, targetedRevenue: total.targetedRevenue + (row.revenueTarget > 0 ? row.revenue : 0), targetedOrderCount: total.targetedOrderCount + (row.orderTarget > 0 ? row.orderCount : 0) }), { revenueTarget: 0, orderTarget: 0, revenue: 0, orderCount: 0, targetedRevenue: 0, targetedOrderCount: 0 });
+    return { period: query.period, scope: query.scope, from, to, rows, totals: { ...totals, revenueRate: totals.revenueTarget ? this.rate(totals.targetedRevenue, totals.revenueTarget) : null, orderRate: totals.orderTarget ? this.rate(totals.targetedOrderCount, totals.orderTarget) : null } };
   }
 
   async upsertTarget(dto: KpiTargetDto, user?: RequestUser) {
