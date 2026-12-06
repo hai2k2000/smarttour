@@ -782,10 +782,13 @@ model OrderPaymentInstallment {
   paidAt    DateTime?
   owner     String?
   note      String?
+  receiptId String?
+  receipt   FinanceReceipt?          @relation(fields: [receiptId], references: [id], onDelete: SetNull)
   sortOrder Int                      @default(0)
   createdAt DateTime                 @default(now())
   updatedAt DateTime                 @updatedAt
   @@index([orderId])
+  @@index([receiptId])
   @@index([status, dueAt])
 }
 
@@ -928,6 +931,7 @@ model FinanceReceipt {
   attachmentUrl     String?
   deletedAt         DateTime?
   orders            FinanceReceiptOrder[]
+  paymentInstallments OrderPaymentInstallment[]
   cashflowEntries   FinanceCashflowEntry[]
   invoices          FinanceInvoice[]
   customerLedger    CustomerLedgerEntry[]
@@ -2168,6 +2172,7 @@ model Tour {
   paymentStatus     PaymentStatus      @default(UNPAID)
   workflowStep      String?
   systemCode        String             @unique
+  /// Partial unique index Tour_orderId_live_key enforces one live tour per order; soft-deleted tours retain orderId.
   orderId           String?
   order             Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
   tourCode          String

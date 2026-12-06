@@ -5,6 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { hasUnrestrictedDataScope, RequestUser, userPermissions } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
 import { ListOperationFormsQueryDto, ListSupplierPaymentRequestsQueryDto, OPERATIONS_LIST_MAX_TAKE } from './dto/list-operations-query.dto';
+import { ensureOrderTour } from '../orders/order-tour-sync';
 
 type AnyRecord = Record<string, unknown>;
 type FormWriteMode = 'create' | 'update';
@@ -594,11 +595,12 @@ export class OperationsService {
 
     const orderId = orderIds[0] ?? null;
     if (orderId) {
-      const existingOrderTour = await tx.tour.findFirst({ where: { orderId, deletedAt: null }, select: { id: true } });
-      if (existingOrderTour) {
-        await this.attachOperationLinksToTour(tx, forms, existingOrderTour.id);
-        return existingOrderTour.id;
-      }
+      // The order's tour is created/kept by the orders module; reuse it (creates it for older orders).
+      const order = await tx.order.findFirst({ where: { id: orderId, deletedAt: null } });
+      if (!order) throw new BadRequestException('Không tìm thấy đơn hàng của phiếu điều hành');
+      const orderTourId = await ensureOrderTour(tx, order, actor);
+      await this.attachOperationLinksToTour(tx, forms, orderTourId);
+      return orderTourId;
     }
 
     const sourceForm = forms[0];

@@ -1,5 +1,7 @@
 # Progress
 
+- Order/payment flow batch 2 candidate (2026-12-06): contract `scripts/test-order-flow-batch2-contract.js`; local API check: new order gets one FIT tour with the order code, editing dates/name updates the tour, installment PAID -> WAITING -> PAID reuses the same receipt, approving a receipt over the remaining amount returns 400 with the remaining sum, delete with a receipt returns 400, clean delete soft-deletes the tour, cancel sets the tour to CANCELLED. Migration (partial unique index + FK) not yet applied on prod.
+
 - Order/payment flow batch 1 candidate (2026-12-06): contract `scripts/test-order-flow-batch1-contract.js`; local check: edit with null child rows saves, cleared route persists, paid 5M kept on edit, SETTLED via status/create COMPLETED/seat overflow rejected with Vietnamese messages, copy starts at 0 seats. Finance code numbering and one-supplier rule covered by contract only. `auth.controller.ts:staff` added to the private-route allowlist.
 
 - Company settings candidate (2026-12-06): schema + API + admin page + public page wiring, contract `scripts/test-company-settings-contract.js`. Local check: 401 without login, invalid email rejected, public endpoint hides tax code/bank account, Vietnamese values save and show on `/lich-khoi-hanh`. Migration not yet applied on prod; admins need `system.config.manage` granted (or `*`).

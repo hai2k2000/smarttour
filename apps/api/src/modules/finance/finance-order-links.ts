@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { OrderCostStatus, OrderPaymentStatus, Prisma } from '@prisma/client';
 import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
+import { ensureOrderTour } from '../orders/order-tour-sync';
 
 async function lockOrderForFinanceWrite(tx: Prisma.TransactionClient, orderId: string) {
   await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} AND "deletedAt" IS NULL FOR UPDATE`;
@@ -11,6 +12,10 @@ export async function applyOrderReceipt(tx: Prisma.TransactionClient, orderId: s
   const order = await tx.order.findFirst({ where: { id: orderId, deletedAt: null } });
   if (!order) throw new BadRequestException('Không tìm thấy booking liên kết với phiếu thu');
 
+  if (amount > 0 && Number(order.totalRevenue) > 0 && Number(order.paidAmount) + amount > Number(order.totalRevenue) + 0.5) {
+    const remaining = Math.max(Number(order.totalRevenue) - Number(order.paidAmount), 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
+    throw new BadRequestException(`Phi\u1ebfu thu v\u01b0\u1ee3t s\u1ed1 c\u00f2n ph\u1ea3i thu c\u1ee7a \u0111\u01a1n ${order.systemCode} (c\u00f2n ${remaining} \u0111)`);
+  }
   const paidAmount = Math.max(Number(order.paidAmount) + amount, 0);
   const remainingRevenue = Math.max(Number(order.totalRevenue) - paidAmount, 0);
   await tx.order.update({
@@ -147,7 +152,7 @@ export async function resolveTourId(
     where: branchDepartmentScopeWhere<Prisma.TourWhereInput>({ orderId: order.id, deletedAt: null }, user),
     select: { id: true },
   });
-  return tour?.id || null;
+  return tour?.id || ensureOrderTour(tx, order);
 }
 
 export async function resolveInvoiceCustomerScope(
