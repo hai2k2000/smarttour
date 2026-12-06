@@ -9,7 +9,7 @@ import { createPaymentReversalCashflow, createReceiptReversalCashflow, upsertPay
 import { createInvoiceReversalCustomerLedger, createPaymentReversalSupplierLedger, createReceiptReversalCustomerLedger, upsertInvoiceCustomerLedger, upsertPaymentSupplierLedger, upsertReceiptCustomerLedger } from './finance-customer-ledger';
 import { assertCanApproveFinanceEntity, assertCanCancelFinanceEntity, assertCanDeleteFinanceEntity, assertCanRejectFinanceEntity, assertCanUpdateFinanceEntity, lockFinanceInvoice, lockFinancePayment, lockFinanceReceipt } from './finance-final-state';
 import { financeImportRows, validatePaymentImportRow, validateReceiptImportRow } from './finance-import';
-import { applyOrderPayment, applyOrderReceipt, assertInvoiceLinks, assertPaymentLinks, assertReceiptOrderLinks, resolveInvoiceCustomerScope, resolvePaymentSupplier, resolveReceiptCustomer, resolveTourId } from './finance-order-links';
+import { applyOrderPayment, applyOrderReceipt, releaseReceiptInstallments, assertInvoiceLinks, assertPaymentLinks, assertReceiptOrderLinks, resolveInvoiceCustomerScope, resolvePaymentSupplier, resolveReceiptCustomer, resolveTourId } from './finance-order-links';
 import { reconcileApprovedPayment, reconcileCancelledPayment } from './finance-payment-reconciliation';
 import { toXlsxWorkbook } from '../../common/xlsx-workbook';
 import { csvRows } from '../../common/csv-export';
@@ -228,6 +228,7 @@ export class FinanceService {
       const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true, approvalStatus: true, cancelledAt: true } });
       if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
       assertCanDeleteFinanceEntity(current, 'Phiếu thu');
+      await releaseReceiptInstallments(tx, id);
       return tx.financeReceipt.update({ where: { id }, data: { deletedAt: new Date() } });
     });
   }
@@ -316,6 +317,7 @@ export class FinanceService {
         });
       }
       await tx.financeReceipt.update({ where: { id }, data: { approvalStatus: 'CANCELLED', cancelledBy: actor, cancelledAt: new Date(), cancelReason: reason } });
+      await releaseReceiptInstallments(tx, id);
       const postedReceipt = { ...receipt, tourId };
       const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
       await createReceiptReversalCashflow(tx, postedReceipt, reversal.id, customerId, actor, reason);
@@ -1132,6 +1134,7 @@ export class FinanceService {
           ? { approvalStatus: status, rejectedBy: actor, rejectedAt: changedAt, approvedBy: null, approvedAt: null }
           : { approvalStatus: status, approvedBy: actor, approvedAt: changedAt },
       });
+      if (status === FinanceApprovalStatus.REJECTED) await releaseReceiptInstallments(tx, id);
       await this.audit(tx, status === 'REJECTED' ? 'REJECT' : 'STATUS', 'FinanceReceipt', id, { actor, status, note: this.text(dto.note) }, user);
       return receipt;
     });

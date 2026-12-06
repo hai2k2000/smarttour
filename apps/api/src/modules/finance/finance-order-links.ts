@@ -7,6 +7,12 @@ async function lockOrderForFinanceWrite(tx: Prisma.TransactionClient, orderId: s
   await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} AND "deletedAt" IS NULL FOR UPDATE`;
 }
 
+// A rejected, cancelled or deleted receipt no longer pays its installment.
+export async function releaseReceiptInstallments(tx: Prisma.TransactionClient, receiptId: string) {
+  await tx.orderPaymentInstallment.updateMany({ where: { receiptId, status: 'PAID' }, data: { status: 'WAITING', paidAt: null, receiptId: null } });
+  await tx.orderPaymentInstallment.updateMany({ where: { receiptId }, data: { receiptId: null } });
+}
+
 export async function applyOrderReceipt(tx: Prisma.TransactionClient, orderId: string, amount: number) {
   await lockOrderForFinanceWrite(tx, orderId);
   const order = await tx.order.findFirst({ where: { id: orderId, deletedAt: null } });
