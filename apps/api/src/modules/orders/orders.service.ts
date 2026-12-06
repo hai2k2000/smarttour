@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { OrderStatus, OrderType, Prisma } from '@prisma/client';
+import { FinanceApprovalStatus, OrderStatus, OrderType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
@@ -13,6 +13,7 @@ import { getHotelBookingOrderDocument } from './order-document';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
 import { assertHotelOrderSupplierServiceLinks } from './order-supplier-service-links';
+import { ensureOrderTour, syncOrderTour } from './order-tour-sync';
 
 const ORDER_TYPES: Record<string, OrderType> = {
   fit: 'FIT_TOUR',
@@ -189,6 +190,7 @@ export class OrdersService {
             ...totals,
           } as Prisma.OrderCreateInput,
         });
+        await ensureOrderTour(tx, order, user?.id);
         await this.children.create(tx, order.id, orderDto);
         if (type === 'HOTEL_BOOKING') await this.allotments.alignAutoLocksForStatus(tx, order.id, orderDto.status ?? 'UPCOMING', 'CREATE');
         await tx.orderLog.create({ data: { orderId: order.id, action: 'CREATE', newValue: this.logPayload(orderDto, totals) } });
@@ -215,7 +217,7 @@ export class OrdersService {
 
         const totalsInput = mergeOrderTotalsInput(current, orderDto);
         const totals = calculateOrderTotals(totalsInput);
-        await tx.order.update({
+        const updatedOrder = await tx.order.update({
           where: { id },
           data: {
             ...toOrderData(orderDto),
@@ -223,6 +225,7 @@ export class OrdersService {
             ...totals,
           } as Prisma.OrderUpdateInput,
         });
+        await syncOrderTour(tx, updatedOrder);
         await this.children.sync(tx, id, orderDto);
         if (hotelNeedsAllotmentResync) await this.allotments.alignAutoLocksForStatus(tx, id, orderStatusForAllotment(current.status, orderDto), 'UPDATE');
         if (orderDto.ticketStatus !== undefined && orderDto.ticketStatus !== current.ticketStatus) {
@@ -250,6 +253,14 @@ export class OrdersService {
     return this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrderForWrite(tx, typePath, id, user);
       this.lifecycle.assertNotSettled(order, 'deleted');
+      const financeWhere = { deletedAt: null, approvalStatus: { notIn: ['REJECTED', 'CANCELLED'] as FinanceApprovalStatus[] } };
+      const [receipt, payment, invoice] = await Promise.all([
+        tx.financeReceipt.findFirst({ where: { ...financeWhere, orders: { some: { orderId: id } } }, select: { id: true } }),
+        tx.financePayment.findFirst({ where: { ...financeWhere, orderId: id }, select: { id: true } }),
+        tx.financeInvoice.findFirst({ where: { ...financeWhere, orderId: id }, select: { id: true } }),
+      ]);
+      if (receipt || payment || invoice) throw new BadRequestException('\u0110\u01a1n h\u00e0ng \u0111\u00e3 c\u00f3 phi\u1ebfu thu/chi ho\u1eb7c h\u00f3a \u0111\u01a1n, h\u00e3y h\u1ee7y ch\u1ee9ng t\u1eeb tr\u01b0\u1edbc khi x\u00f3a');
+      await tx.tour.updateMany({ where: { orderId: id, deletedAt: null }, data: { deletedAt: new Date() } });
       if (order.type === 'HOTEL_BOOKING') await this.allotments.releaseAutoLocks(tx, id, 'DELETE_RELEASE');
       await tx.orderLog.create({ data: { orderId: id, action: 'DELETE', oldValue: { status: order.status } } });
       return tx.order.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -261,7 +272,9 @@ export class OrdersService {
       // Settling needs the separate order.settle permission, so it only goes through the settle endpoint.
       if (status === 'SETTLED') throw new BadRequestException('Dùng chức năng Quyết toán để chốt đơn');
       const order = await this.lockOrderForWrite(tx, typePath, id, user);
-      return this.lifecycle.applyStatus(tx, order, status, this.editInclude());
+      const updated = await this.lifecycle.applyStatus(tx, order, status, this.editInclude());
+      await syncOrderTour(tx, updated);
+      return updated;
     });
   }
 
@@ -273,14 +286,18 @@ export class OrdersService {
   async settle(typePath: string, id: string, user?: RequestUser) {
     return this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrderForWrite(tx, typePath, id, user);
-      return this.lifecycle.settle(tx, order, this.editInclude());
+      const updated = await this.lifecycle.settle(tx, order, this.editInclude());
+      await syncOrderTour(tx, updated);
+      return updated;
     });
   }
 
   async unlock(typePath: string, id: string, dto: UnlockOrderDto, user?: RequestUser) {
     return this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrderForWrite(tx, typePath, id, user);
-      return this.lifecycle.unlock(tx, order, dto, user?.id);
+      const updated = await this.lifecycle.unlock(tx, order, dto, user?.id);
+      await syncOrderTour(tx, updated);
+      return updated;
     });
   }
 

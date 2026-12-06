@@ -131,11 +131,14 @@ export class TourCoreService {
     };
   }
 
-  async ensureOrder(tx: Prisma.TransactionClient, orderId?: unknown, user?: RequestUser) {
+  async ensureOrder(tx: Prisma.TransactionClient, orderId?: unknown, user?: RequestUser, tourId?: string) {
     const id = this.optionalText(orderId);
     if (!id) return;
     const row = await tx.order.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true } });
     if (!row) throw new NotFoundException('Không tìm thấy đơn hàng trong phạm vi dữ liệu');
+    // One live tour per order (partial unique index Tour_orderId_live_key); say so before the insert fails.
+    const linked = await tx.tour.findFirst({ where: { orderId: id, deletedAt: null, ...(tourId ? { id: { not: tourId } } : {}) }, select: { id: true } });
+    if (linked) throw new BadRequestException('Đơn hàng này đã có tour');
   }
 
   async createRoot(tx: Prisma.TransactionClient, dto: AnyRecord, config: TourRootConfig, user?: RequestUser) {
@@ -146,7 +149,7 @@ export class TourCoreService {
   }
 
   async updateRoot(tx: Prisma.TransactionClient, tourId: string, dto: AnyRecord, config: TourRootConfig, user?: RequestUser, guardFields?: string[]) {
-    await this.ensureOrder(tx, dto.orderId, user);
+    await this.ensureOrder(tx, dto.orderId, user, tourId);
     const data = this.toTourData(dto, false, config) as Prisma.TourUncheckedUpdateInput;
     const current = await this.lockTourForWrite(tx, tourId, user, config.type);
     this.ensureLifecycleUpdateAllowed(current, data as AnyRecord, guardFields);

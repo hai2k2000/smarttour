@@ -163,16 +163,19 @@ true, remainingRevenue: true } } } as const;
     if (dto.status === PaymentInstallmentStatus.PAID && current.status !== PaymentInstallmentStatus.PAID) {
       try {
         const title = `Thu ${row.label} - đơn ${current.order.systemCode}`;
-        // shortcut: matches an earlier live receipt by title, since installments store no receipt id; link them in the schema if labels can repeat.
-        const existing = await this.prisma.financeReceipt.findFirst({
-          where: { receiptName: title, deletedAt: null, approvalStatus: { notIn: ['REJECTED', 'CANCELLED'] }, orders: { some: { orderId: row.orderId } } },
-          select: { id: true, receiptCode: true },
-        });
+        // Reuse the receipt this installment already drafted while it is still live; otherwise draft one and link it.
+        const existing = current.receiptId
+          ? await this.prisma.financeReceipt.findFirst({
+            where: { id: current.receiptId, deletedAt: null, approvalStatus: { notIn: ['REJECTED', 'CANCELLED'] } },
+            select: { id: true, receiptCode: true },
+          })
+          : null;
         const created = existing ?? await this.finance.createReceipt({
           orders: [{ orderId: row.orderId, amount: row.amount }], receiptAmount: row.amount, totalAmount: row.amount,
           customerId: current.order.customerId, payerName: current.order.customerName, payerPhone: current.order.customerPhone,
           receiptName: title, reason: title, paymentDate: new Date().toISOString(),
         }, user);
+        if (!existing) await this.prisma.orderPaymentInstallment.update({ where: { id }, data: { receiptId: created.id } });
         receipt = { id: created.id, receiptCode: created.receiptCode };
       } catch (error) { receiptError = error instanceof Error ? error.message : String(error); }
     }
