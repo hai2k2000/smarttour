@@ -12,7 +12,13 @@ type OrderTotalsSource = {
   operationItems: OrderLineSource[];
 };
 
+// Explicit null clears a nullable column on update; these columns can never be cleared.
+const REQUIRED_ORDER_FIELDS = ['systemCode', 'name', 'status', 'costStatus', 'currency'] as const;
+
 export function toOrderData(dto: Partial<ScopedOrderDto>) {
+  for (const field of REQUIRED_ORDER_FIELDS) {
+    if ((dto as Record<string, unknown>)[field] === null) throw new BadRequestException(`${field} is required`);
+  }
   return {
     ...(dto.systemCode !== undefined ? { systemCode: dto.systemCode.trim() } : {}),
     ...(dto.tourCode !== undefined ? { tourCode: text(dto.tourCode) } : {}),
@@ -77,8 +83,9 @@ export function toOrderData(dto: Partial<ScopedOrderDto>) {
 
 export function mergeOrderTotalsInput(current: OrderTotalsSource, dto: Partial<CreateOrderDto>): Partial<CreateOrderDto> {
   return {
-    paidAmount: dto.paidAmount ?? number(current.paidAmount),
-    paidCost: dto.paidCost ?? number(current.paidCost),
+    // Paid amounts are owned by finance (approved receipts/payments); the order form cannot overwrite them.
+    paidAmount: number(current.paidAmount),
+    paidCost: number(current.paidCost),
     salesItems: dto.salesItems ?? current.salesItems.map(toSalesItemDto),
     operationItems: dto.operationItems ?? current.operationItems.map(toOperationItemDto),
   };
@@ -98,13 +105,14 @@ export function mergeOrderDateInput(
 ): Partial<CreateOrderDto> {
   return {
     ...dto,
-    bookingDate: dto.bookingDate ?? iso(current.bookingDate),
-    paymentDate: dto.paymentDate ?? iso(current.paymentDate),
-    startDate: dto.startDate ?? iso(current.startDate),
-    endDate: dto.endDate ?? iso(current.endDate),
-    createdDate: dto.createdDate ?? iso(current.createdDate),
-    receiveDeadline: dto.receiveDeadline ?? iso(current.receiveDeadline),
-    closeDeadline: dto.closeDeadline ?? iso(current.closeDeadline),
+    // undefined keeps the stored date; null clears it.
+    bookingDate: dto.bookingDate === undefined ? iso(current.bookingDate) : dto.bookingDate,
+    paymentDate: dto.paymentDate === undefined ? iso(current.paymentDate) : dto.paymentDate,
+    startDate: dto.startDate === undefined ? iso(current.startDate) : dto.startDate,
+    endDate: dto.endDate === undefined ? iso(current.endDate) : dto.endDate,
+    createdDate: dto.createdDate === undefined ? iso(current.createdDate) : dto.createdDate,
+    receiveDeadline: dto.receiveDeadline === undefined ? iso(current.receiveDeadline) : dto.receiveDeadline,
+    closeDeadline: dto.closeDeadline === undefined ? iso(current.closeDeadline) : dto.closeDeadline,
   };
 }
 
@@ -144,8 +152,9 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
     pickupPoint: order.pickupPoint ?? undefined,
     dropoffPoint: order.dropoffPoint ?? undefined,
     seatTotal: order.seatTotal,
-    seatHeld: order.seatHeld,
-    seatSold: order.seatSold,
+    // A copy is a new departure: no seats sold or held yet.
+    seatHeld: 0,
+    seatSold: 0,
     allowOverbooking: order.allowOverbooking,
     publicPrice: order.publicPrice == null ? undefined : number(order.publicPrice),
     receiveDeadline: iso(order.receiveDeadline),
@@ -157,7 +166,7 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
     handoverRequest: order.handoverRequest ?? undefined,
     surveyDescription: order.surveyDescription ?? undefined,
     salesItems: order.salesItems?.map(toSalesItemDto),
-    operationItems: order.operationItems?.map(toOperationItemDto),
+    operationItems: order.operationItems?.map((item: OrderLineSource) => ({ ...toOperationItemDto(item), id: undefined, status: undefined, bookingCode: undefined })),
     guides: order.guides?.map((item: OrderLineSource) => ({
       guideId: item.guideId ?? undefined,
       guideName: item.guideName ?? undefined,
@@ -193,6 +202,20 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
     surveyQuestions: order.surveyQuestions?.map((item: OrderLineSource) => ({ question: item.question, note: item.note ?? undefined })),
     terms: order.terms?.map((item: OrderLineSource) => ({ language: item.language, terms: item.terms ?? undefined, notes: item.notes ?? undefined })),
   };
+}
+
+export const NEW_ORDER_STATUSES: OrderStatus[] = ['DRAFT', 'UPCOMING'];
+
+type SeatSource = { seatTotal?: number | null; seatSold?: number | null; seatHeld?: number | null; allowOverbooking?: boolean | null };
+
+/** seatTotal 0 means uncapped; otherwise sold + held must fit unless overbooking is allowed. */
+export function assertSeatCapacity(current: SeatSource, dto: SeatSource = {}) {
+  const pick = (field: keyof SeatSource) => (dto[field] ?? current[field]);
+  const total = Number(pick('seatTotal') ?? 0);
+  if (total <= 0 || pick('allowOverbooking')) return;
+  if (Number(pick('seatSold') ?? 0) + Number(pick('seatHeld') ?? 0) > total) {
+    throw new BadRequestException('Số chỗ đã bán và đang giữ vượt tổng số chỗ');
+  }
 }
 
 export function validateOrderDates(dto: Partial<CreateOrderDto>) {

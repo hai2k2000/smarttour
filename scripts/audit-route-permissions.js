@@ -8,6 +8,8 @@ const methodLine = /^\s*(?:async\s+)?([A-Za-z0-9_]+)\s*\(/;
 const allowedPrivateRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:me',
   'apps/api/src/modules/auth/auth.controller.ts:changePassword',
+  // Staff picker (id/name of active users) for owner fields; login only.
+  'apps/api/src/modules/auth/auth.controller.ts:staff',
 ]);
 const allowedPublicRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:bootstrap',

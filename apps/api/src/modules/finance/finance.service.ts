@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceApprovalStatus, FinanceCashflowEntryType, FinanceInvoiceStatus, OrderCostStatus, OrderPaymentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
@@ -1564,7 +1564,24 @@ export class FinanceService {
     return `${prefix}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Date.now().toString().slice(-5)}`;
   }
 
-  private async nextCode(tx: Prisma.TransactionClient, scope: string, prefix: string, value?: Date, branch?: string) {
+  // Codes (PT-YYYYMM-000001) carry no branch but are unique company-wide, so one counter serves every branch.
+  // Older per-branch counters already issued some numbers, so skip any code that is taken.
+  private async nextCode(tx: Prisma.TransactionClient, scope: string, prefix: string, value?: Date, _branch?: string) {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const code = await this.nextSequenceCode(tx, scope, prefix, value);
+      if (!(await this.financeCodeTaken(tx, scope, code))) return code;
+    }
+    throw new ConflictException('Không sinh được mã chứng từ duy nhất, vui lòng thử lại');
+  }
+
+  private async financeCodeTaken(tx: Prisma.TransactionClient, scope: string, code: string) {
+    if (scope === 'FINANCE_RECEIPT') return Boolean(await tx.financeReceipt.findUnique({ where: { receiptCode: code }, select: { id: true } }));
+    if (scope === 'FINANCE_PAYMENT') return Boolean(await tx.financePayment.findUnique({ where: { voucherCode: code }, select: { id: true } }));
+    if (scope === 'FINANCE_INVOICE') return Boolean(await tx.financeInvoice.findUnique({ where: { invoiceCode: code }, select: { id: true } }));
+    return false;
+  }
+
+  private async nextSequenceCode(tx: Prisma.TransactionClient, scope: string, prefix: string, value?: Date) {
     const date = value || new Date();
     const year = date.getFullYear();
     const month = date.getMonth() + 1;
@@ -1580,7 +1597,7 @@ export class FinanceService {
       prefix,
       year,
       month,
-      branch || null,
+      null,
     );
     const row = rows[0] || { currentNo: 1, padding: 6 };
     return `${prefix}-${year}${String(month).padStart(2, '0')}-${String(row.currentNo).padStart(row.padding, '0')}`;

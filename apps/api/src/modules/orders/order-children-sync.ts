@@ -94,8 +94,8 @@ function guideData(item: { guideId?: string | null; guideName?: string | null; p
 
 function salesItemData(item: { serviceType?: string | null; supplierId?: string | null; serviceId?: string | null; description?: string | null; quantity?: number; serviceCount?: number; unitPrice?: number; vat?: number; note?: string | null }, index: number) {
   if (!hasSalesContent(item)) return null;
-  const quantity = positiveNumber(item.quantity ?? 1, `S? l??ng d?ng doanh thu ${index + 1}`);
-  const serviceCount = positiveNumber(item.serviceCount ?? 1, `S? l?n d?ch v? d?ng doanh thu ${index + 1}`);
+  const quantity = positiveNumber(item.quantity ?? 1, `Số lượng dòng doanh thu ${index + 1}`);
+  const serviceCount = positiveNumber(item.serviceCount ?? 1, `Số lượt dịch vụ dòng doanh thu ${index + 1}`);
   const normalized = { ...item, quantity, serviceCount };
   return {
     serviceType: text(item.serviceType),
@@ -114,7 +114,7 @@ function salesItemData(item: { serviceType?: string | null; supplierId?: string 
 
 function operationItemData(item: { serviceType?: string | null; supplierId?: string | null; serviceId?: string | null; bookingCode?: string | null; serviceDate?: string | Date | null; quantity?: number; netPrice?: number; vat?: number; status?: string; note?: string | null }, index: number) {
   if (!hasOperationContent(item)) return null;
-  const quantity = positiveNumber(item.quantity ?? 1, `S? l??ng d?ng chi ph? ${index + 1}`);
+  const quantity = positiveNumber(item.quantity ?? 1, `Số lượng dòng chi phí ${index + 1}`);
   const normalized = { ...item, quantity };
   return {
     serviceType: text(item.serviceType),
@@ -170,7 +170,7 @@ function itineraryData(item: { dayNo?: number; title?: string | null; content?: 
 function handoverItemData(item: { itemName?: string | null; quantity?: number; note?: string | null }, index: number) {
   const itemName = text(item.itemName);
   if (!itemName) return null;
-  return { itemName, quantity: positiveNumber(item.quantity ?? 1, `S? l??ng b?n giao ${index + 1}`), note: text(item.note), sortOrder: index };
+  return { itemName, quantity: positiveNumber(item.quantity ?? 1, `Số lượng bàn giao ${index + 1}`), note: text(item.note), sortOrder: index };
 }
 
 function surveyQuestionData(item: { question?: string | null; note?: string | null }, index: number) {
@@ -197,7 +197,7 @@ function hasOperationContent(item: { serviceType?: string | null; supplierId?: s
 
 function positiveNumber(value: unknown, label: string) {
   const number = Number(value);
-  if (!Number.isFinite(number) || number <= 0) throw new BadRequestException(`${label} ph?i l?n h?n 0`);
+  if (!Number.isFinite(number) || number <= 0) throw new BadRequestException(`${label} phải lớn hơn 0`);
   return number;
 }
 
