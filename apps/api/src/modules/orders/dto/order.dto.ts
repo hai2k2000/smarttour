@@ -164,6 +164,8 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) seatHeld?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) seatSold?: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() allowOverbooking?: boolean;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() publicSchedule?: boolean;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) publicPrice?: number;
   @ApiPropertyOptional() @IsOptional() @IsDateString() receiveDeadline?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() closeDeadline?: string;
   @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;

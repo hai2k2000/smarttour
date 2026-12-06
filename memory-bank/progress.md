@@ -1,5 +1,6 @@
 # Progress
 
+- Public departure schedule candidate (2026-12-06): additive Order fields, public API + page `/lich-khoi-hanh`, order form fields, contract `scripts/test-public-departures-contract.js`. Local browser check: API without login, filters, hidden order disappears, edit/save persists. Migration not yet applied on prod.
 - 2026-12-06 Sales-screen review fixes (branch fix/sales-review-items):
   - Payment reminder "Đã thu" drafts one FinanceReceipt per installment and returns `receipt` or `receiptError`. Orders without a linked tour cannot get a receipt (existing finance rule).
   - Non-cancelled installment totals are capped at the order `totalRevenue` on create/update.

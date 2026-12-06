@@ -709,6 +709,10 @@ model Order {
   seatHeld          Int                   @default(0)
   seatSold          Int                   @default(0)
   allowOverbooking  Boolean               @default(false)
+  /// Show this departure on the public schedule page (/lich-khoi-hanh).
+  publicSchedule    Boolean               @default(false)
+  /// Price per guest shown on the public schedule; null shows "Liên hệ".
+  publicPrice       Decimal?              @db.Decimal(18, 2)
   receiveDeadline   DateTime?
   closeDeadline     DateTime?
   totalRevenue      Decimal               @default(0)
@@ -755,6 +759,7 @@ model Order {
   updatedAt         DateTime              @updatedAt
 
   @@index([salesChannel])
+  @@index([publicSchedule, startDate])
   @@index([type, visaStatus])
   @@index([type, status])
   @@index([startDate])
