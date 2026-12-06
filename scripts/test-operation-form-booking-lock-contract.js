@@ -55,8 +55,8 @@ assert(/formDetail\(id,\s*user,\s*tx\)/.test(formLock), 'OperationForm update lo
 const resolveBody = helperBody('resolveBookingOrderTour', 'validateFormPayload');
 assert(/client:\s*Prisma\.TransactionClient \| PrismaService = this\.prisma/.test(resolveBody), 'resolveBookingOrderTour must accept a Prisma client');
 assert(resolveBody.includes('lockedBooking?'), 'resolveBookingOrderTour must accept a locked booking snapshot');
-assert(resolveBody.includes('client.tour.findUnique'), 'resolveBookingOrderTour must read tours through the supplied client');
-assert(resolveBody.includes('client.order.findUnique'), 'resolveBookingOrderTour must read orders through the supplied client');
+assert(/client.tour.find(Unique|First)/.test(resolveBody), 'resolveBookingOrderTour must read tours through the supplied client');
+assert(/client.order.find(Unique|First)/.test(resolveBody), 'resolveBookingOrderTour must read orders through the supplied client');
 assert(!resolveBody.includes('this.prisma.booking.findUnique'), 'resolveBookingOrderTour must not force a root-client booking read');
 
 const scopeBody = helperBody('ensureLinksScoped', 'paymentRequestCodeBranch');

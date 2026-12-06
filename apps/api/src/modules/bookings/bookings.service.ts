@@ -460,8 +460,8 @@ export class BookingsService {
         : config.model === 'customer'
           ? await client.customer.findFirst({ where: branchDepartmentScopeWhere({ id }, user), select: { id: true } })
           : config.model === 'order'
-            ? await client.order.findFirst({ where: branchDepartmentScopeWhere({ id }, user), select: { id: true } })
-            : await client.tour.findFirst({ where: branchDepartmentScopeWhere({ id }, user), select: { id: true } });
+            ? await client.order.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true } })
+            : await client.tour.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true } });
     if (!row) throw new NotFoundException(config.notFoundMessage);
     return row;
   }

@@ -580,6 +580,11 @@ export class OperationsService {
 
   private async resolveFinancePaymentTourId(tx: Prisma.TransactionClient, forms: FinancePaymentOperationForm[], actor: string, user?: RequestUser) {
     if (!forms.length) throw new BadRequestException('Y\u00eau c\u1ea7u thanh to\u00e1n nh\u00e0 cung c\u1ea5p ph\u1ea3i li\u00ean k\u1ebft v\u1edbi phi\u1ebfu \u0111i\u1ec1u h\u00e0nh');
+    // The finance payment is charged to one order, so forms of several orders are refused even on a shared tour.
+    const orderIds = Array.from(new Set(forms.map((form) => form.orderId ?? form.booking?.orderId ?? form.order?.id ?? null).filter((id): id is string => Boolean(id))));
+    if (orderIds.length > 1) {
+      throw new BadRequestException('C\u00e1c d\u00f2ng thanh to\u00e1n nh\u00e0 cung c\u1ea5p ph\u1ea3i thu\u1ed9c c\u00f9ng m\u1ed9t tour ho\u1eb7c c\u00f9ng m\u1ed9t \u0111\u01a1n h\u00e0ng');
+    }
     const existingTourIds = Array.from(new Set(forms.flatMap((form) => [form.tourId, form.tour?.id, form.booking?.tourId].filter((id): id is string => Boolean(id)))));
     if (existingTourIds.length > 1) throw new BadRequestException('C\u00e1c d\u00f2ng thanh to\u00e1n nh\u00e0 cung c\u1ea5p ph\u1ea3i thu\u1ed9c c\u00f9ng m\u1ed9t tour');
     if (existingTourIds.length === 1) {
@@ -587,9 +592,8 @@ export class OperationsService {
       return existingTourIds[0];
     }
 
-    const orderIds = Array.from(new Set(forms.map((form) => form.orderId ?? form.booking?.orderId ?? form.order?.id ?? null).filter((id): id is string => Boolean(id))));
     const bookingIds = Array.from(new Set(forms.map((form) => form.bookingId ?? form.booking?.id).filter((id): id is string => Boolean(id))));
-    if (orderIds.length > 1 || (!orderIds.length && bookingIds.length > 1)) {
+    if (!orderIds.length && bookingIds.length > 1) {
       throw new BadRequestException('C\u00e1c d\u00f2ng thanh to\u00e1n nh\u00e0 cung c\u1ea5p ph\u1ea3i thu\u1ed9c c\u00f9ng m\u1ed9t tour ho\u1eb7c c\u00f9ng m\u1ed9t \u0111\u01a1n h\u00e0ng');
     }
 
@@ -747,7 +751,7 @@ export class OperationsService {
     if (input.tourId && booking.tourId && input.tourId !== booking.tourId) throw new BadRequestException('Tour đã chọn không thuộc booking đã chọn');
     let tourOrderId: string | null = null;
     if (tourId) {
-      const tour = await client.tour.findUnique({ where: { id: tourId }, select: { id: true, orderId: true } });
+      const tour = await client.tour.findFirst({ where: { id: tourId, deletedAt: null }, select: { id: true, orderId: true } });
       if (!tour) throw new NotFoundException('Không tìm thấy tour');
       tourOrderId = tour.orderId;
       orderId = orderId ?? tour.orderId;
@@ -756,7 +760,7 @@ export class OperationsService {
     if (input.orderId && booking.orderId && input.orderId !== booking.orderId) throw new BadRequestException('Đơn hàng đã chọn không thuộc booking đã chọn');
     if (input.orderId && tourOrderId && input.orderId !== tourOrderId) throw new BadRequestException('Đơn hàng đã chọn không thuộc tour đã chọn');
     if (orderId) {
-      const order = await client.order.findUnique({ where: { id: orderId }, select: { id: true } });
+      const order = await client.order.findFirst({ where: { id: orderId, deletedAt: null }, select: { id: true } });
       if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
     }
     return { orderId, tourId };
@@ -1117,8 +1121,8 @@ export class OperationsService {
     this.assertScopedWriteUser(user);
     const [booking, order, tour] = await Promise.all([
       links.bookingId ? client.booking.findFirst({ where: this.bookingScopeWhere({ id: links.bookingId }, user), select: { id: true } }) : Promise.resolve(null),
-      links.orderId ? client.order.findFirst({ where: this.orderScopeWhere({ id: links.orderId }, user), select: { id: true } }) : Promise.resolve(null),
-      links.tourId ? client.tour.findFirst({ where: this.tourScopeWhere({ id: links.tourId }, user), select: { id: true } }) : Promise.resolve(null),
+      links.orderId ? client.order.findFirst({ where: this.orderScopeWhere({ id: links.orderId, deletedAt: null }, user), select: { id: true } }) : Promise.resolve(null),
+      links.tourId ? client.tour.findFirst({ where: this.tourScopeWhere({ id: links.tourId, deletedAt: null }, user), select: { id: true } }) : Promise.resolve(null),
     ]);
     if (links.bookingId && !booking) throw new NotFoundException('Không tìm thấy booking');
     if (links.orderId && !order) throw new NotFoundException('Không tìm thấy đơn hàng');
