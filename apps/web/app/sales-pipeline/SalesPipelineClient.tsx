@@ -2,6 +2,7 @@
 import { Loader2, Search } from 'lucide-react';
 import { useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
+import { StaffSelect } from '../StaffSelect';
 
 type Opportunity = {
   id: string;
@@ -140,7 +141,7 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
           </label>
           <label>
             Người phụ trách
-            <input value={filters.owner || ''} onChange={(event) => setFilter('owner', event.target.value)} />
+            <StaffSelect value={filters.owner || ''} onChange={(owner) => setFilter('owner', owner)} emptyLabel="Tất cả" />
           </label>
           <label>
             Nguồn khách

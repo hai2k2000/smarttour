@@ -13,5 +13,6 @@ import { FinanceService } from './finance.service';
   imports: [DatabaseModule, FilesModule],
   controllers: [FinanceController],
   providers: [FinanceService, FinanceReceiptService, FinancePaymentService, FinanceInvoiceService, FinanceLedgerService, FinanceCashflowService],
+  exports: [FinanceService],
 })
 export class FinanceModule {}

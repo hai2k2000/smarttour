@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { serverAuthHeaders, serverAuthJsonHeaders } from '../serverAuth';
 import { serverApiBase } from '../serverApiBase';
 import { ServerPermissionNotice, hasPermission, type PermissionUser } from '../serverPermissions';
+import { supplierCategoryLabel } from '../supplierCategoryLabel';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,42 +57,11 @@ const createSupplierModalId = 'suppliers-create-supplier';
 const editSupplierModalId = (id: string) => `suppliers-edit-${id}`;
 const deleteSupplierModalId = (id: string) => `suppliers-delete-${id}`;
 const lifecycleSupplierModalId = (id: string) => `suppliers-lifecycle-${id}`;
-const supplierCategoryLabels: Record<string, string> = {
-  'attraction ticket': 'Vé tham quan',
-  'attraction tickets': 'Vé tham quan',
-  bus: 'Nhà xe tuyến cố định',
-  flight: 'Vé máy bay',
-  'flight ticket': 'Vé máy bay',
-  'flight tickets': 'Vé máy bay',
-  guide: 'Hướng dẫn viên',
-  guides: 'Hướng dẫn viên',
-  hotel: 'Khách sạn',
-  'demo hotel': 'Khách sạn demo',
-  landtour: 'LandTour',
-  'land tour': 'LandTour',
-  other: 'Chi phí khác',
-  passport: 'Visa / hộ chiếu',
-  restaurant: 'Nhà hàng',
-  restaurants: 'Nhà hàng',
-  transport: 'Vận chuyển',
-  villa: 'Biệt thự',
-  villas: 'Biệt thự',
-  voucher: 'Voucher',
-  vouchers: 'Voucher',
-  water: 'Nước suối',
-};
 const supplierStatusLabels: Record<string, string> = {
   ACTIVE: 'Đang hoạt động',
   INACTIVE: 'Ngừng hoạt động',
 };
 const supplierLifecycleGuidanceLinks = ['Đơn hàng', 'Điều hành', 'Tài chính', 'Yêu cầu thanh toán'];
-
-function supplierCategoryLabel(value?: string | null) {
-  const raw = String(value || '').trim();
-  if (!raw) return 'Chưa phân loại';
-  const key = raw.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
-  return supplierCategoryLabels[key] || raw;
-}
 
 function supplierStatusLabel(status?: string | null) {
   return supplierStatusLabels[status || ''] || status || 'Chưa rõ';
