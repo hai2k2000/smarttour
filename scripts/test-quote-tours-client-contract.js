@@ -1,7 +1,7 @@
 const fs = require('fs');
 
 const sourcePath = 'apps/web/app/quotes/tours/QuoteToursClient.tsx';
-const source = fs.readFileSync(sourcePath, 'utf8');
+const source = fs.readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

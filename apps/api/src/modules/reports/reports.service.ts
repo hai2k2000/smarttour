@@ -37,6 +37,7 @@ const FINANCE_ORDER_SELECT = {
 } satisfies Prisma.OrderSelect;
 const FINANCE_RECEIPT_SELECT = {
   id: true,
+  reversalOfId: true,
   receiptCode: true,
   receiptName: true,
   receiptType: true,
@@ -54,6 +55,7 @@ const FINANCE_RECEIPT_SELECT = {
 } satisfies Prisma.FinanceReceiptSelect;
 const FINANCE_PAYMENT_SELECT = {
   id: true,
+  reversalOfId: true,
   voucherCode: true,
   voucherName: true,
   voucherType: true,
@@ -354,10 +356,10 @@ export class ReportsService {
   private financeReportSummary(orderSummary: any, orderCount: number, financeSummary: any, customerDebtSummary: any, supplierDebtSummary: any, issueCount?: number) {
     const summary: any = {
       ...orderSummary,
-      paidAmount: financeSummary.totalReceipt,
-      remainingRevenue: Math.max(orderSummary.totalRevenue - financeSummary.totalReceipt, 0),
-      paidCost: financeSummary.totalPayment,
-      remainingCost: Math.max(orderSummary.totalCost - financeSummary.totalPayment, 0),
+      paidAmount: financeSummary.netReceipt,
+      remainingRevenue: Math.max(orderSummary.totalRevenue - financeSummary.netReceipt, 0),
+      paidCost: financeSummary.netPayment,
+      remainingCost: Math.max(orderSummary.totalCost - financeSummary.netPayment, 0),
       totalReceipt: financeSummary.totalReceipt,
       totalPayment: financeSummary.totalPayment,
       netCashflow: financeSummary.netCashflow,
@@ -976,7 +978,8 @@ export class ReportsService {
         ]
       : [];
     return branchDepartmentScopeWhere<Prisma.FinanceCashflowEntryWhereInput>({
-      ...(orderFilter ? { order: { is: orderFilter } } : {}),
+      // receipt cashflow has no orderId, so it is matched through the receipt's order lines.
+      ...(orderFilter ? { AND: [{ OR: [{ order: { is: orderFilter } }, { receipt: { is: { orders: { some: { order: { is: orderFilter } } } } } }] }] } : {}),
       ...(query.branch ? { branch: { contains: query.branch, mode: 'insensitive' } } : {}),
       ...(query.department ? { department: { contains: query.department, mode: 'insensitive' } } : {}),
       ...(query.employee ? { staff: { contains: query.employee, mode: 'insensitive' } } : {}),
@@ -990,7 +993,7 @@ export class ReportsService {
       this.prisma.financeReceipt.count({ where: this.financeReceiptWhere(query, user) }),
       this.prisma.financePayment.count({ where: this.financePaymentWhere(query, user) }),
       this.prisma.financeCashflowEntry.groupBy({
-        by: ['entryType'],
+        by: ['entryType', 'sourceType'],
         where: this.financeCashflowWhere(query, user),
         _sum: { amount: true },
       }),
@@ -1001,7 +1004,17 @@ export class ReportsService {
     const totalPayment = cashflowGroups
       .filter((row) => row.entryType === 'PAYMENT')
       .reduce((sum, row) => sum + Number(row._sum.amount || 0), 0);
-    return { totalReceipt, totalPayment, netCashflow: totalReceipt - totalPayment, receiptCount, paymentCount };
+    const netReceipt = cashflowGroups
+      .filter((row) => row.sourceType === 'RECEIPT')
+      .reduce((sum, row) => sum + Number(row._sum.amount || 0), 0) - cashflowGroups
+      .filter((row) => row.sourceType === 'RECEIPT_REVERSAL')
+      .reduce((sum, row) => sum + Number(row._sum.amount || 0), 0);
+    const netPayment = cashflowGroups
+      .filter((row) => row.sourceType === 'PAYMENT')
+      .reduce((sum, row) => sum + Number(row._sum.amount || 0), 0) - cashflowGroups
+      .filter((row) => row.sourceType === 'PAYMENT_REVERSAL')
+      .reduce((sum, row) => sum + Number(row._sum.amount || 0), 0);
+    return { totalReceipt, totalPayment, netReceipt, netPayment, netCashflow: totalReceipt - totalPayment, receiptCount, paymentCount };
   }
 
   private async financeCashflowByMonthFromDb(query: ReportQuery, user?: RequestUser) {
@@ -1029,7 +1042,7 @@ export class ReportsService {
     const paymentCashflowByOrder = new Map<string, { amount: number; count: number }>();
 
     receiptRows.forEach((receipt) => {
-      if (receipt.approvalStatus !== 'APPROVED') return;
+      if (receipt.approvalStatus !== 'APPROVED' || receipt.reversalOfId) return;
       receipt.orders.forEach((line) => {
         if (!line.orderId) return;
         const current = receiptsByOrder.get(line.orderId) || { amount: 0, count: 0 };
@@ -1040,7 +1053,7 @@ export class ReportsService {
     });
 
     paymentRows.forEach((payment) => {
-      if (payment.approvalStatus !== 'APPROVED' || !payment.orderId) return;
+      if (payment.approvalStatus !== 'APPROVED' || payment.reversalOfId || !payment.orderId) return;
       const current = paymentsByOrder.get(payment.orderId) || { amount: 0, count: 0 };
       current.amount += Number(payment.paymentAmount || 0);
       current.count += 1;
@@ -1225,13 +1238,13 @@ export class ReportsService {
 
   private orphanReceiptRows(rows: FinanceReceiptReportRow[]) {
     return rows
-      .filter((row) => !row.orders.some((line) => line.orderId))
+      .filter((row) => !row.reversalOfId && !row.orders.some((line) => line.orderId))
       .map((row) => this.receiptRows(row));
   }
 
   private orphanPaymentRows(rows: FinancePaymentReportRow[]) {
     return rows
-      .filter((row) => !row.orderId)
+      .filter((row) => !row.reversalOfId && !row.orderId)
       .map((row) => this.paymentRows(row));
   }
 
@@ -1312,7 +1325,7 @@ export class ReportsService {
       ...(this.orderType(query.type) ? { type: this.orderType(query.type) } : {}),
       ...(this.orderPaymentStatus(query.paymentStatus) ? { paymentStatus: this.orderPaymentStatus(query.paymentStatus) } : {}),
       ...(this.orderCostStatus(query.costStatus) ? { costStatus: this.orderCostStatus(query.costStatus) } : {}),
-      ...(this.orderStatus(query.status) ? { status: this.orderStatus(query.status) } : {}),
+      ...(this.orderStatus(query.status) ? { status: this.orderStatus(query.status) } : { status: { not: OrderStatus.CANCELLED } }),
       ...(query.branch ? { branch: { contains: query.branch, mode: 'insensitive' } } : {}),
       ...(query.department ? { department: { contains: query.department, mode: 'insensitive' } } : {}),
       ...(query.marketGroup ? { marketGroup: { contains: query.marketGroup, mode: 'insensitive' } } : {}),
