@@ -53,7 +53,7 @@ type SecurityAction = 'createUser' | 'updateUser' | 'createRole' | 'updateRole' 
 const commonPermissionGroups = [
   {
     label: 'Quản trị hệ thống',
-    permissions: ['*', 'auth.user.manage', 'auth.role.manage', 'system.config.manage', 'file.view', 'file.manage'],
+    permissions: ['*', 'auth.user.manage', 'auth.role.manage', 'system.config.manage', 'file.manage'],
   },
   {
     label: 'Phạm vi dữ liệu',

@@ -1,6 +1,6 @@
 const fs = require('fs');
 
-const source = fs.readFileSync('apps/web/app/bookings/page.tsx', 'utf8');
+const source = fs.readFileSync('apps/web/app/bookings/page.tsx', 'utf8').replace(/\r\n/g, '\n');
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

@@ -10,6 +10,9 @@ const allowedPrivateRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:changePassword',
   // Staff picker (id/name of active users) for owner fields; login only.
   'apps/api/src/modules/auth/auth.controller.ts:staff',
+  // Per-object check in FilesService.assertObjectAccess (entity view/manage permission).
+  'apps/api/src/modules/files/files.controller.ts:download',
+  'apps/api/src/modules/files/files.controller.ts:remove',
 ]);
 const allowedPublicRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:bootstrap',

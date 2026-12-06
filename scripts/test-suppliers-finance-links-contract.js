@@ -63,7 +63,7 @@ if (failures.length) {
   process.exit(1);
 }
 
-execFileSync('npm', ['run', 'build', '--workspace', '@smarttour/api'], { stdio: 'inherit' });
+execFileSync('npm', ['run', 'build', '--workspace', '@smarttour/api'], { stdio: 'inherit', shell: process.platform === 'win32' });
 const { SuppliersService } = require('../apps/api/dist/modules/suppliers/suppliers.service.js');
 
 const calls = [];

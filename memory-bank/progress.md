@@ -1,5 +1,7 @@
 # Progress
 
+- Finance report numbers candidate (2026-12-06): contract `scripts/test-finance-report-numbers-contract.js`; local API check: approve 3M receipt then cancel -> summary paid back to previous value and paid cost unchanged (was +3M), per-order row 0, type=FIT_TOUR filter keeps receipt cashflow, cancelled order drops out of revenue. Route permission audit passes.
+
 - Order/payment flow batch 3 candidate (2026-12-06): contract `scripts/test-order-flow-batch3-contract.js`; local API check: installment PAID -> receipt rejected -> WAITING; re-paid creates a new receipt; approve then cancel -> WAITING and order paid back to 0; draft receipt delete -> WAITING. Multi-order supplier payment and deleted-link filters covered by contract only. No migration.
 
 - Order/payment flow batch 2 candidate (2026-12-06): contract `scripts/test-order-flow-batch2-contract.js`; local API check: new order gets one FIT tour with the order code, editing dates/name updates the tour, installment PAID -> WAITING -> PAID reuses the same receipt, approving a receipt over the remaining amount returns 400 with the remaining sum, delete with a receipt returns 400, clean delete soft-deletes the tour, cancel sets the tour to CANCELLED. Migration (partial unique index + FK) not yet applied on prod.
