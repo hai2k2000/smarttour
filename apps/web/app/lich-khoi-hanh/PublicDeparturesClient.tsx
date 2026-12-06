@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import styles from './public-departures.module.css';
-import { publicCompany } from './company';
+import { publicCompany as fallbackCompany } from './company';
 
 type StatusFilter = '' | 'UPCOMING' | 'RUNNING' | 'AVAILABLE' | 'FULL';
 type Departure = {
@@ -51,6 +51,7 @@ export default function PublicDeparturesClient() {
   const [data, setData] = useState<Data>(emptyData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [company, setCompany] = useState(fallbackCompany);
 
   const load = async (next: Filters) => {
     setLoading(true);
@@ -66,7 +67,7 @@ export default function PublicDeparturesClient() {
       setData((await response.json()) as Data);
       setFilters(next);
     } catch {
-      setError('Không tải được lịch khởi hành. Vui lòng thử lại hoặc gọi ' + publicCompany.phone + '.');
+      setError('Không tải được lịch khởi hành. Vui lòng thử lại hoặc gọi ' + company.phone + '.');
     } finally {
       setLoading(false);
     }
@@ -74,6 +75,11 @@ export default function PublicDeparturesClient() {
 
   useEffect(() => {
     void load(initialFilters);
+    // Settings page values win; blank fields keep the built-in fallback.
+    fetch('/api/public/company', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : {}))
+      .then((saved: Record<string, unknown>) => setCompany((current) => ({ ...current, ...Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === 'string' && value.trim())) })))
+      .catch(() => undefined);
   }, []);
 
   const apply = (patch: Partial<Filters>) => void load({ ...filters, ...patch });
@@ -82,14 +88,14 @@ export default function PublicDeparturesClient() {
     <main className={styles.page}>
       <header className={styles.company}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-du-nien-travel.png" alt="Logo DiDi Travel & Du Niên Travel" className={styles.logo} />
+        <img src={company.logoUrl || '/brand/logo-du-nien-travel.png'} alt={'Logo ' + company.name} className={styles.logo} />
         <div>
-          <h2>{publicCompany.name}</h2>
-          <p>Địa chỉ: {publicCompany.address}</p>
+          <h2>{company.name}</h2>
+          <p>Địa chỉ: {company.address}</p>
           <p>
-            Điện thoại: <a href={'tel:' + publicCompany.phone}>{publicCompany.phone}</a> · Email:{' '}
-            <a href={'mailto:' + publicCompany.email}>{publicCompany.email}</a> · Website:{' '}
-            <a href={publicCompany.website} target="_blank" rel="noreferrer">{publicCompany.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>
+            Điện thoại: <a href={'tel:' + company.phone}>{company.phone}</a> · Email:{' '}
+            <a href={'mailto:' + company.email}>{company.email}</a> · Website:{' '}
+            <a href={company.website} target="_blank" rel="noreferrer">{company.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a>
           </p>
         </div>
       </header>
@@ -170,7 +176,7 @@ export default function PublicDeparturesClient() {
                   <td className={styles.num}>{row.seatTotal > 0 ? row.seatsLeft : 'Còn nhận'}</td>
                   <td>
                     {state.open ? (
-                      <a className={styles.book} href={'tel:' + publicCompany.phone}>{state.label}</a>
+                      <a className={styles.book} href={'tel:' + company.phone}>{state.label}</a>
                     ) : (
                       <span className={styles.closed}>{state.label}</span>
                     )}
@@ -187,8 +193,8 @@ export default function PublicDeparturesClient() {
         </table>
       </div>
 
-      <a className={styles.call} href={'tel:' + publicCompany.phone} aria-label={'Gọi ' + publicCompany.phone}>
-        Gọi đặt tour: {publicCompany.phone}
+      <a className={styles.call} href={'tel:' + company.phone} aria-label={'Gọi ' + company.phone}>
+        Gọi đặt tour: {company.phone}
       </a>
     </main>
   );
