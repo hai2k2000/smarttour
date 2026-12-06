@@ -22,6 +22,8 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-05 Added VISA_ORDER order type: Prisma enum/migration, visa fields/status logging, quotation conversion, order-center filtering, and shared Visa order UI/menu/labels. Contract tests pass; Prisma generate/build remain blocked by missing local Prisma engine/network.
 ## Latest Session Notes
 
+- 2026-12-06 Public departure schedule (`feat/public-departures`): Order gains `publicSchedule`/`publicPrice` (additive migration `20261206120000_order_public_schedule`), no-login `GET /api/public/departures` (safe fields only), public page `/lich-khoi-hanh` without the app shell. Company info is hard-coded in `apps/web/app/lich-khoi-hanh/company.ts` until the general settings page exists. Order form now drops null API values before filling the form (previously saving an edited order with empty text fields failed silently) and shows the first validation error.
+
 - Luutru public endpoint candidate:
   - The existing SmartTour Nginx edge joins only the external `luutru_frontend` network and proxies `luutru.aitour.io.vn` through runtime Docker DNS without opening a new host port or coupling SmartTour startup to Luutru availability.
   - A separate ECDSA Let's Encrypt lineage isolates Luutru TLS from the `aitour.io.vn` certificate; public OpenAPI/docs are blocked and login/API routes retain dedicated rate limits.

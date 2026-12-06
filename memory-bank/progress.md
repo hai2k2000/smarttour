@@ -1,5 +1,7 @@
 # Progress
 
+- Public departure schedule candidate (2026-12-06): additive Order fields, public API + page `/lich-khoi-hanh`, order form fields, contract `scripts/test-public-departures-contract.js`. Local browser check: API without login, filters, hidden order disappears, edit/save persists. Migration not yet applied on prod.
+
 - Luutru public endpoint implementation candidate:
   - Added a source contract for the exact SmartTour Nginx network boundary, Luutru hostname, certificate lineage, rate limits, gateway proxy, package command, and CI wiring.
   - SmartTour Nginx joins the external `luutru_frontend` network while retaining the default network; only the Luutru gateway becomes reachable, while runtime Docker DNS keeps SmartTour startup independent when Luutru is absent.

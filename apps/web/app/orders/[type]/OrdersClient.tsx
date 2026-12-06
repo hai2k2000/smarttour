@@ -148,6 +148,8 @@ const orderSchema = z.object({
   seatHeld: z.coerce.number().min(0, 'S\u1ed1 ch\u1ed7 gi\u1eef kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0),
   seatSold: z.coerce.number().min(0, 'S\u1ed1 ch\u1ed7 b\u00e1n kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0),
   allowOverbooking: z.boolean().default(false),
+  publicSchedule: z.boolean().default(false),
+  publicPrice: z.string().default(''),
   receiveDeadline: z.string().default(''),
   closeDeadline: z.string().default(''),
   visaStatus: z.string().default('NEW'),
@@ -232,6 +234,8 @@ function makeDefaultValues(): OrderForm {
     seatHeld: 0,
     seatSold: 0,
     allowOverbooking: false,
+    publicSchedule: false,
+    publicPrice: '',
     receiveDeadline: '',
     closeDeadline: '',
     visaStatus: 'NEW', ticketType: '', ticketStatus: 'HOLDING', visaCountry: '', visaType: '', visaSubmittedAt: '', visaProcessingDays: 0, visaReturnDate: '',
@@ -344,7 +348,8 @@ function mapOrderToForm(order: any): OrderForm {
   const defaults = makeDefaultValues();
   return {
     ...defaults,
-    ...order,
+    // API detail returns null for empty columns; keep the form defaults ('') so validation passes.
+    ...Object.fromEntries(Object.entries(order).filter(([, value]) => value !== null)),
     bookingDate: dateOnly(order.bookingDate),
     paymentDate: dateOnly(order.paymentDate),
     startDate: dateOnly(order.startDate),
@@ -372,6 +377,8 @@ function mapOrderToForm(order: any): OrderForm {
     seatTotal: safeNumber(order.seatTotal),
     seatHeld: safeNumber(order.seatHeld),
     seatSold: safeNumber(order.seatSold),
+    publicSchedule: Boolean(order.publicSchedule),
+    publicPrice: order.publicPrice == null ? '' : String(order.publicPrice),
   };
 }
 
@@ -392,6 +399,7 @@ function confirmSensitiveOrderAction(action: 'settle' | 'unlock') {
 function buildPayload(data: OrderForm) {
   return cleanRow({
     ...data,
+    publicPrice: data.publicPrice.trim() === '' ? undefined : Number(data.publicPrice),
     guides: data.guides.filter((row) => hasAnyText(row, ['guideName', 'phone', 'language', 'note'])).map(cleanRow),
     salesItems: data.salesItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || lineRevenue(row) > 0).map(cleanRow),
     operationItems: data.operationItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'bookingCode', 'note']) || lineCost(row) > 0).map(cleanRow),
@@ -532,6 +540,10 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     if (isHotelBooking) setHotelSuppliers((current) => mergePersistedHotelOptions(current, order));
     reset(mapOrderToForm(order));
   }
+  function onInvalid(errors: Record<string, unknown>) {
+    const first = Object.values(errors).find((error) => typeof (error as { message?: unknown })?.message === 'string') as { message: string } | undefined;
+    setMessage(`Chưa lưu được: ${first?.message || 'dữ liệu trong form chưa hợp lệ'}.`);
+  }
   async function onSubmit(data: OrderForm) {
     if (!canManageOrders) {
       setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n t\u1ea1o ho\u1eb7c c\u1eadp nh\u1eadt \u0111\u01a1n h\u00e0ng.');
@@ -613,7 +625,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
       <PermissionNotice allowed={!permissionsReady || canViewOrders} label="xem v\u00e0 qu\u1ea3n l\u00fd \u0111\u01a1n h\u00e0ng" />
       {canViewOrders ? (
         <>
-      {formOpen ? <div className="modalOverlay" role="dialog" aria-modal="true"><div className="modalPanel modalPanelWide tourWorkflowModal"><form onSubmit={handleSubmit(onSubmit)} className="orderForm">
+      {formOpen ? <div className="modalOverlay" role="dialog" aria-modal="true"><div className="modalPanel modalPanelWide tourWorkflowModal"><form onSubmit={handleSubmit(onSubmit, onInvalid)} className="orderForm">
         <section className="fitToolbar">
           <div className="fitSteps" role="tablist" aria-label="Các bước tạo đơn">
             {config.steps.map((step, index) => (
@@ -637,7 +649,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
               <div className="sectionHeader"><h2>{config.steps[activeStep] || 'Thông tin đơn hàng'}</h2><span>{config.shortTitle}</span></div>
               <div className="orderFormSections">
                 {activeStep === 0 ? <fieldset><legend>Số lượng / giá trị</legend><div className="quoteFormGrid">
-                  <label>Người lớn<input type="number" min={0} {...register('adultQty')} /></label><label>Trẻ em<input type="number" min={0} {...register('childQty')} /></label><label>Em bé<input type="number" min={0} {...register('infantQty')} /></label><label>Số lượng<input type="number" min={0} {...register('quantity')} /></label><label>Tổng chỗ<input type="number" min={0} {...register('seatTotal')} /></label><label>Đã giữ<input type="number" min={0} {...register('seatHeld')} /></label><label>Đã bán<input type="number" min={0} {...register('seatSold')} /></label><label>Đã thu<input type="number" min={0} {...register('paidAmount')} /></label><label>Đã chi<input type="number" min={0} {...register('paidCost')} /></label><label>Hoa hồng<input type="number" {...register('commission')} /></label>
+                  <label>Người lớn<input type="number" min={0} {...register('adultQty')} /></label><label>Trẻ em<input type="number" min={0} {...register('childQty')} /></label><label>Em bé<input type="number" min={0} {...register('infantQty')} /></label><label>Số lượng<input type="number" min={0} {...register('quantity')} /></label><label>Tổng chỗ<input type="number" min={0} {...register('seatTotal')} /></label><label>Đã giữ<input type="number" min={0} {...register('seatHeld')} /></label><label>Đã bán<input type="number" min={0} {...register('seatSold')} /></label><label>Giá công khai / khách<input type="number" min={0} placeholder="Để trống: hiện Liên hệ" {...register('publicPrice')} /></label><label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" style={{ width: "auto" }} {...register('publicSchedule')} /> Hiện trên lịch khởi hành công khai</label><label>Đã thu<input type="number" min={0} {...register('paidAmount')} /></label><label>Đã chi<input type="number" min={0} {...register('paidCost')} /></label><label>Hoa hồng<input type="number" {...register('commission')} /></label>
                 </div></fieldset> : null}
                 {showBookingInfo ? <>
                   <fieldset><legend>Thông tin chung</legend><div className="quoteFormGrid">
