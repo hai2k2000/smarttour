@@ -2653,3 +2653,17 @@ label { min-width: 0; }
 .quoteMentionPick select { min-width: 200px; }
 .quoteCommentMeta button.quoteCommentDelete { background: transparent; border: 1px solid transparent; color: #94a3b8; box-shadow: none; min-height: 28px; padding: 4px 6px; }
 .quoteCommentMeta button.quoteCommentDelete:hover { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+/* Notification bell drawer */
+.notificationAlert { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+.notificationAlert-danger strong { color: #b91c1c; }
+.notificationAlert-warning strong { color: #b45309; }
+.notificationCount { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; color: #0f172a; font-weight: 700; font-size: 12px; text-align: center; }
+.notificationAlert-danger .notificationCount { background: #fee2e2; color: #991b1b; }
+.notificationAlert-warning .notificationCount { background: #fef3c7; color: #92400e; }
+.notificationHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notificationHeader .linkButton { background: none; border: 0; color: #0f766e; font-weight: 600; cursor: pointer; padding: 0; min-height: 0; box-shadow: none; }
+.notificationList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.notificationItem { display: grid !important; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: inherit; font: inherit; cursor: pointer; text-decoration: none; box-shadow: none; min-height: 0; }
+.notificationItem span { color: #475569; font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.notificationItem small { color: #94a3b8; font-size: 12px; }
+.notificationUnread { border-color: #99f6e4; background: #f0fdfa; }

@@ -93,6 +93,7 @@ jobs:
           node scripts/test-group-flight-orders-contract.js
           node scripts/test-auto-approve-order-receipts-contract.js
           node scripts/test-tour-quote-comments-contract.js
+          node scripts/test-notification-center-contract.js
           node scripts/test-action-endpoint-status-contract.js
           node scripts/test-error-response-contract.js
           node scripts/test-logging-correlation-contract.js

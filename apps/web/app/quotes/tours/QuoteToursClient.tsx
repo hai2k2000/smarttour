@@ -639,6 +639,14 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
   const validationMessage = errors.quoteCode?.message || errors.tourCode?.message || errors.customerEmail?.message;
   const formBusy = isSubmitting || listLoading || Boolean(actionLoading || loadingQuoteId);
 
+  // ?open=<id> (e.g. from a mention notification) opens that quote once permissions are known.
+  useEffect(() => {
+    if (!permissionsReady || !canViewQuotes) return;
+    const openId = new URLSearchParams(window.location.search).get('open');
+    if (openId) void loadQuote(openId, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permissionsReady, canViewQuotes]);
+
   useEffect(() => {
     if (!permissionsReady || canViewQuotes) return;
     setQuotes([]);

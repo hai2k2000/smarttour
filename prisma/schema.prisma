@@ -3056,3 +3056,17 @@ model TourQuoteComment {
 
   @@index([quoteId, createdAt])
 }
+
+/// In-app notification for one user (topbar bell), e.g. an @mention in a quote comment. Live to-do counts are computed, not stored.
+model UserNotification {
+  id        String    @id @default(uuid())
+  userId    String
+  kind      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}

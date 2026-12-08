@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { PrismaService } from '../../database/prisma.service';
 import { RequestUser, userPermissions } from '../auth/data-scope';
 import { MailService } from '../mail/mail.service';
+import { notifyUsers } from '../notifications/notifications.service';
 import { QuotesService } from './quotes.service';
 
 export const QUOTE_COMMENT_MAX = 4000;
@@ -51,6 +52,12 @@ export class QuoteCommentsService {
     const author = user?.name || user?.email || user?.username || 'Hệ thống';
     const comment = await this.prisma.tourQuoteComment.create({
       data: { quoteId, content, mentionUserIds: mentioned.map((row) => row.id), createdById: user?.id ?? null, createdBy: author },
+    });
+    await notifyUsers(this.prisma, mentioned.map((row) => row.id).filter((id) => id !== user?.id), {
+      kind: 'QUOTE_MENTION',
+      title: `${author} nhắc bạn trong báo giá ${quote.quoteCode}`,
+      body: content.slice(0, 300),
+      link: `/quotes/tours?open=${encodeURIComponent(quoteId)}`,
     });
     const emailed = await this.notify(mentioned.filter((row) => row.id !== user?.id), { quoteCode: quote.quoteCode, tourName: quote.tourName ?? quote.tourCode, author, content });
     return { ...comment, mentions: mentioned.map(({ id, name }) => ({ id, name })), canDelete: true, emailed };

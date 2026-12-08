@@ -57,7 +57,8 @@ export default function FinanceClient() {
   const orderId = searchParams.get('orderId')?.trim() || '';
   const [tab, setTab] = useState<FinanceTab>('receipts');
   const [modal, setModal] = useState<null | 'receipts' | 'payments' | 'invoices'>(null);
-  const [filter, setFilter] = useState({ search: '', status: '', paymentMethod: '', from: '', to: '', approverId: '' });
+  // approverId=me (from the notification bell) opens the list filtered to vouchers waiting on the signed-in user.
+  const [filter, setFilter] = useState({ search: '', status: '', paymentMethod: '', from: '', to: '', approverId: searchParams.get('approverId') === 'me' ? 'me' : '' });
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);

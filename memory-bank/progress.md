@@ -1,5 +1,6 @@
 # Progress
 
+- Notification centre (2026-12-09): a second local user mentioned admin in a quote comment; admin's bell listed the mention plus live counts (receipts waiting 2, group flights overdue 2, guide documents 1); clicking opened the quote via ?open= and marked it read. Contract `scripts/test-notification-center-contract.js`.
 - Tour quote comments (2026-12-09): Playwright posted two comments on a local quote, one mentioning a staff user; the SMTP sink got the mention email; an unknown mention id returns 400. Contract `scripts/test-tour-quote-comments-contract.js`.
 - Auto-approve order receipts (2026-12-09): API check with the switch off (DRAFT), on with source ORDER (APPROVED, order paidAmount +1,000,000), on without source (DRAFT) and on with a named approver (DRAFT). Contract `scripts/test-auto-approve-order-receipts-contract.js`.
 - Group flight orders (2026-12-09): created one via API (VD...-001, HOLDING, 12 members, 4 with ticket numbers), checked detail/list fields, and screenshotted the deadline steps (deposit overdue, names due in 2 days 12/20, tickets 4/12) and the list column. Contract `scripts/test-group-flight-orders-contract.js`.
