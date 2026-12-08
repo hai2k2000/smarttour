@@ -16,6 +16,24 @@ export class OrdersController {
     return this.ordersService.hotelServiceOptions();
   }
 
+  @Get('service-options')
+  @RequirePermissions('order.view')
+  serviceOptions() {
+    return this.ordersService.serviceOptions();
+  }
+
+  @Get('guide-options')
+  @RequirePermissions('order.view')
+  guideOptions() {
+    return this.ordersService.guideOptions();
+  }
+
+  @Get('customer-options')
+  @RequirePermissions('order.view')
+  customerOptions(@Query('search') search: string | undefined, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.customerOptions(typeof search === 'string' ? search : undefined, request.user);
+  }
+
   @Get(':type')
   @RequirePermissions('order.view')
   list(@Param('type') type: string, @Query() query: ListOrdersQueryDto, @Req() request: { user?: RequestUser }) {

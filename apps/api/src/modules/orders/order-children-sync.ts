@@ -32,6 +32,7 @@ export async function createOrderChildren(tx: Prisma.TransactionClient, orderId:
   if (dto.guides) await insertRows(tx.orderGuide as unknown as ChildDelegate, orderId, dto.guides, guideData);
   if (dto.salesItems) await insertRows(tx.orderSalesItem as unknown as ChildDelegate, orderId, dto.salesItems, salesItemData);
   if (dto.operationItems) await insertRows(tx.orderOperationItem as unknown as ChildDelegate, orderId, dto.operationItems, operationItemData);
+  if (dto.budgetItems) await insertRows(tx.orderBudgetItem as unknown as ChildDelegate, orderId, dto.budgetItems, budgetItemData);
   if (dto.members) await insertRows(tx.orderMember as unknown as ChildDelegate, orderId, dto.members, memberData);
   if (dto.itineraries) await insertRows(tx.orderItinerary as unknown as ChildDelegate, orderId, dto.itineraries, itineraryData);
   if (dto.handoverItems) await insertRows(tx.orderHandoverItem as unknown as ChildDelegate, orderId, dto.handoverItems, handoverItemData);
@@ -43,6 +44,7 @@ export async function syncOrderChildren(tx: Prisma.TransactionClient, orderId: s
   if (dto.guides) await syncRows(tx.orderGuide as unknown as ChildDelegate, orderId, dto.guides, guideData);
   if (dto.salesItems) await syncRows(tx.orderSalesItem as unknown as ChildDelegate, orderId, dto.salesItems, salesItemData);
   if (dto.operationItems) await syncRows(tx.orderOperationItem as unknown as ChildDelegate, orderId, dto.operationItems, operationItemData);
+  if (dto.budgetItems) await syncRows(tx.orderBudgetItem as unknown as ChildDelegate, orderId, dto.budgetItems, budgetItemData);
   if (dto.members) await syncRows(tx.orderMember as unknown as ChildDelegate, orderId, dto.members, memberData);
   if (dto.itineraries) await syncRows(tx.orderItinerary as unknown as ChildDelegate, orderId, dto.itineraries, itineraryData);
   if (dto.handoverItems) await syncRows(tx.orderHandoverItem as unknown as ChildDelegate, orderId, dto.handoverItems, handoverItemData);
@@ -127,6 +129,29 @@ function operationItemData(item: { serviceType?: string | null; supplierId?: str
     vat: item.vat ?? 0,
     amount: operationAmount(normalized),
     status: item.status ?? 'WAITING',
+    note: text(item.note),
+    sortOrder: index,
+  };
+}
+
+/** Sales estimate row (dự trù): stored for reference only, never part of order totals. */
+function budgetItemData(item: { serviceType?: string | null; supplierId?: string | null; serviceId?: string | null; description?: string | null; quantity?: number; serviceCount?: number; netPrice?: number; vat?: number; note?: string | null }, index: number) {
+  const hasContent = [item.serviceType, item.supplierId, item.serviceId, item.description, item.note].some((value) => text(value)) || numericValue(item.netPrice) > 0;
+  if (!hasContent) return null;
+  const quantity = positiveNumber(item.quantity ?? 1, `Số lượng dòng dự trù ${index + 1}`);
+  const serviceCount = positiveNumber(item.serviceCount ?? 1, `Số lượt dòng dự trù ${index + 1}`);
+  const netPrice = item.netPrice ?? 0;
+  const vat = item.vat ?? 0;
+  return {
+    serviceType: text(item.serviceType),
+    supplierId: text(item.supplierId),
+    serviceId: text(item.serviceId),
+    description: text(item.description),
+    quantity,
+    serviceCount,
+    netPrice,
+    vat,
+    amount: quantity * serviceCount * netPrice * (1 + vat / 100),
     note: text(item.note),
     sortOrder: index,
   };

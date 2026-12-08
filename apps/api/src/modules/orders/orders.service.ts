@@ -14,6 +14,8 @@ import { getOrderTourDocuments } from './order-tour-documents';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
 import { assertHotelOrderSupplierServiceLinks } from './order-supplier-service-links';
+import { listOrderGuideOptions, syncOrderGuideSchedules } from './order-guide-schedule-sync';
+import { assertOrderSupplierServiceLinks, listOrderCustomerOptions, listOrderServiceOptions } from './order-service-links';
 import { ensureOrderTour, syncOrderTour } from './order-tour-sync';
 
 const ORDER_TYPES: Record<string, OrderType> = {
@@ -129,6 +131,18 @@ export class OrdersService {
     return listHotelServiceOptions(this.prisma);
   }
 
+  serviceOptions() {
+    return listOrderServiceOptions(this.prisma);
+  }
+
+  guideOptions() {
+    return listOrderGuideOptions(this.prisma);
+  }
+
+  customerOptions(search: string | undefined, user?: RequestUser) {
+    return listOrderCustomerOptions(this.prisma, search, user);
+  }
+
   document(typePath: string, id: string, user?: RequestUser) {
     const type = this.resolveType(typePath);
     return getHotelBookingOrderDocument(this.prisma, type, id, user);
@@ -184,6 +198,7 @@ export class OrdersService {
       return await this.prisma.$transaction(async (tx) => {
         const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
         await assertHotelOrderSupplierServiceLinks(tx, type, orderDto);
+        await assertOrderSupplierServiceLinks(tx, type, orderDto);
         // A new order has collected and paid nothing until finance approves receipts/payments.
         const totals = calculateOrderTotals({ ...orderDto, paidAmount: 0, paidCost: 0 });
         const order = await tx.order.create({
@@ -197,6 +212,7 @@ export class OrdersService {
         });
         await ensureOrderTour(tx, order, user?.id);
         await this.children.create(tx, order.id, orderDto);
+        if (orderDto.guides?.some((guide) => guide.guideId)) await syncOrderGuideSchedules(tx, order.id);
         if (type === 'HOTEL_BOOKING') await this.allotments.alignAutoLocksForStatus(tx, order.id, orderDto.status ?? 'UPCOMING', 'CREATE');
         await tx.orderLog.create({ data: { orderId: order.id, action: 'CREATE', newValue: this.logPayload(orderDto, totals) } });
         return tx.order.findUniqueOrThrow({ where: { id: order.id }, include: this.editInclude() });
@@ -217,6 +233,7 @@ export class OrdersService {
         assertSeatCapacity(current, scopedDto);
         const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
         await assertHotelOrderSupplierServiceLinks(tx, current.type, orderDto, current);
+        await assertOrderSupplierServiceLinks(tx, current.type, orderDto, current);
         const hotelNeedsAllotmentResync = current.type === 'HOTEL_BOOKING' && shouldResyncHotelAllotments(orderDto);
         if (hotelNeedsAllotmentResync) await this.allotments.releaseAutoLocks(tx, id, 'UPDATE_RELEASE');
 
@@ -232,6 +249,9 @@ export class OrdersService {
         });
         await syncOrderTour(tx, updatedOrder);
         await this.children.sync(tx, id, orderDto);
+        if (orderDto.guides || orderDto.startDate !== undefined || orderDto.endDate !== undefined) {
+          await syncOrderGuideSchedules(tx, id, current.guides.map((guide) => guide.guideId));
+        }
         if (hotelNeedsAllotmentResync) await this.allotments.alignAutoLocksForStatus(tx, id, orderStatusForAllotment(current.status, orderDto), 'UPDATE');
         if (orderDto.ticketStatus !== undefined && orderDto.ticketStatus !== current.ticketStatus) {
           await tx.orderLog.create({ data: { orderId: id, action: 'TICKET_STATUS', oldValue: { ticketStatus: current.ticketStatus }, newValue: { ticketStatus: orderDto.ticketStatus } } });
@@ -323,6 +343,7 @@ export class OrdersService {
       guides: true,
       salesItems: { include: { supplier: true, service: true }, orderBy: { sortOrder: 'asc' } },
       operationItems: { include: { supplier: true, service: true, allotmentLocks: true }, orderBy: { sortOrder: 'asc' } },
+      budgetItems: { include: { supplier: true, service: true }, orderBy: { sortOrder: 'asc' } },
       allotmentLocks: { include: { allotment: true, service: true, orderOperationItem: true }, orderBy: { createdAt: 'desc' } },
       members: true,
       itineraries: true,
@@ -339,6 +360,7 @@ export class OrdersService {
       guides: true,
       salesItems: { orderBy: { sortOrder: 'asc' } },
       operationItems: { include: { allotmentLocks: true }, orderBy: { sortOrder: 'asc' } },
+      budgetItems: { orderBy: { sortOrder: 'asc' } },
       allotmentLocks: { orderBy: { createdAt: 'desc' } },
       members: true,
       itineraries: true,
@@ -354,6 +376,7 @@ export class OrdersService {
       guides: true,
       salesItems: { orderBy: { sortOrder: 'asc' } },
       operationItems: { orderBy: { sortOrder: 'asc' } },
+      budgetItems: { orderBy: { sortOrder: 'asc' } },
       members: true,
       itineraries: true,
       handoverItems: true,
@@ -367,6 +390,7 @@ export class OrdersService {
       guides: dto.guides?.length,
       salesItems: dto.salesItems?.length,
       operationItems: dto.operationItems?.length,
+      budgetItems: dto.budgetItems?.length,
       members: dto.members?.length,
       itineraries: dto.itineraries?.length,
       handoverItems: dto.handoverItems?.length,
@@ -429,6 +453,7 @@ export class OrdersService {
       'guides',
       'salesItems',
       'operationItems',
+      'budgetItems',
       'members',
       'itineraries',
       'handoverItems',

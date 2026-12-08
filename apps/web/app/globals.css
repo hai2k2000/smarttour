@@ -2521,3 +2521,12 @@ label { min-width: 0; }
 .profilePasswordForm p, .profileSuccess { display: flex; align-items: center; gap: 6px; color: var(--dn-muted); font-size: 13px; margin: 0; }
 .profileSuccess { color: var(--dn-green); font-weight: 700; }
 @media (max-width: 900px) { .profileGrid, .profileDetails { grid-template-columns: 1fr; } }
+.orderCustomerPicker { position: relative; display: grid; gap: 6px; }
+.orderCustomerResults { position: absolute; z-index: 20; top: 58px; left: 0; right: 0; max-height: 260px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+.orderCustomerResults button { width: 100%; padding: 7px 9px; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 6px; }
+.orderCustomerResults button:hover { background: #f1f5f9; }
+.orderCustomerLink { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.orderCustomerLink .statusChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 12px; }
+.orderCustomerLink .iconButton { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.orderBudgetHint { margin: 4px 0 0; }
+.orderBudgetActions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 8px; }

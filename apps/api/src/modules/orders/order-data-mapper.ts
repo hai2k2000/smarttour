@@ -167,6 +167,17 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
     surveyDescription: order.surveyDescription ?? undefined,
     salesItems: order.salesItems?.map(toSalesItemDto),
     operationItems: order.operationItems?.map((item: OrderLineSource) => ({ ...toOperationItemDto(item), id: undefined, status: undefined, bookingCode: undefined })),
+    budgetItems: order.budgetItems?.map((item: OrderLineSource) => ({
+      serviceType: item.serviceType ?? undefined,
+      supplierId: item.supplierId ?? undefined,
+      serviceId: item.serviceId ?? undefined,
+      description: item.description ?? undefined,
+      quantity: number(item.quantity),
+      serviceCount: number(item.serviceCount),
+      netPrice: number(item.netPrice),
+      vat: number(item.vat),
+      note: item.note ?? undefined,
+    })),
     guides: order.guides?.map((item: OrderLineSource) => ({
       guideId: item.guideId ?? undefined,
       guideName: item.guideName ?? undefined,

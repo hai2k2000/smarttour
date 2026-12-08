@@ -732,6 +732,8 @@ model Order {
   guides            OrderGuide[]
   salesItems        OrderSalesItem[]
   operationItems    OrderOperationItem[]
+  /// Sales estimate (dự trù). Reference only: never counted in revenue, cost or finance.
+  budgetItems       OrderBudgetItem[]
   members           OrderMember[]
   itineraries       OrderItinerary[]
   handoverItems     OrderHandoverItem[]
@@ -1313,6 +1315,27 @@ model OrderGuide {
   note      String?
 }
 
+model OrderBudgetItem {
+  id           String           @id @default(uuid())
+  orderId      String
+  order        Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  serviceType  String?
+  supplierId   String?
+  supplier     Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  serviceId    String?
+  service      SupplierService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  description  String?
+  quantity     Decimal          @default(1)
+  serviceCount Decimal          @default(1)
+  netPrice     Decimal          @default(0)
+  vat          Decimal          @default(0)
+  amount       Decimal          @default(0)
+  note         String?
+  sortOrder    Int              @default(0)
+
+  @@index([orderId])
+}
+
 model OrderSalesItem {
   id           String           @id @default(uuid())
   orderId      String
@@ -1673,6 +1696,7 @@ model Supplier {
   quotationItems       QuotationItem[]
   orderSalesItems      OrderSalesItem[]
   orderOperationItems  OrderOperationItem[]
+  orderBudgetItems     OrderBudgetItem[]
   operationVouchers    OperationVoucher[]
   financePayments      FinancePayment[]
   cashflowEntries      FinanceCashflowEntry[]
@@ -1745,6 +1769,7 @@ model SupplierService {
   quotationItems      QuotationItem[]
   orderSalesItems     OrderSalesItem[]
   orderOperationItems OrderOperationItem[]
+  orderBudgetItems    OrderBudgetItem[]
   tourServices        TourService[]
   operationServices   OperationService[]
   fitOperationServices FitOperationService[]

@@ -71,6 +71,19 @@ class OrderOperationItemDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
 }
 
+class OrderBudgetItemDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) id?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) serviceType?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) supplierId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) serviceId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) description?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) quantity?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) serviceCount?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) netPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) vat?: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+}
+
 class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) id?: string;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(NAME_MAX) fullName!: string;
@@ -183,6 +196,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ type: [OrderGuideDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderGuideDto) guides?: OrderGuideDto[];
   @ApiPropertyOptional({ type: [OrderSalesItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderSalesItemDto) salesItems?: OrderSalesItemDto[];
   @ApiPropertyOptional({ type: [OrderOperationItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderOperationItemDto) operationItems?: OrderOperationItemDto[];
+  @ApiPropertyOptional({ type: [OrderBudgetItemDto], description: 'Sales estimate (dự trù); not counted in revenue or cost' }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderBudgetItemDto) budgetItems?: OrderBudgetItemDto[];
   @ApiPropertyOptional({ type: [OrderMemberDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderMemberDto) members?: OrderMemberDto[];
   @ApiPropertyOptional({ type: [OrderItineraryDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderItineraryDto) itineraries?: OrderItineraryDto[];
   @ApiPropertyOptional({ type: [OrderHandoverItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderHandoverItemDto) handoverItems?: OrderHandoverItemDto[];

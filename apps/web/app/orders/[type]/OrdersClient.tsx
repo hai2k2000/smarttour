@@ -14,8 +14,10 @@ import type { OrderConfig, OrderRouteType } from '../order-config';
 import OrderDocumentActions from './OrderDocumentActions';
 import OrderTourDocumentActions from './OrderTourDocumentActions';
 import OrderFinancePanel, { type OrderFinanceOrder } from './OrderFinancePanel';
+import { CustomerPicker, GuidePickerCell, OrderPickerContext, ServicePickerCell, SupplierPickerCell, useOrderPickerData } from './OrderPickers';
+import { StaffSelect } from '../../StaffSelect';
 
-type RowColumn = [string, string, ('text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'status' | 'passengerType' | 'language' | 'supplier' | 'hotelService')?];
+type RowColumn = [string, string, ('text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'status' | 'passengerType' | 'language' | 'supplier' | 'hotelService' | 'anySupplier' | 'anyService' | 'guidePick')?];
 
 type OrderSummary = {
   id: string;
@@ -107,7 +109,8 @@ const itinerarySchema = z.object({ ...rowId, dayNo: z.coerce.number().min(1, 'Ng
 const handoverSchema = z.object({ ...rowId, itemName: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), note: z.string().default('') });
 const surveySchema = z.object({ ...rowId, question: z.string().default(''), note: z.string().default('') });
 const termSchema = z.object({ ...rowId, language: z.string().default('VN'), terms: z.string().default(''), notes: z.string().default('') });
-const guideSchema = z.object({ ...rowId, guideName: z.string().default(''), phone: z.string().default(''), language: z.string().default(''), note: z.string().default('') });
+const budgetSchema = z.object({ ...rowId, serviceType: z.string().default(''), supplierId: z.string().default(''), serviceId: z.string().default(''), description: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), serviceCount: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3t kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), netPrice: z.coerce.number().min(0, 'Gi\u00e1 NET kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), vat: z.coerce.number().min(0, 'VAT kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), note: z.string().default('') });
+const guideSchema = z.object({ ...rowId, guideId: z.string().default(''), guideName: z.string().default(''), phone: z.string().default(''), language: z.string().default(''), note: z.string().default('') });
 
 const orderSchema = z.object({
   systemCode: z.string().min(2, 'Nhập mã hệ thống'),
@@ -128,6 +131,7 @@ const orderSchema = z.object({
   createdBy: z.string().default('Điều hành'),
   createdDate: z.string().default(''),
   branch: z.string().default(''),
+  customerId: z.string().default(''),
   customerName: z.string().default(''),
   customerType: z.string().default('Cá nhân'),
   customerPhone: z.string().default(''),
@@ -170,6 +174,7 @@ const orderSchema = z.object({
   guides: z.array(guideSchema).default([]),
   salesItems: z.array(salesSchema).default([]),
   operationItems: z.array(operationSchema).default([]),
+  budgetItems: z.array(budgetSchema).default([]),
   members: z.array(memberSchema).default([]),
   itineraries: z.array(itinerarySchema).default([]),
   handoverItems: z.array(handoverSchema).default([]),
@@ -178,8 +183,9 @@ const orderSchema = z.object({
 });
 
 type OrderForm = z.infer<typeof orderSchema>;
-type ArrayName = 'salesItems' | 'operationItems' | 'members' | 'itineraries' | 'handoverItems' | 'surveyQuestions' | 'terms' | 'guides';
+type ArrayName = 'salesItems' | 'operationItems' | 'budgetItems' | 'members' | 'itineraries' | 'handoverItems' | 'surveyQuestions' | 'terms' | 'guides';
 const emptySales = { id: '', serviceType: '', supplierId: '', serviceId: '', description: '', quantity: 1, serviceCount: 1, unitPrice: 0, vat: 0, note: '' };
+const emptyBudget = { id: '', serviceType: '', supplierId: '', serviceId: '', description: '', quantity: 1, serviceCount: 1, netPrice: 0, vat: 0, note: '' };
 const emptyOperation = { id: '', serviceType: '', supplierId: '', serviceId: '', bookingCode: '', serviceDate: '', quantity: 1, netPrice: 0, vat: 0, status: 'WAITING', note: '' };
 const emptyMember = { id: '', fullName: '', gender: '', birthday: '', phone: '', email: '', identityNumber: '', issuedDate: '', nationality: '', passengerType: 'ADULT', note: '' };
 const defaultHandoverItems = [{ id: '', itemName: 'Rooming list', quantity: 1, note: '' }, { id: '', itemName: 'Chương trình tour', quantity: 1, note: '' }];
@@ -214,6 +220,7 @@ function makeDefaultValues(): OrderForm {
     createdBy: 'Điều hành',
     createdDate: '',
     branch: '',
+    customerId: '',
     customerName: '',
     customerType: 'Cá nhân',
     customerPhone: '',
@@ -246,9 +253,10 @@ function makeDefaultValues(): OrderForm {
     note: '',
     handoverRequest: '1. Gọi làm quen khách và tạo nhóm Zalo.\n2. Cập nhật điều hành trong nhóm.\n3. Hỗ trợ khách trong hành trình.\n4. Báo cáo phát sinh.',
     surveyDescription: '',
-    guides: [{ id: '', guideName: '', phone: '', language: '', note: '' }],
+    guides: [{ id: '', guideId: '', guideName: '', phone: '', language: '', note: '' }],
     salesItems: [{ ...emptySales }],
     operationItems: [{ ...emptyOperation }],
+    budgetItems: [{ ...emptyBudget }],
     members: [{ ...emptyMember }],
     itineraries: [{ id: '', dayNo: 1, title: '', content: '', period: '', destination: '', meals: '', hotel: '', restaurant: '', services: '', note: '' }],
     handoverItems: defaultHandoverItems.map((item) => ({ ...item })),
@@ -363,6 +371,7 @@ function mapOrderToForm(order: any): OrderForm {
     visaSubmittedAt: dateOnly(order.visaSubmittedAt), visaReturnDate: dateOnly(order.visaReturnDate),
     salesItems: Array.isArray(order.salesItems) && order.salesItems.length ? order.salesItems.map((i: any) => ({ ...emptySales, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), unitPrice: safeNumber(i.unitPrice), vat: safeNumber(i.vat) })) : [{ ...emptySales }],
     operationItems: Array.isArray(order.operationItems) && order.operationItems.length ? order.operationItems.map((i: any) => ({ ...emptyOperation, ...withoutNulls(i), serviceDate: dateOnly(i.serviceDate), quantity: safeNumber(i.quantity ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyOperation }],
+    budgetItems: Array.isArray(order.budgetItems) && order.budgetItems.length ? order.budgetItems.map((i: any) => ({ ...emptyBudget, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyBudget }],
     members: Array.isArray(order.members) && order.members.length ? order.members.map((i: any) => ({ ...emptyMember, ...withoutNulls(i), birthday: dateOnly(i.birthday), issuedDate: dateOnly(i.issuedDate) })) : [{ ...emptyMember }],
     itineraries: Array.isArray(order.itineraries) && order.itineraries.length ? order.itineraries.map((i: any) => ({ ...defaults.itineraries[0], ...withoutNulls(i), dayNo: safeNumber(i.dayNo ?? 1) })) : defaults.itineraries,
     guides: Array.isArray(order.guides) && order.guides.length ? order.guides.map((i: any) => ({ ...defaults.guides[0], ...withoutNulls(i) })) : defaults.guides,
@@ -407,7 +416,8 @@ function buildPayload(data: OrderForm, editing: boolean) {
   return cleanRow({
     ...top,
     publicPrice: data.publicPrice.trim() === '' ? (editing ? null : undefined) : Number(data.publicPrice),
-    guides: data.guides.filter((row) => hasAnyText(row, ['guideName', 'phone', 'language', 'note'])).map((row) => cleanRow(row)),
+    guides: data.guides.filter((row) => hasAnyText(row, ['guideId', 'guideName', 'phone', 'language', 'note'])).map((row) => cleanRow(row)),
+    budgetItems: data.budgetItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || safeNumber(row.netPrice) > 0).map((row) => cleanRow(row)),
     salesItems: data.salesItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || lineRevenue(row) > 0).map((row) => cleanRow(row)),
     operationItems: data.operationItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'bookingCode', 'note']) || lineCost(row) > 0).map((row) => cleanRow(row)),
     members: data.members.filter((row) => hasAnyText(row, ['fullName', 'phone', 'email', 'identityNumber'])).map((row) => cleanRow(row)),
@@ -438,6 +448,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     guides: useFieldArray({ control, name: 'guides', keyName: 'fieldId' }),
     salesItems: useFieldArray({ control, name: 'salesItems', keyName: 'fieldId' }),
     operationItems: useFieldArray({ control, name: 'operationItems', keyName: 'fieldId' }),
+    budgetItems: useFieldArray({ control, name: 'budgetItems', keyName: 'fieldId' }),
     members: useFieldArray({ control, name: 'members', keyName: 'fieldId' }),
     itineraries: useFieldArray({ control, name: 'itineraries', keyName: 'fieldId' }),
     handoverItems: useFieldArray({ control, name: 'handoverItems', keyName: 'fieldId' }),
@@ -466,6 +477,22 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const canManageOrders = can('order.manage');
   const canChangeStatus = can('order.status.update');
   const canEdit = canManageOrders && !isSubmitting && !['SETTLED', 'CANCELLED'].includes(currentStatus);
+  const pickerData = useOrderPickerData(formOpen && canViewOrders);
+  const budgetTotal = useMemo(() => (values.budgetItems ?? []).reduce((sum, row) => sum + safeNumber(row?.quantity ?? 1) * safeNumber(row?.serviceCount ?? 1) * safeNumber(row?.netPrice) * (1 + safeNumber(row?.vat) / 100), 0), [values.budgetItems]);
+  function copyBudgetToOperation() {
+    const rows = (values.budgetItems ?? []).filter((row) => row && (text(row.supplierId) || text(row.serviceType) || text(row.description) || safeNumber(row.netPrice) > 0));
+    if (!rows.length) {
+      setMessage('Chưa có dòng dự trù để chuyển.');
+      return;
+    }
+    const existing = (values.operationItems ?? []).filter((row) => row && (text(row.supplierId) || text(row.serviceType) || safeNumber(row.netPrice) > 0));
+    if (existing.length && typeof window !== 'undefined' && !window.confirm(`Phần điều hành đã có ${existing.length} dòng. Thêm ${rows.length} dòng dự trù vào cuối?`)) return;
+    if (!existing.length) arrays.operationItems.replace([]);
+    for (const row of rows) {
+      arrays.operationItems.append({ ...emptyOperation, serviceType: text(row.serviceType) || text(row.description), supplierId: text(row.supplierId), serviceId: text(row.serviceId), quantity: safeNumber(row.quantity ?? 1) * safeNumber(row.serviceCount ?? 1), netPrice: safeNumber(row.netPrice), vat: safeNumber(row.vat), note: text(row.note) } as any);
+    }
+    setMessage(`Đã chuyển ${rows.length} dòng dự trù sang Điều hành dịch vụ. Kiểm tra rồi bấm Lưu.`);
+  }
   const canUseOrderAction = Boolean(editingId) && !isSubmitting;
   const canSettle = canUseOrderAction && can('order.settle') && !['SETTLED', 'CANCELLED'].includes(currentStatus);
   const canUnlock = canUseOrderAction && can('order.unlock') && currentStatus === 'SETTLED';
@@ -635,6 +662,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   function closeForm() { setEditingId(null); setOriginalStatus(''); setFinanceOrder(null); setFormOpen(false); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); }
   function openCreate() { if (!canManageOrders) { setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n t\u1ea1o \u0111\u01a1n h\u00e0ng.'); return; } setEditingId(null); setOriginalStatus(''); setFinanceOrder(null); setActiveStep(0); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); setFormOpen(true); }
   return (
+    <OrderPickerContext.Provider value={pickerData}>
     <div className="orderPage">
       <PermissionNotice allowed={!permissionsReady || canViewOrders} label="xem v\u00e0 qu\u1ea3n l\u00fd \u0111\u01a1n h\u00e0ng" />
       {canViewOrders ? (
@@ -671,7 +699,16 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
                     <label>Ngày đặt<input type="date" {...register('bookingDate')} /></label><label>Ngày thanh toán<input type="date" {...register('paymentDate')} /></label><label>Ngày đi / check-in<input type="date" {...register('startDate')} /></label><label>Ngày về / check-out<input type="date" {...register('endDate')} /></label><label>Trạng thái<select disabled={Boolean(editingId) && !canChangeStatus} {...register('status')}>{(editingId ? statusOptions : ['DRAFT', 'UPCOMING']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select></label><label>Chi nhánh<input {...register('branch')} /></label>
                   </div></fieldset>
                   <fieldset><legend>Khách hàng</legend><div className="quoteFormGrid">
-                    <label>Họ tên khách<input {...register('customerName')} /></label><label>Loại khách<input {...register('customerType')} /></label><label>Số điện thoại<input {...register('customerPhone')} /></label><label>Email<input type="email" {...register('customerEmail')} /></label><label>Địa chỉ<input {...register('customerAddress')} /></label><label>Đại lý<input {...register('agencyName')} /></label><label>Cộng tác viên<input {...register('collaborator')} /></label><label>Nhân viên điều hành<input {...register('operatorOwner')} /></label>
+                    <CustomerPicker customerId={values.customerId ?? ''} canCreate={can('customer.manage')} onMessage={setMessage} fields={{ customerName: values.customerName ?? '', customerPhone: values.customerPhone ?? '', customerEmail: values.customerEmail ?? '', customerAddress: values.customerAddress ?? '' }} onPick={(customer) => {
+                      setValue('customerId', customer?.id ?? '', { shouldDirty: true });
+                      if (!customer) return;
+                      setValue('customerName', customer.fullName, { shouldDirty: true });
+                      setValue('customerPhone', customer.phone ?? '', { shouldDirty: true });
+                      setValue('customerEmail', customer.email ?? '', { shouldDirty: true });
+                      setValue('customerAddress', customer.address ?? '', { shouldDirty: true });
+                      setValue('customerType', customer.type?.name ?? customer.kind ?? '', { shouldDirty: true });
+                    }} />
+                    <label>Họ tên khách<input {...register('customerName')} /></label><label>Loại khách<input {...register('customerType')} /></label><label>Số điện thoại<input {...register('customerPhone')} /></label><label>Email<input type="email" {...register('customerEmail')} /></label><label>Địa chỉ<input {...register('customerAddress')} /></label><label>Đại lý<input {...register('agencyName')} /></label><label>Cộng tác viên<input {...register('collaborator')} /></label><label>Nhân viên điều hành<StaffSelect value={values.operatorOwner ?? ''} onChange={(name) => setValue('operatorOwner', name, { shouldDirty: true })} /></label>
                   </div></fieldset>
                 </> : null}
                 {(isHotelBooking ? showBookingInfo : activeStep === 3) ? <fieldset><legend>Điều hành</legend><div className="quoteFormGrid">
@@ -692,10 +729,14 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
             </> : null}
             {!isHotelBooking && activeStep === 1 ? <Rows title="Lịch trình" name="itineraries" register={register} fieldArray={arrays.itineraries} emptyRow={{ id: '', dayNo: 1, title: '', content: '', period: '', destination: '', meals: '', hotel: '', restaurant: '', services: '', note: '' }} columns={[['dayNo','Ngày','number'],['title','Tiêu đề'],['content','Nội dung','textarea'],['destination','Điểm đến'],['meals','Bữa ăn'],['hotel','Khách sạn'],['restaurant','Nhà hàng'],['note','Ghi chú']]} /> : null}
             {showMembers ? <Rows title="Thành viên / hành khách" name="members" register={register} fieldArray={arrays.members} emptyRow={emptyMember} columns={[['fullName','Họ tên'],['gender','Giới tính'],['birthday','Ngày sinh','date'],['phone','Số điện thoại'],['email','Email'],['identityNumber','CCCD / hộ chiếu'],['nationality','Quốc tịch'],['passengerType','Loại khách','passengerType']]} /> : null}
-            {!isHotelBooking && activeStep === 2 ? <Rows title="Dự toán dịch vụ / phần chi" name="operationItems" register={register} fieldArray={arrays.operationItems} emptyRow={emptyOperation} columns={[['serviceType','Loại dịch vụ'],['bookingCode','Mã booking'],['serviceDate','Ngày sử dụng','date'],['quantity','Số lượng','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['status','Trạng thái','status'],['note','Ghi chú']]} /> : null}
+            {!isHotelBooking && activeStep === 2 ? <>
+              <p className="muted orderBudgetHint">Dự trù chỉ để tham khảo khi tính giá, không cộng vào doanh thu, chi phí hay công nợ. Số chính thức nằm ở bước Điều hành dịch vụ.</p>
+              <Rows title="Dự trù dịch vụ (tham khảo)" name="budgetItems" register={register} setValue={setValue} rows={values.budgetItems as any} fieldArray={arrays.budgetItems} emptyRow={emptyBudget} columns={[['supplierId','Nhà cung cấp','anySupplier'],['serviceId','Dịch vụ','anyService'],['serviceType','Loại dịch vụ'],['description','Diễn giải'],['quantity','Số lượng','number'],['serviceCount','Số lượt','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['note','Ghi chú']]} />
+              <div className="orderBudgetActions"><span>Tổng dự trù: <strong>{money(budgetTotal)}</strong></span><button type="button" className="secondaryButton" disabled={!canEdit} onClick={copyBudgetToOperation}>Chuyển dự trù sang điều hành</button></div>
+            </> : null}
             {!isHotelBooking && activeStep === 3 ? <>
-              <Rows title="Điều hành / phần chi" name="operationItems" register={register} fieldArray={arrays.operationItems} emptyRow={emptyOperation} columns={[['serviceType','Loại dịch vụ'],['bookingCode','Mã booking'],['serviceDate','Ngày sử dụng','date'],['quantity','Số lượng','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['status','Trạng thái','status'],['note','Ghi chú']]} />
-              <Rows title="Hướng dẫn viên" name="guides" register={register} fieldArray={arrays.guides} emptyRow={{ id: '', guideName: '', phone: '', language: '', note: '' }} columns={[['guideName','Hướng dẫn viên'],['phone','Số điện thoại'],['language','Ngôn ngữ'],['note','Ghi chú']]} />
+              <Rows title="Điều hành / phần chi" name="operationItems" register={register} setValue={setValue} rows={values.operationItems as any} fieldArray={arrays.operationItems} emptyRow={emptyOperation} columns={[['supplierId','Nhà cung cấp','anySupplier'],['serviceId','Dịch vụ','anyService'],['serviceType','Loại dịch vụ'],['bookingCode','Mã booking'],['serviceDate','Ngày sử dụng','date'],['quantity','Số lượng','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['status','Trạng thái','status'],['note','Ghi chú']]} />
+              <Rows title="Hướng dẫn viên" name="guides" register={register} setValue={setValue} rows={values.guides as any} fieldArray={arrays.guides} emptyRow={{ id: '', guideId: '', guideName: '', phone: '', language: '', note: '' }} columns={[['guideId','Chọn từ danh sách','guidePick'],['guideName','Hướng dẫn viên'],['phone','Số điện thoại'],['language','Ngôn ngữ'],['note','Ghi chú']]} />
             </> : null}
             {!isHotelBooking && activeStep === 4 ? <Rows title="Bàn giao" name="handoverItems" register={register} fieldArray={arrays.handoverItems} emptyRow={{ id: '', itemName: '', quantity: 1, note: '' }} columns={[['itemName','Tài liệu'],['quantity','Số lượng','number'],['note','Ghi chú']]} /> : null}
             {showSurvey ? <Rows title="Phiếu đánh giá dịch vụ" name="surveyQuestions" register={register} fieldArray={arrays.surveyQuestions} emptyRow={{ id: '', question: '', note: '' }} columns={[['question','Câu hỏi'],['note','Ghi chú']]} /> : null}
@@ -703,7 +744,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
           </div>
           <aside className="panel quoteSummaryBox">
             <h2>Tổng hợp đơn hàng</h2>
-            <div className="summaryRows"><div><span>Tổng thu</span><strong>{money(totals.revenue)}</strong></div><div><span>Đã thu</span><strong>{money(values.paidAmount)}</strong></div><div><span>Còn thu</span><strong>{money(totals.remainRevenue)}</strong></div><div><span>Tổng chi</span><strong>{money(totals.cost)}</strong></div><div><span>Đã chi</span><strong>{money(values.paidCost)}</strong></div><div><span>Còn chi</span><strong>{money(totals.remainCost)}</strong></div><div><span>Lợi nhuận</span><strong>{money(totals.profit)}</strong></div><div><span>Số chỗ còn</span><strong>{totals.seatsLeft}</strong></div></div>
+            <div className="summaryRows">{budgetTotal > 0 ? <div><span>Dự trù chi (tham khảo)</span><strong>{money(budgetTotal)}</strong></div> : null}<div><span>Tổng thu</span><strong>{money(totals.revenue)}</strong></div><div><span>Đã thu</span><strong>{money(values.paidAmount)}</strong></div><div><span>Còn thu</span><strong>{money(totals.remainRevenue)}</strong></div><div><span>Tổng chi</span><strong>{money(totals.cost)}</strong></div><div><span>Đã chi</span><strong>{money(values.paidCost)}</strong></div><div><span>Còn chi</span><strong>{money(totals.remainCost)}</strong></div><div><span>Lợi nhuận</span><strong>{money(totals.profit)}</strong></div><div><span>Số chỗ còn</span><strong>{totals.seatsLeft}</strong></div></div>
           </aside>
         </section>
         <div className="hotelFormActions"><button type="button" className="secondaryButton" disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Trước</button><button type="button" className="secondaryButton" disabled={activeStep >= lastStep} onClick={() => setActiveStep((step) => Math.min(lastStep, step + 1))}>Tiếp</button><button type="submit" disabled={!canEdit}><Save size={17}/> Lưu</button><OrderDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><OrderTourDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><button type="button" className="secondaryButton" disabled={!canUseOrderAction || !canManageOrders} onClick={() => action('copy')}><Copy size={17}/> Sao chép</button><button type="button" className="secondaryButton" disabled={!canSettle} onClick={() => action('settle')}><Lock size={17}/> Chốt quyết toán</button><button type="button" className="secondaryButton" disabled={!canUnlock} onClick={unlockSettlement}><LockOpen size={17}/> Mở khóa</button><button type="button" className="dangerButton" onClick={closeForm}><X size={17}/> Đóng</button></div>
@@ -712,6 +753,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
         </>
       ) : null}
     </div>
+    </OrderPickerContext.Provider>
   );
 }
 
@@ -729,6 +771,13 @@ function numberInputProps(name: ArrayName, fieldKey: string) {
 
 function Cell<T extends ArrayName>({ name, index, fieldKey, type, register, setValue, row, hotelSuppliers = [], hotelServices = [], orderStartDate = '' }: { name: T; index: number; fieldKey: string; type?: RowColumn[2]; register: UseFormRegister<OrderForm>; setValue?: UseFormSetValue<OrderForm>; row?: HotelPricingRow; hotelSuppliers?: HotelSupplierOption[]; hotelServices?: HotelServiceOption[]; orderStartDate?: string }) {
   const field = `${name}.${index}.${fieldKey}`;
+  if (type === 'anySupplier' || type === 'anyService' || type === 'guidePick') {
+    const setField = (key: string, value: unknown) => setValue?.(`${name}.${index}.${key}` as any, value as any, { shouldDirty: true });
+    const current = row as { supplierId?: string; serviceId?: string; guideId?: string } | undefined;
+    if (type === 'anySupplier') return <SupplierPickerCell row={current} setField={setField} />;
+    if (type === 'anyService') return <ServicePickerCell row={current} setField={setField} priceField={name === 'salesItems' ? 'unitPrice' : 'netPrice'} fillDescription={name !== 'operationItems'} />;
+    return <GuidePickerCell row={current} setField={setField} />;
+  }
   if (type === 'supplier') {
     const supplierField = register(field as any);
     const selectedSupplierId = text(row?.supplierId);
