@@ -80,6 +80,10 @@ export class VehiclesService {
       data.plateNumber = plateNumber;
     }
     if (dto.seats !== undefined) data.seats = dto.seats;
+    if (dto.isActive === false) {
+      const upcoming = await this.prisma.vehicleSchedule.count({ where: { vehicleId: id, status: 'APPROVED', endAt: { gt: new Date() } } });
+      if (upcoming) throw new BadRequestException(`Xe còn ${upcoming} chuyến đã duyệt chưa chạy xong. Hủy hoặc đổi xe cho các chuyến đó trước khi ngừng xe.`);
+    }
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     return this.prisma.vehicle.update({ where: { id }, data });
   }
@@ -182,10 +186,12 @@ export class VehiclesService {
       if (dto.driverPhone !== undefined) data.driverPhone = dto.driverPhone ?? null;
     }
     const vehicleId = (data.vehicleId as string | null | undefined) ?? current.vehicleId;
-    if (BLOCKING_STATUSES.includes(current.status) && vehicleId) {
-      await this.assertVehicleFree({ id, vehicleId, startAt, endAt, passengers: (data.passengers as number | undefined) ?? current.passengers });
-    }
-    const row = await this.prisma.vehicleSchedule.update({ where: { id }, data, include: SCHEDULE_INCLUDE });
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (BLOCKING_STATUSES.includes(current.status) && vehicleId) {
+        await this.assertVehicleFree(tx, { id, vehicleId, startAt, endAt, passengers: (data.passengers as number | undefined) ?? current.passengers });
+      }
+      return tx.vehicleSchedule.update({ where: { id }, data, include: SCHEDULE_INCLUDE });
+    });
     return schedulePayload(row);
   }
 
@@ -194,8 +200,11 @@ export class VehiclesService {
     if (current.status !== 'PENDING') throw new BadRequestException('Chỉ duyệt được chuyến đang chờ duyệt');
     const vehicle = await this.findVehicle(dto.vehicleId);
     if (!vehicle.isActive) throw new BadRequestException(`Xe ${vehicle.plateNumber} đang ngừng hoạt động`);
-    await this.assertVehicleFree({ id, vehicleId: vehicle.id, startAt: current.startAt, endAt: current.endAt, passengers: current.passengers });
     const row = await this.prisma.$transaction(async (tx) => {
+      await this.assertVehicleFree(tx, { id, vehicleId: vehicle.id, startAt: current.startAt, endAt: current.endAt, passengers: current.passengers });
+      // Someone else may have approved, rejected or cancelled it while this request waited for the lock.
+      const claimed = await tx.vehicleSchedule.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'APPROVED' } });
+      if (!claimed.count) throw new ConflictException('Yêu cầu này vừa được người khác xử lý, tải lại trang để xem.');
       const updated = await tx.vehicleSchedule.update({
         where: { id },
         data: {
@@ -229,6 +238,8 @@ export class VehiclesService {
     if (current.status !== 'PENDING') throw new BadRequestException('Chỉ từ chối được chuyến đang chờ duyệt');
     if (!dto.reason) throw new BadRequestException('Nhập lý do từ chối');
     const row = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.vehicleSchedule.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'REJECTED' } });
+      if (!claimed.count) throw new ConflictException('Yêu cầu này vừa được người khác xử lý, tải lại trang để xem.');
       const updated = await tx.vehicleSchedule.update({
         where: { id },
         data: { status: 'REJECTED', rejectReason: dto.reason, approvedById: user?.id ?? null, approvedBy: user?.name ?? null, approvedAt: new Date() },
@@ -298,12 +309,19 @@ export class VehiclesService {
     if (endAt.getTime() - startAt.getTime() > MAX_TRIP_DAYS * DAY) throw new BadRequestException(`Một chuyến xe tối đa ${MAX_TRIP_DAYS} ngày`);
   }
 
-  private async assertVehicleFree(candidate: { id: string; vehicleId: string; startAt: Date; endAt: Date; passengers: number | null }) {
-    const vehicle = await this.findVehicle(candidate.vehicleId);
+  /**
+   * Seat and clash check. Runs inside the caller's transaction and locks the vehicle row first,
+   * so two approvals for the same car at the same moment cannot both pass.
+   */
+  private async assertVehicleFree(db: Prisma.TransactionClient, candidate: { id: string; vehicleId: string; startAt: Date; endAt: Date; passengers: number | null }) {
+    await db.$queryRaw`SELECT id FROM "Vehicle" WHERE id = ${candidate.vehicleId} FOR UPDATE`;
+    const vehicle = await db.vehicle.findUnique({ where: { id: candidate.vehicleId } });
+    if (!vehicle) throw new NotFoundException('Không tìm thấy xe');
+    if (!vehicle.isActive) throw new BadRequestException(`Xe ${vehicle.plateNumber} đang ngừng hoạt động`);
     if (candidate.passengers && candidate.passengers > vehicle.seats) {
       throw new BadRequestException(`Xe ${vehicle.plateNumber} chỉ có ${vehicle.seats} chỗ, chuyến cần ${candidate.passengers} khách`);
     }
-    const others = await this.prisma.vehicleSchedule.findMany({
+    const others = await db.vehicleSchedule.findMany({
       where: { vehicleId: candidate.vehicleId, id: { not: candidate.id }, status: { in: ['APPROVED', 'COMPLETED'] }, startAt: { lt: candidate.endAt }, endAt: { gt: candidate.startAt } },
       select: { id: true, vehicleId: true, startAt: true, endAt: true, status: true, title: true },
     });

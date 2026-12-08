@@ -222,6 +222,8 @@ export class FinanceService {
       const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), include: { orders: true } });
       if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
       assertCanUpdateFinanceEntity(current, 'Phiếu thu');
+      // Keeping an old (now switched-off) type is fine; changing to one is not.
+      await this.assertCatalogActive([['RECEIPT_TYPE', dto.receiptType !== current.receiptType ? dto.receiptType : null], ['PAYMENT_METHOD', dto.paymentMethod !== current.paymentMethod ? dto.paymentMethod : null]]);
       const hasOrders = Object.prototype.hasOwnProperty.call(dto, 'orders');
       const orders = hasOrders ? this.receiptOrders(dto) : current.orders;
       this.assertReceiptOrderAllocation(this.decimal(dto.receiptAmount ?? current.receiptAmount), orders);
@@ -455,6 +457,7 @@ export class FinanceService {
       const current = await tx.financePayment.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user) });
       if (!current) throw new NotFoundException('Không tìm thấy phiếu chi');
       assertCanUpdateFinanceEntity(current, 'Phiếu chi');
+      await this.assertCatalogActive([['PAYMENT_TYPE', dto.voucherType !== current.voucherType ? dto.voucherType : null], ['PAYMENT_METHOD', dto.paymentMethod !== current.paymentMethod ? dto.paymentMethod : null]]);
       await assertPaymentLinks(tx, { supplierId: this.text(dto.supplierId) || current.supplierId, orderId: this.text(dto.orderId) || current.orderId, operationVoucherId: this.text(dto.operationVoucherId) || current.operationVoucherId }, user);
       const tourId = this.paymentTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId) || current.tourId, tourCode: this.text(dto.tourCode), orderId: this.text(dto.orderId) || current.orderId, operationVoucherId: this.text(dto.operationVoucherId) || current.operationVoucherId }, user) || current.tourId, { ...current, ...dto });
       const approverData = Object.prototype.hasOwnProperty.call(dto, 'approverId') ? { approverId: await resolveFinanceApprover(tx, 'payment', dto.approverId) } : {};

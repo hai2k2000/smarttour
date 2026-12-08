@@ -98,6 +98,8 @@ jobs:
           node scripts/test-vehicle-management-contract.js
           node scripts/test-guide-report-refunds-catalog-contract.js
           node scripts/test-member-id-scan-contract.js
+          node scripts/audit-route-permissions.js
+          node scripts/audit-backend-module-wiring.js
           node scripts/test-action-endpoint-status-contract.js
           node scripts/test-error-response-contract.js
           node scripts/test-logging-correlation-contract.js

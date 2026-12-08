@@ -39,7 +39,9 @@ expect(routeNeeds("@Post('schedules')", 'vehicle.request'), 'requests need vehic
 expect(routeNeeds("@Post()", 'vehicle.manage'), 'adding a vehicle needs vehicle.manage');
 
 const service = read('apps/api/src/modules/vehicles/vehicles.service.ts');
-expect(service.includes('await this.assertVehicleFree({ id, vehicleId: vehicle.id'), 'approval checks clashes and seats');
+expect(service.includes('await this.assertVehicleFree(tx, { id, vehicleId: vehicle.id'), 'approval checks clashes and seats inside the transaction');
+expect(service.includes('FROM "Vehicle" WHERE id = ${candidate.vehicleId} FOR UPDATE'), 'the vehicle row is locked so two approvals cannot both pass');
+expect(service.includes("updateMany({ where: { id, status: 'PENDING' }, data: { status: 'APPROVED' } })"), 'approval re-checks that the request is still pending');
 expect(service.includes("kind: 'vehicle.request'") && service.includes("kind: 'vehicle.approved'"), 'approvers and requesters are notified');
 expect(service.includes('branchDepartmentScopeWhere<Prisma.OrderWhereInput>'), 'linking an order respects data scope');
 

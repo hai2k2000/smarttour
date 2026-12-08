@@ -13,6 +13,17 @@ const allowedPrivateRoutes = new Set([
   // Per-object check in FilesService.assertObjectAccess (entity view/manage permission).
   'apps/api/src/modules/files/files.controller.ts:download',
   'apps/api/src/modules/files/files.controller.ts:remove',
+  // Topbar bell: only the signed-in user's own notifications and to-dos (alerts are permission-checked in the service).
+  'apps/api/src/modules/notifications/notifications.controller.ts:summary',
+  'apps/api/src/modules/notifications/notifications.controller.ts:markRead',
+  // Names of receipt/payment types and methods for finance forms and order panels; no money data.
+  'apps/api/src/modules/settings/settings.controller.ts:getFinanceCatalog',
+]);
+// Mutations that deliberately need only a view permission.
+const reviewedViewMutations = new Set([
+  // Anyone who can see a quote may discuss it; deleting is limited to the author or quote.manage in the service.
+  'apps/api/src/modules/quotes/quotes.controller.ts:addTourComment',
+  'apps/api/src/modules/quotes/quotes.controller.ts:deleteTourComment',
 ]);
 const allowedPublicRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:bootstrap',
@@ -21,6 +32,12 @@ const allowedPublicRoutes = new Set([
   'apps/api/src/modules/quotations/quotations.controller.ts:publicDetail',
   'apps/api/src/modules/order-center/public-departures.controller.ts:list',
   'apps/api/src/modules/settings/public-company.controller.ts:get',
+  // Customer survey page: secret per-order token, honeypot, per-IP and per-order limits, closes 60 days after the tour.
+  'apps/api/src/modules/customer-feedback/public-survey.controller.ts:info',
+  'apps/api/src/modules/customer-feedback/public-survey.controller.ts:submit',
+  // Guide sign-up link: secret company token, profile stays PENDING until approved, 5 per IP per hour.
+  'apps/api/src/modules/tour-guides/public-guide-registration.controller.ts:info',
+  'apps/api/src/modules/tour-guides/public-guide-registration.controller.ts:register',
 ]);
 const nonRoutePermissionCatalog = new Set(['*', 'data.scope.all', 'data.scope.branch', 'data.scope.department']);
 
@@ -103,7 +120,7 @@ for (const file of walk(root)) {
     if (isPublic && !allowedPublicRoutes.has(routeKey)) {
       failures.push(`unexpected public route: ${routeKey}`);
     }
-    if (!isPublic && hasPermission && isMutation(httpMethod) && onlyViewPermissions(effectivePermissions)) {
+    if (!isPublic && hasPermission && isMutation(httpMethod) && onlyViewPermissions(effectivePermissions) && !reviewedViewMutations.has(routeKey)) {
       weakPermissions.push(`${routeKey} (${httpMethod}) -> ${effectivePermissions.join(', ')}`);
     }
     decorators = [];
