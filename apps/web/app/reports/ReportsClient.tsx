@@ -122,6 +122,7 @@ const typeOptions = [
   ['HOTEL_BOOKING', 'Đặt phòng khách sạn'],
   ['SINGLE_SERVICE', 'Dịch vụ lẻ'],
   ['FLIGHT_ORDER', 'Vé máy bay'],
+  ['GROUP_FLIGHT', 'Vé máy bay đoàn'],
 ];
 const orderTypeValues = new Set(typeOptions.map(([value]) => value).filter(Boolean));
 const paymentOptions = [

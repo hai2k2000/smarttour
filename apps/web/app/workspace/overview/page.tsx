@@ -364,6 +364,7 @@ function viType(value?: string | null) {
     HOTEL_BOOKING: 'Booking Hotel',
     SINGLE_SERVICE: 'Dịch vụ lẻ',
     FLIGHT_ORDER: 'Vé máy bay',
+    GROUP_FLIGHT: 'Vé máy bay đoàn',
   };
   return labels[value || ''] || value || 'Đơn';
 }

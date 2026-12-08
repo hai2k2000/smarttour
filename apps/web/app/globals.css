@@ -2613,3 +2613,20 @@ label { min-width: 0; }
 .orderListTabActive, .orderListTabActive:hover { background: #1f5f57; border-color: #1f5f57; color: #fff; }
 .orderListTabCount { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: rgba(31, 95, 87, 0.1); font-size: 12px; text-align: center; }
 .orderListTabActive .orderListTabCount { background: rgba(255, 255, 255, 0.22); }
+
+/* Group flight orders (vé máy bay đoàn): deposit, name and ticketing deadlines. */
+.groupFlightSteps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.groupFlightStep { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc; }
+.groupFlightStep strong { font-size: 13.5px; }
+.groupFlightStep span { font-size: 12.5px; color: #475569; }
+.groupFlightStep-done { border-color: #bbf7d0; background: #f0fdf4; }
+.groupFlightStep-done strong { color: #15803d; }
+.groupFlightStep-soon { border-color: #fde68a; background: #fffbeb; }
+.groupFlightStep-soon strong { color: #b45309; }
+.groupFlightStep-overdue { border-color: #fecaca; background: #fef2f2; }
+.groupFlightStep-overdue strong { color: #b91c1c; }
+.groupFlightDue { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: #f1f5f9; color: #334155; white-space: nowrap; }
+.groupFlightDue-soon { background: #fef3c7; color: #92400e; }
+.groupFlightDue-overdue { background: #fee2e2; color: #991b1b; }
+@media (max-width: 900px) { .groupFlightSteps { grid-template-columns: 1fr; } }
+.compactListTableWrap > table.compactListTable td > span.groupFlightDue { display: inline-block; white-space: normal; overflow: visible; line-height: 1.35; }

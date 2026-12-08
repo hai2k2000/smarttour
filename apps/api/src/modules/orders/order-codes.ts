@@ -14,6 +14,7 @@ export const DEFAULT_ORDER_CODE_PATTERNS: Record<OrderType, string> = {
   SINGLE_SERVICE: 'DV{YY}{MM}{DD}-{SEQ3}',
   FLIGHT_ORDER: 'VE{YY}{MM}{DD}-{SEQ3}',
   VISA_ORDER: 'VS{YY}{MM}{DD}-{SEQ3}',
+  GROUP_FLIGHT: 'VD{YY}{MM}{DD}-{SEQ3}',
 };
 
 export const ORDER_CODE_PATTERN_MAX = 60;

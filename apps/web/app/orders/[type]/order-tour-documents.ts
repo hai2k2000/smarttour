@@ -94,6 +94,8 @@ export type OrderTourDocumentsModel = {
     identityNumber: string | null;
     nationality: string | null;
     passengerType: string | null;
+    /** Air ticket number (flight orders). */
+    ticketNumber?: string | null;
     note: string | null;
     holdGroupId?: string | null;
   }>;
@@ -374,12 +376,13 @@ function settlementBody(model: OrderTourDocumentsModel, kind: OrderTourDocumentK
 }
 
 function membersBody(model: OrderTourDocumentsModel, short: boolean) {
+  const withTickets = model.members.some((member) => member.ticketNumber);
   const rows = model.members.map((member, index) =>
     short
       ? [num(String(index + 1)), cell(member.fullName), cell(member.gender), cell(date(member.birthday))]
-      : [num(String(index + 1)), cell(member.fullName), cell(member.gender), cell(date(member.birthday)), cell(member.passengerType), cell(member.identityNumber), cell(member.nationality), cell(member.phone), cell(member.note)],
+      : [num(String(index + 1)), cell(member.fullName), cell(member.gender), cell(date(member.birthday)), cell(member.passengerType), cell(member.identityNumber), ...(withTickets ? [cell(member.ticketNumber ?? null)] : []), cell(member.nationality), cell(member.phone), cell(member.note)],
   );
-  const headers = short ? ['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh'] : ['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Loại khách', 'CCCD / hộ chiếu', 'Quốc tịch', 'Điện thoại', 'Ghi chú'];
+  const headers = short ? ['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh'] : ['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Loại khách', 'CCCD / hộ chiếu', ...(withTickets ? ['Số vé'] : []), 'Quốc tịch', 'Điện thoại', 'Ghi chú'];
   return `${header(model)}<h2>Danh sách (${model.members.length} khách)</h2>${table(headers, rows)}`;
 }
 

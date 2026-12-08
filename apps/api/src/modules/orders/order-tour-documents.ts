@@ -83,7 +83,7 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
         orderBy: { sortOrder: 'asc' },
       },
       members: {
-        select: { id: true, fullName: true, gender: true, birthday: true, phone: true, identityNumber: true, nationality: true, passengerType: true, note: true, holdGroupId: true },
+        select: { id: true, fullName: true, gender: true, birthday: true, phone: true, identityNumber: true, nationality: true, passengerType: true, ticketNumber: true, note: true, holdGroupId: true },
         orderBy: { sortOrder: 'asc' },
       },
       holdGroups: {
@@ -232,6 +232,7 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
       identityNumber: row.identityNumber,
       nationality: row.nationality,
       passengerType: row.passengerType,
+      ticketNumber: row.ticketNumber,
       note: row.note,
       holdGroupId: row.holdGroupId,
     })),

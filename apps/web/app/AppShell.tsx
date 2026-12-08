@@ -51,6 +51,7 @@ const orderIcons = {
   landtours: Landmark,
   'hotel-bookings': BedDouble,
   'flight-orders': Plane,
+  'group-flights': Plane,
   'single-services': ReceiptText,
   visas: FileText,
 };
@@ -148,6 +149,7 @@ const groups = [
     icon: Plane,
     items: [
       orderMenuItem('flight-orders'),
+      orderMenuItem('group-flights'),
       { label: 'Nhà cung cấp vé máy bay', href: '/suppliers/flights', icon: Plane },
       { label: 'Series vé giữ chỗ', href: '/suppliers/series-tickets', icon: TicketCheck },
     ],

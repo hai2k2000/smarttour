@@ -140,6 +140,7 @@ function membersSheet(model: OrderTourDocumentsModel, kind: OrderTourDocumentKin
   const members = byGroup ? [...model.members].sort((a, b) => (groupCode.get(a.holdGroupId ?? '') ?? '~').localeCompare(groupCode.get(b.holdGroupId ?? '') ?? '~')) : model.members;
   if (short) sheet.table(['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Loại khách'], members.map((m, i) => [i + 1, m.fullName, m.gender, vnDate(m.birthday), m.passengerType]));
   else if (byGroup) sheet.table(['STT', 'Nhóm', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Điện thoại', 'CCCD / hộ chiếu', 'Loại khách', 'Ghi chú'], members.map((m, i) => [i + 1, groupCode.get(m.holdGroupId ?? '') ?? 'Chưa xếp nhóm', m.fullName, m.gender, vnDate(m.birthday), m.phone, m.identityNumber, m.passengerType, m.note]));
+  else if (members.some((m) => m.ticketNumber)) sheet.table(['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Điện thoại', 'CCCD / hộ chiếu', 'Số vé', 'Loại khách', 'Ghi chú'], members.map((m, i) => [i + 1, m.fullName, m.gender, vnDate(m.birthday), m.phone, m.identityNumber, m.ticketNumber ?? '', m.passengerType, m.note]));
   else sheet.table(['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Điện thoại', 'CCCD / hộ chiếu', 'Quốc tịch', 'Loại khách', 'Ghi chú'], members.map((m, i) => [i + 1, m.fullName, m.gender, vnDate(m.birthday), m.phone, m.identityNumber, m.nationality, m.passengerType, m.note]));
   return [sheet.sheet()];
 }

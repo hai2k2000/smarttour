@@ -98,6 +98,7 @@ class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() issuedDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) nationality?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) passengerType?: string;
+  @ApiPropertyOptional({ description: 'Air ticket number once issued' }) @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
   @ApiPropertyOptional({ description: 'FIT hold group of this member (same order only)' }) @IsOptional() @IsString() @MaxLength(ID_MAX) holdGroupId?: string;
 }
@@ -193,6 +194,11 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() visaSubmittedAt?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) visaProcessingDays?: number;
   @ApiPropertyOptional() @IsOptional() @IsDateString() visaReturnDate?: string;
+  @ApiPropertyOptional({ description: 'Group flights: airline holding the seats' }) @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) airline?: string;
+  @ApiPropertyOptional({ description: 'Group flights: deposit owed to the airline' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) depositAmount?: number | null;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() depositDeadline?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() nameDeadline?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() ticketDeadline?: string | null;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) paidAmount?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) paidCost?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() commission?: number;

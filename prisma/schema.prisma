@@ -156,6 +156,8 @@ enum OrderType {
   SINGLE_SERVICE
   FLIGHT_ORDER
   VISA_ORDER
+  /// Group air tickets held with an airline (vé máy bay đoàn): deposit, name and ticketing deadlines.
+  GROUP_FLIGHT
 }
 
 enum SalesChannel {
@@ -728,6 +730,12 @@ model Order {
   visaSubmittedAt   DateTime?
   visaProcessingDays Int?
   visaReturnDate    DateTime?
+  /// Group flights only: airline holding the seats and its deadlines (deposit, passenger names, ticketing).
+  airline           String?
+  depositAmount     Decimal?              @db.Decimal(18, 2)
+  depositDeadline   DateTime?
+  nameDeadline      DateTime?
+  ticketDeadline    DateTime?
   seatTotal         Int                   @default(0)
   seatHeld          Int                   @default(0)
   seatSold          Int                   @default(0)
@@ -1472,6 +1480,8 @@ model OrderMember {
   issuedDate     DateTime?
   nationality    String?
   passengerType  String?
+  /// Air ticket number once issued (flight orders).
+  ticketNumber   String?
   note           String?
   sortOrder      Int       @default(0)
 }

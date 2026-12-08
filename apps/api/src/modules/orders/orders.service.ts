@@ -38,6 +38,7 @@ export const ORDER_TYPES: Record<string, OrderType> = {
   'single-services': 'SINGLE_SERVICE',
   flights: 'FLIGHT_ORDER',
   'flight-orders': 'FLIGHT_ORDER',
+  'group-flights': 'GROUP_FLIGHT',
   visas: 'VISA_ORDER',
   'visa-orders': 'VISA_ORDER',
 };
@@ -106,6 +107,11 @@ export class OrdersService {
       visaSubmittedAt: true,
       visaProcessingDays: true,
       visaReturnDate: true,
+      airline: true,
+      depositAmount: true,
+      depositDeadline: true,
+      nameDeadline: true,
+      ticketDeadline: true,
       updatedAt: true,
       _count: { select: { members: true, salesItems: true, operationItems: true, allotmentLocks: true } },
     } satisfies Prisma.OrderSelect;
@@ -261,7 +267,7 @@ export class OrdersService {
         type,
         ...toOrderData(orderDto),
         ...(type === 'VISA_ORDER' && orderDto.visaStatus === undefined ? { visaStatus: 'NEW' } : {}),
-        ...(type === 'FLIGHT_ORDER' && orderDto.ticketStatus === undefined ? { ticketStatus: 'HOLDING' } : {}),
+        ...((type === 'FLIGHT_ORDER' || type === 'GROUP_FLIGHT') && orderDto.ticketStatus === undefined ? { ticketStatus: 'HOLDING' } : {}),
         // A new hotel booking only counts in reports once someone with order.booking.approve approves it.
         ...(type === 'HOTEL_BOOKING' ? { bookingApprovalStatus: 'PENDING', hotelStage: orderDto.hotelStage ?? 'QUOTA_HOLD' } : { hotelStage: null }),
         ...totals,

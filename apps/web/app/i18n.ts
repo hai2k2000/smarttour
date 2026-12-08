@@ -79,6 +79,7 @@ const statusLabels: Record<string, string> = {
   HOTEL_BOOKING: 'Booking phòng khách sạn',
   SINGLE_SERVICE: 'Dịch vụ lẻ',
   FLIGHT_ORDER: 'Đơn vé máy bay',
+  GROUP_FLIGHT: 'Đơn vé máy bay đoàn',
   SERVICE: 'Dịch vụ',
   HOTEL: 'Khách sạn',
   TRANSPORT: 'Xe',

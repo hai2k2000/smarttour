@@ -12,6 +12,7 @@ export const ORDER_TYPE_LABELS: Record<string, string> = {
   HOTEL_BOOKING: 'Booking khách sạn',
   SINGLE_SERVICE: 'Dịch vụ lẻ',
   FLIGHT_ORDER: 'Vé máy bay',
+  GROUP_FLIGHT: 'Vé máy bay đoàn',
   VISA_ORDER: 'Visa',
 };
 

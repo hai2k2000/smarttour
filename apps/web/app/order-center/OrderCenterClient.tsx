@@ -30,7 +30,7 @@ type OrderRow = {
 };
 
 type Filters = Record<string, string>;
-const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER', 'VISA_ORDER'];
+const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER', 'GROUP_FLIGHT', 'VISA_ORDER'];
 const statusOptions = ['', 'DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'CANCELLED', 'SETTLED'];
 const paymentOptions = ['', 'UNPAID', 'PARTIAL', 'PAID', 'REFUND'];
 const costOptions = ['', 'PENDING', 'PARTIAL', 'PAID', 'OVERDUE'];
@@ -43,6 +43,7 @@ const orderTypeLabels: Record<string, string> = {
   HOTEL_BOOKING: 'Booking phòng khách sạn',
   SINGLE_SERVICE: 'Dịch vụ lẻ',
   FLIGHT_ORDER: 'Đơn vé máy bay',
+  GROUP_FLIGHT: 'Đơn vé máy bay đoàn',
 };
 const paymentStatusLabels: Record<string, string> = {
   UNPAID: 'Chưa thu',

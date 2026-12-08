@@ -21,6 +21,7 @@ import OrderFinancePanel, { type OrderFinanceOrder } from './OrderFinancePanel';
 import OrderHoldGroupsPanel, { HoldGroupOptionsContext, HoldGroupSelect, type HoldGroupOrder } from './OrderHoldGroupsPanel';
 import { CustomerPicker, GuidePickerCell, OrderPickerContext, ServicePickerCell, SupplierPickerCell, useOrderPickerData } from './OrderPickers';
 import { StaffSelect } from '../../StaffSelect';
+import { groupFlightDeadlineText, groupFlightSteps, nextGroupFlightDeadline } from './group-flight';
 
 type RowColumn = [string, string, ('text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'status' | 'passengerType' | 'language' | 'supplier' | 'hotelService' | 'anySupplier' | 'anyService' | 'guidePick' | 'holdGroup')?];
 
@@ -38,6 +39,12 @@ type OrderSummary = {
   visaSubmittedAt?: string | null;
   visaProcessingDays?: number | null;
   visaReturnDate?: string | null;
+  airline?: string | null;
+  seatTotal?: number | null;
+  depositAmount?: string | number | null;
+  depositDeadline?: string | null;
+  nameDeadline?: string | null;
+  ticketDeadline?: string | null;
   name: string;
   customerName: string | null;
   customerPhone: string | null;
@@ -111,7 +118,7 @@ type HotelServiceOption = HotelSupplierServiceOption & {
 const rowId = { id: z.string().default('') };
 const salesSchema = z.object({ ...rowId, serviceType: z.string().default(''), supplierId: z.string().default(''), serviceId: z.string().default(''), description: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), serviceCount: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3t kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), unitPrice: z.coerce.number().min(0, '\u0110\u01a1n gi\u00e1 kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), vat: z.coerce.number().min(0, 'VAT kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), note: z.string().default('') });
 const operationSchema = z.object({ ...rowId, serviceType: z.string().default(''), supplierId: z.string().default(''), serviceId: z.string().default(''), bookingCode: z.string().default(''), serviceDate: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), netPrice: z.coerce.number().min(0, 'Gi\u00e1 NET kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), vat: z.coerce.number().min(0, 'VAT kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), status: z.string().default('WAITING'), note: z.string().default('') });
-const memberSchema = z.object({ ...rowId, fullName: z.string().default(''), gender: z.string().default(''), birthday: z.string().default(''), phone: z.string().default(''), email: z.string().default(''), identityNumber: z.string().default(''), issuedDate: z.string().default(''), nationality: z.string().default(''), passengerType: z.string().default('ADULT'), note: z.string().default(''), holdGroupId: z.string().default('') });
+const memberSchema = z.object({ ...rowId, fullName: z.string().default(''), gender: z.string().default(''), birthday: z.string().default(''), phone: z.string().default(''), email: z.string().default(''), identityNumber: z.string().default(''), issuedDate: z.string().default(''), nationality: z.string().default(''), passengerType: z.string().default('ADULT'), ticketNumber: z.string().default(''), note: z.string().default(''), holdGroupId: z.string().default('') });
 const itinerarySchema = z.object({ ...rowId, dayNo: z.coerce.number().min(1, 'Ng\u00e0y l\u1ecbch tr\u00ecnh ph\u1ea3i t\u1eeb 1').default(1), title: z.string().default(''), content: z.string().default(''), period: z.string().default(''), destination: z.string().default(''), meals: z.string().default(''), hotel: z.string().default(''), restaurant: z.string().default(''), services: z.string().default(''), note: z.string().default('') });
 const handoverSchema = z.object({ ...rowId, itemName: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), note: z.string().default('') });
 const surveySchema = z.object({ ...rowId, question: z.string().default(''), note: z.string().default('') });
@@ -173,6 +180,11 @@ const orderSchema = z.object({
   visaSubmittedAt: z.string().default(''),
   visaProcessingDays: z.coerce.number().min(0).default(0),
   visaReturnDate: z.string().default(''),
+  airline: z.string().default(''),
+  depositAmount: z.string().default(''),
+  depositDeadline: z.string().default(''),
+  nameDeadline: z.string().default(''),
+  ticketDeadline: z.string().default(''),
   paidAmount: z.coerce.number().min(0, 'S\u1ed1 ti\u1ec1n \u0111\u00e3 thu kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0),
   paidCost: z.coerce.number().min(0, 'S\u1ed1 ti\u1ec1n \u0111\u00e3 chi kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0),
   commission: z.coerce.number().default(0),
@@ -195,7 +207,7 @@ type ArrayName = 'salesItems' | 'operationItems' | 'budgetItems' | 'members' | '
 const emptySales = { id: '', serviceType: '', supplierId: '', serviceId: '', description: '', quantity: 1, serviceCount: 1, unitPrice: 0, vat: 0, note: '' };
 const emptyBudget = { id: '', serviceType: '', supplierId: '', serviceId: '', description: '', quantity: 1, serviceCount: 1, netPrice: 0, vat: 0, note: '' };
 const emptyOperation = { id: '', serviceType: '', supplierId: '', serviceId: '', bookingCode: '', serviceDate: '', quantity: 1, netPrice: 0, vat: 0, status: 'WAITING', note: '' };
-const emptyMember = { id: '', fullName: '', gender: '', birthday: '', phone: '', email: '', identityNumber: '', issuedDate: '', nationality: '', passengerType: 'ADULT', note: '', holdGroupId: '' };
+const emptyMember = { id: '', fullName: '', gender: '', birthday: '', phone: '', email: '', identityNumber: '', issuedDate: '', nationality: '', passengerType: 'ADULT', ticketNumber: '', note: '', holdGroupId: '' };
 const defaultHandoverItems = [{ id: '', itemName: 'Rooming list', quantity: 1, note: '' }, { id: '', itemName: 'Chương trình tour', quantity: 1, note: '' }];
 const defaultSurveyQuestions = [{ id: '', question: 'Chất lượng dịch vụ', note: '' }, { id: '', question: 'Mức độ hài lòng chung', note: '' }];
 const statusOptions = ['DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'CANCELLED'];
@@ -255,6 +267,7 @@ function makeDefaultValues(): OrderForm {
     receiveDeadline: '',
     closeDeadline: '',
     visaStatus: 'NEW', ticketType: '', ticketStatus: 'HOLDING', hotelStage: '', visaCountry: '', visaType: '', visaSubmittedAt: '', visaProcessingDays: 0, visaReturnDate: '',
+    airline: '', depositAmount: '', depositDeadline: '', nameDeadline: '', ticketDeadline: '',
     paidAmount: 0,
     paidCost: 0,
     commission: 0,
@@ -377,6 +390,8 @@ function mapOrderToForm(order: any): OrderForm {
     receiveDeadline: dateTimeLocal(order.receiveDeadline),
     closeDeadline: dateTimeLocal(order.closeDeadline),
     visaSubmittedAt: dateOnly(order.visaSubmittedAt), visaReturnDate: dateOnly(order.visaReturnDate),
+    depositDeadline: dateOnly(order.depositDeadline), nameDeadline: dateOnly(order.nameDeadline), ticketDeadline: dateOnly(order.ticketDeadline),
+    depositAmount: order.depositAmount == null ? '' : String(Number(order.depositAmount)),
     salesItems: Array.isArray(order.salesItems) && order.salesItems.length ? order.salesItems.map((i: any) => ({ ...emptySales, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), unitPrice: safeNumber(i.unitPrice), vat: safeNumber(i.vat) })) : [{ ...emptySales }],
     operationItems: Array.isArray(order.operationItems) && order.operationItems.length ? order.operationItems.map((i: any) => ({ ...emptyOperation, ...withoutNulls(i), serviceDate: dateOnly(i.serviceDate), quantity: safeNumber(i.quantity ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyOperation }],
     budgetItems: Array.isArray(order.budgetItems) && order.budgetItems.length ? order.budgetItems.map((i: any) => ({ ...emptyBudget, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyBudget }],
@@ -424,6 +439,7 @@ function buildPayload(data: OrderForm, editing: boolean) {
   return cleanRow({
     ...top,
     publicPrice: data.publicPrice.trim() === '' ? (editing ? null : undefined) : Number(data.publicPrice),
+    depositAmount: data.depositAmount.trim() === '' ? (editing ? null : undefined) : Number(data.depositAmount),
     hotelStage: data.hotelStage ? data.hotelStage : undefined,
     guides: data.guides.filter((row) => hasAnyText(row, ['guideId', 'guideName', 'phone', 'language', 'note'])).map((row) => cleanRow(row)),
     budgetItems: data.budgetItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || safeNumber(row.netPrice) > 0).map((row) => cleanRow(row)),
@@ -449,7 +465,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const [statusFilter, setStatusFilter] = useState('');
   const [bucket, setBucket] = useState<OrderListBucket>('');
   const [summary, setSummary] = useState<OrderListSummary | null>(null);
-  const isFlightOrder = type === 'flight-orders';
+  const isGroupFlight = type === 'group-flights';
+  const isFlightOrder = type === 'flight-orders' || isGroupFlight;
   const [message, setMessage] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [financeOrder, setFinanceOrder] = useState<OrderFinanceOrder | null>(null);
@@ -518,7 +535,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     columns: useMemo(() => {
       const helper = createColumnHelper<OrderSummary>();
       if (isVisaOrder) return [helper.display({ id: 'code', header: 'Mã hệ thống', cell: ({ row }) => row.original.systemCode }), helper.accessor('name', { header: 'Tên đơn' }), helper.display({ id: 'customer', header: 'Khách hàng', cell: ({ row }) => row.original.customerName || '-' }), helper.display({ id: 'bookingDate', header: 'Ngày nhận', cell: ({ row }) => dateOnly(row.original.bookingDate) || '-' }), helper.display({ id: 'revenue', header: 'Phần thu', cell: ({ row }) => money(row.original.totalRevenue) }), helper.display({ id: 'cost', header: 'Phần chi', cell: ({ row }) => money(row.original.totalCost) }), helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }), helper.display({ id: 'visaSubmittedAt', header: 'Ngày nộp/lăn tay', cell: ({ row }) => dateOnly(row.original.visaSubmittedAt) || '-' }), helper.display({ id: 'visaProcessingDays', header: 'TG xét duyệt', cell: ({ row }) => row.original.visaProcessingDays ? row.original.visaProcessingDays + ' ngày' : '-' }), helper.display({ id: 'visaReturnDate', header: 'Ngày trả', cell: ({ row }) => dateOnly(row.original.visaReturnDate) || '-' }), helper.display({ id: 'visaStatus', header: 'Trạng thái visa', cell: ({ row }) => <span className={statusClass(row.original.visaStatus || '')}>{viStatus(row.original.visaStatus)}</span> }), helper.display({ id: 'commissionStatus', header: 'Chốt hoa hồng', cell: ({ row }) => viStatus(row.original.commissionStatus) }), helper.display({ id: 'actions', header: 'Thao tác', cell: ({ row }) => <button type="button" onClick={() => loadOrder(row.original.id)}>Xem</button> })];
-      if (isFlightOrder) return [helper.display({ id: 'code', header: 'Mã đơn', cell: ({ row }) => row.original.systemCode }), helper.accessor('name', { header: 'Đơn hàng' }), helper.display({ id: 'holdCode', header: 'Mã PNR', cell: ({ row }) => row.original.holdCode || '-' }), helper.display({ id: 'dates', header: 'Lịch khởi hành', cell: ({ row }) => dateOnly(row.original.startDate) + ' ? ' + dateOnly(row.original.endDate) }), helper.display({ id: 'ticketType', header: 'Loại vé', cell: ({ row }) => row.original.ticketType || '-' }), helper.display({ id: 'customer', header: 'Khách hàng', cell: ({ row }) => row.original.customerName || '-' }), helper.display({ id: 'revenue', header: 'Phần thu', cell: ({ row }) => money(row.original.totalRevenue) }), helper.display({ id: 'cost', header: 'Phần chi', cell: ({ row }) => money(row.original.totalCost) }), helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }), helper.display({ id: 'ticketStatus', header: 'Trạng thái vé', cell: ({ row }) => <span className={statusClass(row.original.ticketStatus || '')}>{viStatus(row.original.ticketStatus)}</span> }), helper.display({ id: 'commissionStatus', header: 'Chốt hoa hồng', cell: ({ row }) => viStatus(row.original.commissionStatus) }), helper.display({ id: 'actions', header: 'Thao tác', cell: ({ row }) => <button type="button" onClick={() => loadOrder(row.original.id)}>Xem</button> })];
+      if (isFlightOrder) return [helper.display({ id: 'code', header: 'Mã đơn', cell: ({ row }) => row.original.systemCode }), helper.accessor('name', { header: 'Đơn hàng' }), helper.display({ id: 'holdCode', header: 'Mã PNR', cell: ({ row }) => row.original.holdCode || '-' }), helper.display({ id: 'dates', header: 'Lịch khởi hành', cell: ({ row }) => dateOnly(row.original.startDate) + ' → ' + dateOnly(row.original.endDate) }), ...(isGroupFlight ? [helper.display({ id: 'airline', header: 'Hãng / ghế', cell: ({ row }) => `${row.original.airline || '-'} · ${row.original._count?.members ?? 0}/${row.original.seatTotal ?? 0} tên` }), helper.display({ id: 'nextDeadline', header: 'Hạn kế tiếp', cell: ({ row }) => { const next = nextGroupFlightDeadline(groupFlightSteps({ ...row.original, named: row.original._count?.members ?? 0 })); return next ? <span className={`groupFlightDue groupFlightDue-${next.state}`}>{groupFlightDeadlineText(next)}</span> : '-'; } })] : [helper.display({ id: 'ticketType', header: 'Loại vé', cell: ({ row }: { row: { original: OrderSummary } }) => row.original.ticketType || '-' })]), helper.display({ id: 'customer', header: 'Khách hàng', cell: ({ row }) => row.original.customerName || '-' }), helper.display({ id: 'revenue', header: 'Phần thu', cell: ({ row }) => money(row.original.totalRevenue) }), helper.display({ id: 'cost', header: 'Phần chi', cell: ({ row }) => money(row.original.totalCost) }), helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }), helper.display({ id: 'ticketStatus', header: 'Trạng thái vé', cell: ({ row }) => <span className={statusClass(row.original.ticketStatus || '')}>{viStatus(row.original.ticketStatus)}</span> }), helper.display({ id: 'commissionStatus', header: 'Chốt hoa hồng', cell: ({ row }) => viStatus(row.original.commissionStatus) }), helper.display({ id: 'actions', header: 'Thao tác', cell: ({ row }) => <button type="button" onClick={() => loadOrder(row.original.id)}>Xem</button> })];
       return [
         helper.display({ id: 'code', header: 'Mã đơn', cell: ({ row }) => <div className="orderCellStack"><strong>{row.original.systemCode}</strong><span className="mutedText">{row.original.tourCode || '-'}</span></div> }),
         helper.accessor('name', { header: config.nameLabel, cell: (info) => <strong>{info.getValue()}</strong> }),
@@ -739,6 +756,10 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
                 {activeStep === 0 ? <fieldset><legend>Số lượng / giá trị</legend><div className="quoteFormGrid">
                   <label>Người lớn<input type="number" min={0} {...register('adultQty')} /></label><label>Trẻ em<input type="number" min={0} {...register('childQty')} /></label><label>Em bé<input type="number" min={0} {...register('infantQty')} /></label><label>Số lượng<input type="number" min={0} {...register('quantity')} /></label><label>Tổng chỗ<input type="number" min={0} {...register('seatTotal')} /></label><label>Đã giữ<input type="number" min={0} {...register('seatHeld')} /></label><label>Đã bán<input type="number" min={0} {...register('seatSold')} /></label><label>Giá công khai / khách<input type="number" min={0} placeholder="Để trống: hiện Liên hệ" {...register('publicPrice')} /></label><label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}><input type="checkbox" style={{ width: "auto" }} {...register('publicSchedule')} /> Hiện trên lịch khởi hành công khai</label><label>Đã thu (theo phiếu thu đã duyệt)<input type="number" readOnly title="Tự cập nhật khi phiếu thu được duyệt" {...register('paidAmount')} /></label><label>Đã chi (theo phiếu chi đã duyệt)<input type="number" readOnly title="Tự cập nhật khi phiếu chi được duyệt" {...register('paidCost')} /></label><label>Hoa hồng<input type="number" {...register('commission')} /></label>
                 </div></fieldset> : null}
+                {activeStep === 0 && isFlightOrder ? <fieldset><legend>{isGroupFlight ? 'Vé đoàn với hãng' : 'Vé'}</legend><div className="quoteFormGrid">
+                  {isGroupFlight ? <><label>Hãng bay<input {...register('airline')} placeholder="VD: Vietnam Airlines" /></label><label>Tiền cọc hãng<input type="number" min={0} {...register('depositAmount')} /></label><label>Hạn đặt cọc<input type="date" {...register('depositDeadline')} /></label><label>Hạn điền tên<input type="date" {...register('nameDeadline')} /></label><label>Hạn xuất vé<input type="date" {...register('ticketDeadline')} /></label></> : null}
+                  <label>Loại vé<input {...register('ticketType')} placeholder="VD: Phổ thông, Thương gia" /></label><label>Trạng thái vé<select {...register('ticketStatus')}>{['HOLDING', 'ISSUED', 'CHANGED', 'REFUNDED', 'CANCELLED'].map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select></label>
+                </div>{isGroupFlight ? <GroupFlightProgress steps={groupFlightSteps({ seatTotal: values.seatTotal, depositAmount: values.depositAmount, paidCost: values.paidCost, depositDeadline: values.depositDeadline || null, nameDeadline: values.nameDeadline || null, ticketDeadline: values.ticketDeadline || null, ticketStatus: values.ticketStatus, named: (values.members ?? []).filter((row) => text(row?.fullName)).length, ticketed: (values.members ?? []).filter((row) => text(row?.fullName) && text(row?.ticketNumber)).length })} /> : null}</fieldset> : null}
                 {showBookingInfo ? <>
                   <fieldset><legend>Thông tin chung</legend><div className="quoteFormGrid">
                     <label>Mã hệ thống<input {...register('systemCode')} placeholder={editingId ? '' : 'Để trống để tự sinh theo cấu hình'} /></label><label>{config.codeLabel}<input {...register('tourCode')} /></label><label>Mã giữ chỗ<input {...register('holdCode')} /></label><label>{config.nameLabel}<input required {...register('name')} /></label><label>Tuyến / hành trình<input {...register('route')} /></label><label>Thị trường<input {...register('marketGroup')} /></label>
@@ -774,7 +795,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
               <Rows title="Phòng đặt / phần chi" name="operationItems" register={register} setValue={setValue} fieldArray={arrays.operationItems} emptyRow={emptyOperation} rows={values.operationItems} hotelSuppliers={hotelSuppliers} hotelServices={hotelServices} orderStartDate={values.startDate} columns={[['supplierId','Khách sạn','supplier'],['serviceId','Loại phòng','hotelService'],['bookingCode','Mã booking'],['serviceDate','Ngày sử dụng','date'],['quantity','Số lượng','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['status','Trạng thái','status'],['note','Ghi chú']]} />
             </> : null}
             {!isHotelBooking && activeStep === 1 ? <Rows title="Lịch trình" name="itineraries" register={register} fieldArray={arrays.itineraries} emptyRow={{ id: '', dayNo: 1, title: '', content: '', period: '', destination: '', meals: '', hotel: '', restaurant: '', services: '', note: '' }} columns={[['dayNo','Ngày','number'],['title','Tiêu đề'],['content','Nội dung','textarea'],['destination','Điểm đến'],['meals','Bữa ăn'],['hotel','Khách sạn'],['restaurant','Nhà hàng'],['note','Ghi chú']]} /> : null}
-            {showMembers ? <Rows title="Thành viên / hành khách" name="members" register={register} fieldArray={arrays.members} emptyRow={emptyMember} columns={[['fullName','Họ tên'],['gender','Giới tính'],['birthday','Ngày sinh','date'],['phone','Số điện thoại'],['email','Email'],['identityNumber','CCCD / hộ chiếu'],['nationality','Quốc tịch'],['passengerType','Loại khách','passengerType'],...(isFitTour && holdOrder?.holdGroups?.length ? [['holdGroupId','Nhóm','holdGroup'] as RowColumn] : [])]} /> : null}
+            {showMembers ? <Rows title="Thành viên / hành khách" name="members" register={register} fieldArray={arrays.members} emptyRow={emptyMember} columns={[['fullName','Họ tên'],['gender','Giới tính'],['birthday','Ngày sinh','date'],['phone','Số điện thoại'],['email','Email'],['identityNumber','CCCD / hộ chiếu'],['nationality','Quốc tịch'],['passengerType','Loại khách','passengerType'],...(isFlightOrder ? [['ticketNumber','Số vé'] as RowColumn] : []),...(isFitTour && holdOrder?.holdGroups?.length ? [['holdGroupId','Nhóm','holdGroup'] as RowColumn] : [])]} /> : null}
             {!isHotelBooking && activeStep === 2 ? <>
               <p className="muted orderBudgetHint">Dự trù chỉ để tham khảo khi tính giá, không cộng vào doanh thu, chi phí hay công nợ. Số chính thức nằm ở bước Điều hành dịch vụ.</p>
               <Rows title="Dự trù dịch vụ (tham khảo)" name="budgetItems" register={register} setValue={setValue} rows={values.budgetItems as any} fieldArray={arrays.budgetItems} emptyRow={emptyBudget} columns={[['supplierId','Nhà cung cấp','anySupplier'],['serviceId','Dịch vụ','anyService'],['serviceType','Loại dịch vụ'],['description','Diễn giải'],['quantity','Số lượng','number'],['serviceCount','Số lượt','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['note','Ghi chú']]} />
@@ -903,4 +924,17 @@ function Cell<T extends ArrayName>({ name, index, fieldKey, type, register, setV
   if (type === 'language') return <select {...register(field as any)}><option value="VN">Tiếng Việt</option><option value="EN">Tiếng Anh</option></select>;
   if (type === 'number') return <input type="number" {...numberInputProps(name, fieldKey)} {...register(field as any)} />;
   return <input type={type || 'text'} {...register(field as any)} />;
+}
+
+function GroupFlightProgress({ steps }: { steps: ReturnType<typeof groupFlightSteps> }) {
+  return (
+    <ol className="groupFlightSteps" aria-label="Tiến độ vé đoàn">
+      {steps.map((step) => (
+        <li key={step.key} className={`groupFlightStep groupFlightStep-${step.state}`}>
+          <strong>{groupFlightDeadlineText(step)}</strong>
+          <span>{step.deadline ? `Hạn ${step.deadline.slice(0, 10).split('-').reverse().join('/')}` : 'Chưa có hạn'} · {step.detail}</span>
+        </li>
+      ))}
+    </ol>
+  );
 }
