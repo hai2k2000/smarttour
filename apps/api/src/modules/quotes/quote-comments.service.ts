@@ -7,6 +7,7 @@ import { QuotesService } from './quotes.service';
 
 export const QUOTE_COMMENT_MAX = 4000;
 export const QUOTE_COMMENT_MAX_MENTIONS = 20;
+export const QUOTE_MENTION_NO_ACCESS = 'Báo giá này nằm ngoài phạm vi dữ liệu của bạn nên nội dung bình luận không hiển thị. Liên hệ người nhắc nếu cần xem.';
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
@@ -46,20 +47,31 @@ export class QuoteCommentsService {
     const requested = [...new Set((dto.mentionUserIds ?? []).map((id) => String(id).trim()).filter(Boolean))];
     if (requested.length > QUOTE_COMMENT_MAX_MENTIONS) throw new BadRequestException(`Chỉ nhắc tối đa ${QUOTE_COMMENT_MAX_MENTIONS} người.`);
     const mentioned = requested.length
-      ? await this.prisma.user.findMany({ where: { id: { in: requested }, status: 'ACTIVE' }, select: { id: true, name: true, email: true } })
+      ? await this.prisma.user.findMany({ where: { id: { in: requested }, status: 'ACTIVE' }, include: { roles: { include: { role: { include: { permissions: true } } } } } })
       : [];
     if (mentioned.length !== requested.length) throw new BadRequestException('Có người được nhắc không tồn tại hoặc đã nghỉ.');
     const author = user?.name || user?.email || user?.username || 'Hệ thống';
     const comment = await this.prisma.tourQuoteComment.create({
       data: { quoteId, content, mentionUserIds: mentioned.map((row) => row.id), createdById: user?.id ?? null, createdBy: author },
     });
-    await notifyUsers(this.prisma, mentioned.map((row) => row.id).filter((id) => id !== user?.id), {
+    // A mentioned person only gets the comment text if they could open the quote themselves.
+    const others = mentioned.filter((row) => row.id !== user?.id);
+    const allowed: typeof others = [];
+    const outside: typeof others = [];
+    for (const person of others) ((await this.quotes.canViewTourQuote(quoteId, person)) ? allowed : outside).push(person);
+    await notifyUsers(this.prisma, allowed.map((row) => row.id), {
       kind: 'QUOTE_MENTION',
       title: `${author} nhắc bạn trong báo giá ${quote.quoteCode}`,
       body: content.slice(0, 300),
       link: `/quotes/tours?open=${encodeURIComponent(quoteId)}`,
     });
-    const emailed = await this.notify(mentioned.filter((row) => row.id !== user?.id), { quoteCode: quote.quoteCode, tourName: quote.tourName ?? quote.tourCode, author, content });
+    await notifyUsers(this.prisma, outside.map((row) => row.id), {
+      kind: 'QUOTE_MENTION',
+      title: `${author} nhắc bạn trong báo giá ${quote.quoteCode}`,
+      body: QUOTE_MENTION_NO_ACCESS,
+    });
+    const info = { quoteCode: quote.quoteCode, tourName: quote.tourName ?? quote.tourCode, author };
+    const emailed = (await this.notify(allowed, { ...info, content })) + (await this.notify(outside, { ...info, content: null }));
     return { ...comment, mentions: mentioned.map(({ id, name }) => ({ id, name })), canDelete: true, emailed };
   }
 
@@ -79,12 +91,17 @@ export class QuoteCommentsService {
   }
 
   /** Best effort: a failed email never loses the comment. Returns how many people were emailed. */
-  private async notify(recipients: Array<{ email: string | null; name: string }>, info: { quoteCode: string; tourName: string; author: string; content: string }) {
+  private async notify(recipients: Array<{ email: string | null; name: string }>, info: { quoteCode: string; tourName: string; author: string; content: string | null }) {
     const to = recipients.map((row) => row.email).filter((email): email is string => Boolean(email));
     if (!to.length || !this.mail.isConfigured()) return 0;
     const subject = `[SmartTour] ${info.author} nhắc bạn trong báo giá ${info.quoteCode}`;
-    const text = `${info.author} nhắc bạn trong báo giá ${info.quoteCode} (${info.tourName}):\n\n${info.content}\n\nMở Báo giá tour trên SmartTour để trả lời.`;
-    const html = `<p><strong>${escapeHtml(info.author)}</strong> nhắc bạn trong báo giá <strong>${escapeHtml(info.quoteCode)}</strong> (${escapeHtml(info.tourName)}):</p><blockquote style="border-left:3px solid #94a3b8;margin:0;padding:4px 12px;white-space:pre-wrap">${escapeHtml(info.content)}</blockquote><p>Mở Báo giá tour trên SmartTour để trả lời.</p>`;
+    // content === null: the recipient cannot open this quote, so neither the comment nor the tour name is sent.
+    const text = info.content === null
+      ? `${info.author} nhắc bạn trong báo giá ${info.quoteCode}.\n\n${QUOTE_MENTION_NO_ACCESS}`
+      : `${info.author} nhắc bạn trong báo giá ${info.quoteCode} (${info.tourName}):\n\n${info.content}\n\nMở Báo giá tour trên SmartTour để trả lời.`;
+    const html = info.content === null
+      ? `<p><strong>${escapeHtml(info.author)}</strong> nhắc bạn trong báo giá <strong>${escapeHtml(info.quoteCode)}</strong>.</p><p>${escapeHtml(QUOTE_MENTION_NO_ACCESS)}</p>`
+      : `<p><strong>${escapeHtml(info.author)}</strong> nhắc bạn trong báo giá <strong>${escapeHtml(info.quoteCode)}</strong> (${escapeHtml(info.tourName)}):</p><blockquote style="border-left:3px solid #94a3b8;margin:0;padding:4px 12px;white-space:pre-wrap">${escapeHtml(info.content)}</blockquote><p>Mở Báo giá tour trên SmartTour để trả lời.</p>`;
     let sent = 0;
     // One email per person so staff addresses are not shared with each other.
     for (const address of to) {

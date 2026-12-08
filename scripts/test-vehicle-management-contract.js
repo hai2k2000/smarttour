@@ -81,3 +81,20 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('Vehicle management contract passed.');
+
+// Linked order details are masked for viewers whose data scope does not cover the order.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const service = fs.readFileSync(path.join(__dirname, '..', 'apps/api/src/modules/vehicles/vehicles.service.ts'), 'utf8');
+  const controller = fs.readFileSync(path.join(__dirname, '..', 'apps/api/src/modules/vehicles/vehicles.controller.ts'), 'utf8');
+  for (const [name, ok] of [
+    ['hiddenOrderIds scopes orders by branch/department', /hiddenOrderIds[\s\S]*branchDepartmentScopeWhere<Prisma\.OrderWhereInput>\(\{ id: \{ in: ids \}/.test(service)],
+    ['payload drops the order when hidden', /order: orderHidden \? null : row\.order/.test(service)],
+    ['no schedule response skips the mask', !/return schedulePayload\(row\);/.test(service)],
+    ['schedule list passes the viewer', /this\.service\.schedules\(query, request\.user\)/.test(controller)],
+  ]) {
+    if (!ok) throw new Error(`vehicle order masking: ${name}`);
+  }
+  console.log('vehicle order masking contract ok');
+}

@@ -37,6 +37,8 @@ type Schedule = {
   vehicleId: string | null;
   vehicle: { id: string; plateNumber: string; name: string | null; seats: number } | null;
   order: { id: string; systemCode: string; tourCode: string | null; type: string; name: string } | null;
+  /** The trip is tied to an order outside the viewer's branch or department. */
+  orderHidden?: boolean;
   title: string;
   route: string | null;
   pickupPlace: string | null;
@@ -112,7 +114,8 @@ function StatusChip({ status }: { status: string }) {
   return <span className="vehicleStatusChip" style={{ background: scheduleStatusColors[status] || '#f3f4f6' }}>{scheduleStatusLabels[status] || status}</span>;
 }
 
-function OrderLink({ order }: { order: Schedule['order'] }) {
+function OrderLink({ order, hidden }: { order: Schedule['order']; hidden?: boolean }) {
+  if (hidden) return <span className="muted" title="Đơn hàng thuộc chi nhánh hoặc phòng ban khác">Đơn ngoài phạm vi</span>;
   if (!order) return null;
   const route = orderRouteByType[order.type];
   const label = order.tourCode || order.systemCode;
@@ -326,7 +329,7 @@ export default function VehiclesClient() {
                       <td><strong>{row.title}</strong>{row.route ? <span>{row.route}</span> : null}{row.pickupPlace ? <span>Đón: {row.pickupPlace}</span> : null}{row.note ? <span>{row.note}</span> : null}</td>
                       <td>{new Date(row.startAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}<span>đến {new Date(row.endAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span></td>
                       <td>{row.passengers ?? '-'}</td>
-                      <td><OrderLink order={row.order} /></td>
+                      <td><OrderLink order={row.order} hidden={row.orderHidden} /></td>
                       <td>{row.requestedBy || '-'}</td>
                       <td>
                         {canApprove ? (
@@ -417,7 +420,7 @@ export default function VehiclesClient() {
                     <td><strong>{row.title}</strong>{row.route ? <span>{row.route}</span> : null}</td>
                     <td>{new Date(row.startAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}<span>đến {new Date(row.endAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span></td>
                     <td>{row.vehicle?.plateNumber || '-'}<span>{[row.driverName, row.driverPhone].filter(Boolean).join(' · ')}</span></td>
-                    <td><OrderLink order={row.order} /></td>
+                    <td><OrderLink order={row.order} hidden={row.orderHidden} /></td>
                     <td style={{ whiteSpace: 'nowrap' }}>{money(row.revenue)}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{money(row.cost)}</td>
                     <td><StatusChip status={row.status} />{row.rejectReason ? <span>{row.rejectReason}</span> : null}{row.clashIds.length ? <span style={{ color: '#dc2626' }}>Trùng lịch</span> : null}</td>

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, QuoteComboStatus, QuoteStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataScope, RequestUser } from '../auth/data-scope';
+import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataScope, RequestUser, userPermissions } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
 import { DEFAULT_QUOTES_TAKE, ListQuotesQueryDto } from './dto/list-quotes-query.dto';
 import { CreateQuoteComboDto, UpdateQuoteComboDto } from './dto/quote-combo.dto';
@@ -589,6 +589,14 @@ export class QuotesService {
       ...(dto.infantQty !== undefined ? { infantQty: dto.infantQty } : {}),
       ...(dto.paxTiers !== undefined ? { paxTiers: normalizePaxTiers(dto.paxTiers) } : {}),
     };
+  }
+
+  /** Whether this staff member may open the quote: quote.view plus a data scope that covers its customer. */
+  async canViewTourQuote(id: string, viewer: RequestUser) {
+    const permissions = userPermissions(viewer);
+    if (!permissions.has('*') && !permissions.has('quote.view')) return false;
+    const row = await this.prisma.tourQuote.findFirst({ where: this.tourQuoteScopeWhere({ id }, viewer), select: { id: true } });
+    return Boolean(row);
   }
 
   private tourQuoteScopeWhere(where: Prisma.TourQuoteWhereInput, user?: RequestUser): Prisma.TourQuoteWhereInput {
