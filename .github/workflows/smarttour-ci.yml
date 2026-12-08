@@ -85,6 +85,7 @@ jobs:
           node scripts/test-hotel-booking-approval-contract.js
           node scripts/test-order-invoice-request-contract.js
           node scripts/test-guide-online-registration-contract.js
+          node scripts/test-order-code-config-contract.js
           node scripts/test-action-endpoint-status-contract.js
           node scripts/test-error-response-contract.js
           node scripts/test-logging-correlation-contract.js

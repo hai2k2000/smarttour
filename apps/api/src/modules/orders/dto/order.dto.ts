@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { BookingApprovalStatus, FlightTicketStatus, HotelBookingStage, OrderCostStatus, OrderHoldGroupStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
 import { ORDER_EMAIL_DOCUMENT_KINDS, ORDER_EMAIL_MAX_DOCUMENT_CHARS, ORDER_EMAIL_MAX_RECIPIENTS } from '../order-emails';
@@ -136,7 +136,8 @@ class OrderTermDto {
 
 export class CreateOrderDto {
   @ApiPropertyOptional({ enum: SalesChannel }) @IsOptional() @IsEnum(SalesChannel) salesChannel?: SalesChannel;
-  @ApiProperty() @IsString() @MinLength(2) @MaxLength(CODE_MAX) systemCode!: string;
+  /** Leave blank on create to generate it from the order code pattern (Cài đặt → Mã đơn hàng). */
+  @ApiPropertyOptional() @Transform(({ value }) => (typeof value === 'string' && !value.trim() ? undefined : value)) @IsOptional() @IsString() @MinLength(2) @MaxLength(CODE_MAX) systemCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) tourCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) holdCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketType?: string;

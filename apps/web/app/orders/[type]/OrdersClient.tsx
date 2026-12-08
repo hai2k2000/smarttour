@@ -119,7 +119,7 @@ const budgetSchema = z.object({ ...rowId, serviceType: z.string().default(''), s
 const guideSchema = z.object({ ...rowId, guideId: z.string().default(''), guideName: z.string().default(''), phone: z.string().default(''), language: z.string().default(''), note: z.string().default('') });
 
 const orderSchema = z.object({
-  systemCode: z.string().min(2, 'Nhập mã hệ thống'),
+  systemCode: z.string().trim().refine((value) => value === '' || value.length >= 2, 'Mã hệ thống tối thiểu 2 ký tự, hoặc để trống để tự sinh'),
   tourCode: z.string().default(''),
   holdCode: z.string().default(''),
   name: z.string().min(2, 'Nhập tên đơn hàng'),
@@ -209,7 +209,7 @@ const stepDescriptions = [
 
 function makeDefaultValues(): OrderForm {
   return {
-    systemCode: `DH${Date.now().toString(36).toUpperCase()}`,
+    systemCode: '',
     tourCode: '',
     holdCode: '',
     name: '',
@@ -717,7 +717,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
                 </div></fieldset> : null}
                 {showBookingInfo ? <>
                   <fieldset><legend>Thông tin chung</legend><div className="quoteFormGrid">
-                    <label>Mã hệ thống<input required {...register('systemCode')} /></label><label>{config.codeLabel}<input {...register('tourCode')} /></label><label>Mã giữ chỗ<input {...register('holdCode')} /></label><label>{config.nameLabel}<input required {...register('name')} /></label><label>Tuyến / hành trình<input {...register('route')} /></label><label>Thị trường<input {...register('marketGroup')} /></label>
+                    <label>Mã hệ thống<input {...register('systemCode')} placeholder={editingId ? '' : 'Để trống để tự sinh theo cấu hình'} /></label><label>{config.codeLabel}<input {...register('tourCode')} /></label><label>Mã giữ chỗ<input {...register('holdCode')} /></label><label>{config.nameLabel}<input required {...register('name')} /></label><label>Tuyến / hành trình<input {...register('route')} /></label><label>Thị trường<input {...register('marketGroup')} /></label>
                     <label>Ngày đặt<input type="date" {...register('bookingDate')} /></label><label>Ngày thanh toán<input type="date" {...register('paymentDate')} /></label><label>Ngày đi / check-in<input type="date" {...register('startDate')} /></label><label>Ngày về / check-out<input type="date" {...register('endDate')} /></label><label>Trạng thái<select disabled={Boolean(editingId) && !canChangeStatus} {...register('status')}>{(editingId ? statusOptions : ['DRAFT', 'UPCOMING']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select></label><label>Chi nhánh<input {...register('branch')} /></label>
                   </div></fieldset>
                   <fieldset><legend>Khách hàng</legend><div className="quoteFormGrid">

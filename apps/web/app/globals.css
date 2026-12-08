@@ -2580,3 +2580,12 @@ label { min-width: 0; }
 .compactListTableWrap > table.compactListTable td > .guideProfileCell, .guideProfileCell { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .compactListTable .guideProfileCell > span { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; }
 .guideDocAlert { height: auto; border-radius: 8px; line-height: 1.35; padding-top: 3px; padding-bottom: 3px; }
+.orderCodeTable td input { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.orderCodeTable td:first-child { white-space: nowrap; }
+.orderCodeTable, .fitTable.orderCodeTable { table-layout: fixed; width: 100%; min-width: 0; }
+.orderCodeTable th:nth-child(1) { width: 22%; }
+.orderCodeTable th:nth-child(2) { width: 38%; }
+.orderCodeTable th:nth-child(3) { width: 24%; }
+.orderCodeTable th:nth-child(4) { width: 16%; }
+.orderCodeTable td { vertical-align: middle; }
+.orderCodeTable td:last-child { white-space: nowrap; }

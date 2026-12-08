@@ -94,8 +94,8 @@ for (const snippet of [
   assertContains(quotations, snippet, 'quotation required field');
 }
 
+// Order code may be left blank on a new order: the API fills it from the order code pattern.
 for (const snippet of [
-  "<input required {...register('systemCode')}",
   "<input required {...register('name')}",
 ]) {
   assertContains(ordersClient, snippet, 'typed order required field');

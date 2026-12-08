@@ -1982,6 +1982,14 @@ model CompanySetting {
   updatedAt           DateTime @updatedAt
 }
 
+/// Order code pattern per order type (TourKit: cấu trúc mã đơn), e.g. LT{YY}{MM}{DD}-{SEQ3}.
+model OrderCodeConfig {
+  type      OrderType @id
+  pattern   String
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+}
+
 model CustomerTypeConfig {
   id          String     @id @default(uuid())
   code        String     @unique

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceApprovalStatus, OrderHoldGroupStatus, OrderStatus, OrderType, Prisma } from '@prisma/client';
+import { nextOrderCode } from './order-codes';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
@@ -238,6 +239,8 @@ export class OrdersService {
   private async createWithin(tx: Prisma.TransactionClient, type: OrderType, scopedDto: ScopedOrderDto, user?: RequestUser) {
     assertMemberGroups(scopedDto.members, []);
     const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
+    // Blank code on a new order: generate it from the order code pattern of this type.
+    if (!orderDto.systemCode?.trim()) orderDto.systemCode = await nextOrderCode(tx, type, orderDto.startDate);
     await assertHotelOrderSupplierServiceLinks(tx, type, orderDto);
     await assertOrderSupplierServiceLinks(tx, type, orderDto);
     // A new order has collected and paid nothing until finance approves receipts/payments.

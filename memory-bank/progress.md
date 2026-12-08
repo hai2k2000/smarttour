@@ -1,5 +1,6 @@
 # Progress
 
+- Configurable order codes (2026-12-09): local API run (bad patterns refused, LANDTOUR_{DD}_{MM}_{YYYY} gives -2/-3 on repeat, 4 parallel creates got 0001..0004 with no clash, manual code kept, default FIT pattern from departure date) and a form save with a blank code. Contract `scripts/test-order-code-config-contract.js` in CI; required-fields contract no longer expects the code input to be required.
 - Guide online sign-up and document expiry alerts (2026-12-09): local API run (link create/revoke, bad token 404, pending hidden from order guide picker until approved, reject needs reason, 6th sign-up per IP gets 429) and Playwright screenshots of the public form, link dialog and list badges. Contract `scripts/test-guide-online-registration-contract.js` in CI.
 - Invoice request from order (2026-12-08): local check (draft VAT invoice linked to the order, 9,000,000 + 8% = 9,720,000, list filtered by order) and UI screenshots. Contract `scripts/test-order-invoice-request-contract.js` in CI.
 - Hotel booking approval (2026-12-08): local check (new booking pending and absent from profit report, approve -> present, note edit keeps approval, revenue edit -> pending, reject needs reason, non-hotel 400) and UI screenshots. Contract `scripts/test-hotel-booking-approval-contract.js` in CI. Prod needs migration.

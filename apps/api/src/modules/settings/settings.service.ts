@@ -1,4 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { OrderType } from '@prisma/client';
+import { DEFAULT_ORDER_CODE_PATTERNS, orderCodePatternError, renderOrderCode } from '../orders/order-codes';
+import { UpdateOrderCodeSettingsDto } from './dto/order-code-setting.dto';
 import { PrismaService } from '../../database/prisma.service';
 import { RequestUser } from '../auth/data-scope';
 import { UpdateCompanySettingDto } from './dto/company-setting.dto';
@@ -38,5 +41,32 @@ export class SettingsService {
     const select = Object.fromEntries(PUBLIC_COMPANY_FIELDS.map((field) => [field, true])) as Record<(typeof PUBLIC_COMPANY_FIELDS)[number], true>;
     const row = await this.prisma.companySetting.findUnique({ where: { id: COMPANY_ID }, select });
     return row ?? Object.fromEntries(PUBLIC_COMPANY_FIELDS.map((field) => [field, null]));
+  }
+
+  async getOrderCodes() {
+    const rows = await this.prisma.orderCodeConfig.findMany({ select: { type: true, pattern: true, updatedAt: true } });
+    const saved = new Map(rows.map((row) => [row.type, row]));
+    const now = new Date();
+    return (Object.keys(DEFAULT_ORDER_CODE_PATTERNS) as OrderType[]).map((type) => {
+      const pattern = saved.get(type)?.pattern || DEFAULT_ORDER_CODE_PATTERNS[type];
+      return { type, pattern, defaultPattern: DEFAULT_ORDER_CODE_PATTERNS[type], isDefault: !saved.has(type), example: renderOrderCode(pattern, now, 1) };
+    });
+  }
+
+  async updateOrderCodes(dto: UpdateOrderCodeSettingsDto, user?: RequestUser) {
+    const errors = dto.items.flatMap((item) => {
+      const pattern = item.pattern.trim();
+      const error = pattern ? orderCodePatternError(pattern) : null;
+      return error ? [`${item.type}: ${error}`] : [];
+    });
+    if (errors.length) throw new BadRequestException(errors);
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of dto.items) {
+        const pattern = item.pattern.trim();
+        if (!pattern || pattern === DEFAULT_ORDER_CODE_PATTERNS[item.type]) await tx.orderCodeConfig.deleteMany({ where: { type: item.type } });
+        else await tx.orderCodeConfig.upsert({ where: { type: item.type }, create: { type: item.type, pattern, updatedBy: user?.id ?? null }, update: { pattern, updatedBy: user?.id ?? null } });
+      }
+    });
+    return this.getOrderCodes();
   }
 }
