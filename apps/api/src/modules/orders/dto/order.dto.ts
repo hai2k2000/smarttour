@@ -245,6 +245,15 @@ export class OrderHoldGroupStatusDto {
   @ApiPropertyOptional({ description: 'New hold time when re-holding an expired group' }) @IsOptional() @IsDateString() holdUntil?: string;
 }
 
+export class BulkDeparturesDto {
+  @ApiProperty() @IsDateString() fromDate!: string;
+  @ApiProperty() @IsDateString() toDate!: string;
+  @ApiProperty({ type: [Number], description: '0 = Sunday ... 6 = Saturday' })
+  @IsArray() @ArrayMinSize(1, { message: 'Chọn ít nhất một thứ trong tuần' }) @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true })
+  weekdays!: number[];
+  @ApiPropertyOptional({ description: 'Copy the estimate and operation tables of the template (default true)' }) @IsOptional() @IsBoolean() copyCosts?: boolean;
+}
+
 export class OrderHoldGroupTransferDto {
   @ApiProperty({ description: 'FIT order (departure) the group moves to' }) @IsString() @MinLength(1) @MaxLength(64) targetOrderId!: string;
 }

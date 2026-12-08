@@ -3,7 +3,7 @@ import { FinanceApprovalStatus, OrderHoldGroupStatus, OrderStatus, OrderType, Pr
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
-import { CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
+import { BulkDeparturesDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
 import { OrderAllotmentService } from './order-allotment-sync';
 import { calculateOrderTotals } from './order-calculator';
 import { OrderChildrenSyncService } from './order-children-sync';
@@ -12,6 +12,7 @@ import { assertSeatCapacity, mergeOrderDateInput, mergeOrderTotalsInput, NEW_ORD
 import { getHotelBookingOrderDocument } from './order-document';
 import { getOrderTourDocuments } from './order-tour-documents';
 import { listOrderEmails, sendOrderEmail } from './order-emails';
+import { bulkDepartureDates, departureCode, shiftedDepartureDates } from './order-bulk-departures';
 import { MailService } from '../mail/mail.service';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
@@ -408,6 +409,46 @@ export class OrdersService {
   async copy(typePath: string, id: string, user?: RequestUser) {
     const order = await this.loadForCopy(typePath, id, user);
     return this.create(typePath, toOrderCopyDto(order), user);
+  }
+
+  /**
+   * TourKit "tạo tour hàng loạt": copy a FIT departure onto every chosen weekday in a date range. End date and
+   * receive/close deadlines keep the template's distance from its start; members, guides and hold groups are
+   * not copied. Dates whose code already exists are skipped. All departures are created in one transaction.
+   */
+  async bulkDepartures(typePath: string, id: string, dto: BulkDeparturesDto, user?: RequestUser) {
+    if (this.resolveType(typePath) !== 'FIT_TOUR') throw new BadRequestException('Tạo tour hàng loạt chỉ dùng cho tour FIT');
+    const template = await this.loadForCopy(typePath, id, user);
+    const dates = bulkDepartureDates(dto.fromDate, dto.toDate, dto.weekdays);
+    const base = toOrderCopyDto(template);
+    const codes = dates.map((date) => departureCode(template.systemCode, date));
+    const taken = new Set((await this.prisma.order.findMany({ where: { systemCode: { in: codes } }, select: { systemCode: true } })).map((row) => row.systemCode));
+    const copyCosts = dto.copyCosts !== false;
+    const created: { id: string; systemCode: string; startDate: string }[] = [];
+    const skipped: string[] = [];
+    await this.prisma.$transaction(async (tx) => {
+      for (const [index, date] of dates.entries()) {
+        const systemCode = codes[index];
+        if (taken.has(systemCode) || date.getTime() === template.startDate?.getTime()) {
+          skipped.push(systemCode);
+          continue;
+        }
+        const order = await this.createInTransaction(tx, typePath, {
+          ...base,
+          ...shiftedDepartureDates(template, date),
+          systemCode,
+          name: template.name,
+          publicSchedule: template.publicSchedule,
+          members: [],
+          guides: [],
+          operationItems: copyCosts ? base.operationItems : [],
+          budgetItems: copyCosts ? base.budgetItems : [],
+        } as CreateOrderDto, user);
+        created.push({ id: order.id, systemCode: order.systemCode, startDate: date.toISOString() });
+      }
+      await tx.orderLog.create({ data: { orderId: template.id, userId: user?.id, action: 'BULK_DEPARTURES', newValue: { created: created.map((row) => row.systemCode), skipped } } });
+    }, { timeout: 120_000 });
+    return { created, skipped };
   }
 
   async settle(typePath: string, id: string, user?: RequestUser) {
