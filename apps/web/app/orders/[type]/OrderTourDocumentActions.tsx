@@ -1,10 +1,11 @@
 'use client';
 
-import { Download, Printer } from 'lucide-react';
+import { Download, Mail, Printer } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { authFetch, authHeaders } from '../../authFetch';
 import { usePermissions } from '../../usePermissions';
 import type { OrderRouteType } from '../order-config';
+import OrderEmailDialog from './OrderEmailDialog';
 import {
   downloadOrderTourDocument,
   orderTourDocumentKinds,
@@ -40,6 +41,7 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
   const { can, permissionsReady } = usePermissions();
   const [kind, setKind] = useState<OrderTourDocumentKind>('tour-order');
   const [busy, setBusy] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const inFlight = useRef(false);
 
   if (!permissionsReady || !orderId || !can('order.view') || !can('order.export')) return null;
@@ -101,6 +103,10 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
       <button type="button" className="secondaryButton" disabled={off} onClick={() => run('print')} title={`In ${label}`}>
         <Printer size={17} /> In
       </button>
+      <button type="button" className="secondaryButton" disabled={off} onClick={() => setEmailing(true)} title={`Gửi ${label} qua email`}>
+        <Mail size={17} /> Email
+      </button>
+      {emailing ? <OrderEmailDialog apiBase={browserApiBase()} typePath={type} orderId={orderId} kind={kind} label={label} onClose={() => setEmailing(false)} onSent={onMessage} /> : null}
     </span>
   );
 }

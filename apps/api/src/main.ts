@@ -10,12 +10,20 @@ import { HttpErrorResponseFilter } from './http-error-response.filter';
 import { RequestLoggingInterceptor } from './request-logging.interceptor';
 import { validationExceptionFactory } from './validation-exception.factory';
 
+type Middleware = (req: unknown, res: unknown, next: () => void) => void;
+// express ships with @nestjs/platform-express; typed loosely to avoid a separate @types/express dependency.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const expressJson = (require('express') as { json(options: { limit: string }): Middleware }).json;
+
 async function bootstrap() {
   assertSecureRuntimeConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.disable('x-powered-by');
   const corsOrigins = configuredCorsOrigins();
   app.setGlobalPrefix('api');
+  // Emailing an order document posts the rendered document (up to ~2 MB); every other route keeps the 100 kB default.
+  const largeJson = expressJson({ limit: '3mb' });
+  app.use('/api/orders/:type/:id/emails', (req: unknown, res: unknown, next: () => void) => largeJson(req, res, next));
   app.use(createCorrelationIdMiddleware());
   app.enableCors({
     credentials: true,

@@ -2958,3 +2958,28 @@ model OrderFeedback {
   @@index([status])
   @@index([customerId])
 }
+
+enum OutboundEmailStatus {
+  SENT
+  FAILED
+}
+
+/// Emails sent from SmartTour (order documents for now), kept as a send history.
+model OutboundEmail {
+  id           String              @id @default(uuid())
+  entityType   String
+  entityId     String
+  documentKind String?
+  toEmails     String[]
+  ccEmails     String[]
+  subject      String
+  fileName     String?
+  status       OutboundEmailStatus
+  error        String?
+  messageId    String?
+  sentById     String?
+  sentByName   String?
+  createdAt    DateTime            @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}

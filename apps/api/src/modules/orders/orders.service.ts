@@ -3,7 +3,7 @@ import { FinanceApprovalStatus, OrderHoldGroupStatus, OrderStatus, OrderType, Pr
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
-import { CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
+import { CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
 import { OrderAllotmentService } from './order-allotment-sync';
 import { calculateOrderTotals } from './order-calculator';
 import { OrderChildrenSyncService } from './order-children-sync';
@@ -11,6 +11,8 @@ import { OrderCustomerSnapshotService } from './order-customer-snapshot';
 import { assertSeatCapacity, mergeOrderDateInput, mergeOrderTotalsInput, NEW_ORDER_STATUSES, orderStatusForAllotment, ScopedOrderDto, shouldResyncHotelAllotments, toOrderCopyDto, toOrderData, validateOrderDates } from './order-data-mapper';
 import { getHotelBookingOrderDocument } from './order-document';
 import { getOrderTourDocuments } from './order-tour-documents';
+import { listOrderEmails, sendOrderEmail } from './order-emails';
+import { MailService } from '../mail/mail.service';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
 import { assertHotelOrderSupplierServiceLinks } from './order-supplier-service-links';
@@ -50,7 +52,9 @@ export class OrdersService {
     children?: OrderChildrenSyncService,
     allotments?: OrderAllotmentService,
     customerSnapshot?: OrderCustomerSnapshotService,
+    mail?: MailService,
   ) {
+    this.mail = mail ?? new MailService();
     this.allotments = allotments ?? new OrderAllotmentService();
     this.lifecycle = lifecycle ?? new OrderLifecycleService(this.allotments);
     this.children = children ?? new OrderChildrenSyncService();
@@ -151,6 +155,16 @@ export class OrdersService {
 
   tourDocuments(typePath: string, id: string, user?: RequestUser) {
     return getOrderTourDocuments(this.prisma, this.resolveType(typePath), id, user);
+  }
+
+  private readonly mail: MailService;
+
+  emails(typePath: string, id: string, user?: RequestUser) {
+    return listOrderEmails(this.prisma, this.mail, this.resolveType(typePath), id, user);
+  }
+
+  sendEmail(typePath: string, id: string, dto: SendOrderEmailDto, user?: RequestUser) {
+    return sendOrderEmail(this.prisma, this.mail, this.resolveType(typePath), id, dto, user);
   }
 
   async detail(typePath: string, id: string, user?: RequestUser) {

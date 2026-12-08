@@ -2,12 +2,13 @@
 
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
-import { Printer } from 'lucide-react';
+import { Mail, Printer } from 'lucide-react';
 import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { usePermissions } from '../../usePermissions';
 import { CustomerPicker, type CustomerOption } from './OrderPickers';
 import { approverLabel, useFinanceApprovers } from '../../finance/financeApprovers';
 import { printOrderTourDocument, type OrderTourDocumentsModel } from './order-tour-documents';
+import OrderEmailDialog from './OrderEmailDialog';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -151,6 +152,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
   const receiptApprovers = useFinanceApprovers('receipts', canCreateReceipt);
   const [receiptFor, setReceiptFor] = useState<{ group: HoldGroup; amount: string; paymentMethod: string; paymentDate: string; approverId: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [emailGroup, setEmailGroup] = useState<HoldGroup | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const groups = order.holdGroups || [];
@@ -341,6 +343,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
                   <td className="orderHoldGroupActions">
                     {canManage && !['CANCELLED', 'EXPIRED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => { setError(''); setDraft(draftFromGroup(group)); }}>Sửa</button> : null}
                     {canPrint && group.status !== 'CANCELLED' ? <button type="button" className="secondaryButton" disabled={busy} title={`In xác nhận giữ chỗ nhóm ${group.code}`} aria-label={`In xác nhận giữ chỗ nhóm ${group.code}`} onClick={() => void printConfirmation(group)}><Printer size={15} /></button> : null}
+                    {canPrint && ['HOLDING', 'DEPOSITED', 'CONFIRMED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} title={`Gửi email xác nhận giữ chỗ nhóm ${group.code}`} aria-label={`Gửi email xác nhận giữ chỗ nhóm ${group.code}`} onClick={() => { setError(''); setNotice(''); setEmailGroup(group); }}><Mail size={15} /></button> : null}
                     {canCreateReceipt && !['CANCELLED', 'EXPIRED'].includes(group.status) && num(group.amount) > num(group.paidAmount) ? <button type="button" disabled={busy} onClick={() => openReceipt(group)}>Thu tiền</button> : null}
                     {canManage && group.status === 'HOLDING' ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'DEPOSITED')}>Đã cọc</button> : null}
                     {canManage && ['HOLDING', 'DEPOSITED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'CONFIRMED')}>Xác nhận</button> : null}
@@ -353,6 +356,8 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
           </table>
         </div>
       ) : <div className="orderFinanceHistoryState">Chưa có nhóm giữ chỗ. Thêm nhóm khi khách hoặc đại lý đặt chỗ vào tour này.</div>}
+
+      {emailGroup ? <OrderEmailDialog apiBase={API_URL} typePath={typePath} orderId={order.id} kind="hold-confirmation" label="Xác nhận giữ chỗ" holdGroupId={emailGroup.id} onClose={() => setEmailGroup(null)} onSent={setNotice} /> : null}
 
       {receiptFor ? (
         <div className="modalOverlay orderFinanceDraftOverlay" role="dialog" aria-modal="true" aria-label="Thu tiền nhóm giữ chỗ">

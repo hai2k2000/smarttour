@@ -2549,4 +2549,10 @@ label { min-width: 0; }
 .orderHoldGroupModal { max-width: 760px; }
 .orderHoldGroupNote { display: grid; gap: 4px; }
 .orderHoldGroupTotal { margin: 0; }
+.orderEmailModal { width: min(720px, calc(100vw - 32px)); }
+.orderEmailForm { display: grid; gap: 10px; margin: 12px 0; }
+.orderEmailForm label { display: grid; gap: 4px; font-weight: 600; }
+.orderEmailForm textarea { resize: vertical; font: inherit; }
+.orderEmailHistory { margin-top: 6px; font-size: 13px; }
+.orderEmailHistory ul { margin: 6px 0 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
 .orderHoldGroups td > span:not(.statusPill) { display: block; font-size: 12px; color: #5b6b5a; }

@@ -80,6 +80,7 @@ jobs:
           node scripts/test-tour-quote-convert-contract.js
           node scripts/test-finance-approver-contract.js
           node scripts/test-order-hold-groups-contract.js
+          node scripts/test-order-emails-contract.js
           node scripts/test-action-endpoint-status-contract.js
           node scripts/test-error-response-contract.js
           node scripts/test-logging-correlation-contract.js

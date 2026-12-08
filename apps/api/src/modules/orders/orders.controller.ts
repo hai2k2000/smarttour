@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
-import { CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
 @ApiTags('orders')
@@ -50,6 +50,18 @@ export class OrdersController {
   @RequirePermissions('order.view', 'order.export')
   tourDocuments(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
     return this.ordersService.tourDocuments(type, id, request.user);
+  }
+
+  @Get(':type/:id/emails')
+  @RequirePermissions('order.view')
+  emails(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.emails(type, id, request.user);
+  }
+
+  @Post(':type/:id/emails')
+  @RequirePermissions('order.view', 'order.export')
+  sendEmail(@Param('type') type: string, @Param('id') id: string, @Body() dto: SendOrderEmailDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.sendEmail(type, id, dto, request.user);
   }
 
   @Get(':type/:id')

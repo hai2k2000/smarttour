@@ -1,5 +1,6 @@
 # Progress
 
+- Email order documents (2026-12-08): checked against a local SMTP sink (dedupe to/cc, safe attachment name, reply-to sender, 400 on bad kind/email/empty to, 404 on wrong type, history list) and UI screenshot. Contract `scripts/test-order-emails-contract.js` in CI. Prod needs migration + SMTP env.
 - FIT hold groups step 3 (2026-12-08): expiry sweep checked on local Postgres (stale group expired and seatHeld 6 -> 3 without opening the order); group confirmation and member-by-group documents checked in the browser. Contracts `test-order-hold-groups-contract.js` and `test-orders-tour-documents-contract.js` extended. No new migration.
 - FIT hold groups step 2 (2026-12-08): local Postgres check (foreign group 400, draft receipt no change, approve 2M -> DEPOSITED, approve rest -> CONFIRMED, cancel reverses back to DEPOSITED then HOLDING, departure customer does not block group receipts) and UI screenshot. Migration not yet applied on prod.
 - FIT hold groups step 1 (2026-12-08): local Postgres check (overbook 400, deposit moves held->sold, form cannot override seats, foreign member group 400, lazy expiry frees seats, re-hold needs new time, cancel frees seats and revenue, non-FIT rejected) and UI screenshot. Contract `scripts/test-order-hold-groups-contract.js` in CI. Migration not yet applied on prod.

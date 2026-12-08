@@ -21,6 +21,7 @@ export type OrderTourDocumentsModel = {
     department: string | null;
     customerName: string | null;
     customerPhone: string | null;
+    customerEmail?: string | null;
     agencyName: string | null;
     operatorOwner: string | null;
     approver: string | null;

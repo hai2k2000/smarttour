@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { FlightTicketStatus, OrderCostStatus, OrderHoldGroupStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
+import { ORDER_EMAIL_DOCUMENT_KINDS, ORDER_EMAIL_MAX_DOCUMENT_CHARS, ORDER_EMAIL_MAX_RECIPIENTS } from '../order-emails';
 
 const ID_MAX = 80;
 const CODE_MAX = 80;
@@ -242,4 +243,50 @@ export class OrderHoldGroupStatusDto {
   @ApiProperty({ enum: OrderHoldGroupStatus }) @IsEnum(OrderHoldGroupStatus) status!: OrderHoldGroupStatus;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
   @ApiPropertyOptional({ description: 'New hold time when re-holding an expired group' }) @IsOptional() @IsDateString() holdUntil?: string;
+}
+
+export class SendOrderEmailDto {
+  @ApiProperty({ enum: ORDER_EMAIL_DOCUMENT_KINDS })
+  @IsIn(ORDER_EMAIL_DOCUMENT_KINDS, { message: 'Loại chứng từ không hợp lệ' })
+  documentKind!: (typeof ORDER_EMAIL_DOCUMENT_KINDS)[number];
+
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Cần ít nhất một người nhận' })
+  @ArrayMaxSize(ORDER_EMAIL_MAX_RECIPIENTS, { message: `Tối đa ${ORDER_EMAIL_MAX_RECIPIENTS} người nhận` })
+  @IsEmail({}, { each: true, message: 'Email người nhận không hợp lệ' })
+  @MaxLength(254, { each: true })
+  to!: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ORDER_EMAIL_MAX_RECIPIENTS, { message: `Tối đa ${ORDER_EMAIL_MAX_RECIPIENTS} email CC` })
+  @IsEmail({}, { each: true, message: 'Email CC không hợp lệ' })
+  @MaxLength(254, { each: true })
+  cc?: string[];
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(1, { message: 'Cần tiêu đề email' })
+  @MaxLength(200)
+  subject!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  message?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  fileName?: string;
+
+  @ApiProperty({ description: 'Rendered document HTML, attached as a Word file' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(ORDER_EMAIL_MAX_DOCUMENT_CHARS, { message: 'Chứng từ quá lớn để gửi email' })
+  documentHtml!: string;
 }
