@@ -356,7 +356,7 @@ function initialsFor(name?: string, email?: string) {
 export default function AppShell({ children }: { children: ReactNode }) {
   // Customer-facing pages render without the internal sidebar and header.
   const shellPath = usePathname();
-  if (shellPath?.startsWith('/lich-khoi-hanh') || shellPath?.startsWith('/dang-ky-hdv')) return <>{children}</>;
+  if (shellPath?.startsWith('/lich-khoi-hanh') || shellPath?.startsWith('/dang-ky-hdv') || shellPath?.startsWith('/khao-sat')) return <>{children}</>;
   return (
     <Suspense fallback={<div className="appShellFallback" />}>
       <AppShellContent>{children}</AppShellContent>

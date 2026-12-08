@@ -23,7 +23,7 @@ export class SettingsService {
     const found = await this.prisma.companySetting.findUnique({ where: { id: COMPANY_ID } });
     // The guide sign-up token is managed on the guide list (guide.manage), not shown with company info.
     const row = found ? (({ guideRegistrationToken: _token, ...rest }) => rest)(found) : null;
-    return row ?? { id: COMPANY_ID, ...Object.fromEntries(COMPANY_FIELDS.map((field) => [field, null])), autoApproveOrderReceipts: false, updatedBy: null, updatedAt: null };
+    return row ?? { id: COMPANY_ID, ...Object.fromEntries(COMPANY_FIELDS.map((field) => [field, null])), autoApproveOrderReceipts: false, autoSendSurveys: false, updatedBy: null, updatedAt: null };
   }
 
   updateCompany(dto: UpdateCompanySettingDto, user?: RequestUser) {
@@ -33,6 +33,7 @@ export class SettingsService {
       if (value !== undefined) data[field] = value.trim() || null;
     }
     if (dto.autoApproveOrderReceipts !== undefined) data.autoApproveOrderReceipts = dto.autoApproveOrderReceipts;
+    if (dto.autoSendSurveys !== undefined) data.autoSendSurveys = dto.autoSendSurveys;
     data.updatedBy = user?.email ?? user?.id ?? null;
     return this.prisma.companySetting
       .upsert({ where: { id: COMPANY_ID }, create: { id: COMPANY_ID, ...data }, update: data })

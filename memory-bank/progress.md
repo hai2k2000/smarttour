@@ -1,5 +1,6 @@
 # Progress
 
+- Customer survey link (2026-12-10): API created a link, the public page took a 4-star answer with per-question scores (saved as ONLINE_SURVEY feedback), a bad token returned 404, and with the switch on the sweep emailed two tours that ended yesterday exactly once. Screenshots of the mobile survey page and the order step. Contract `scripts/test-order-survey-link-contract.js`.
 - Notification centre (2026-12-09): a second local user mentioned admin in a quote comment; admin's bell listed the mention plus live counts (receipts waiting 2, group flights overdue 2, guide documents 1); clicking opened the quote via ?open= and marked it read. Contract `scripts/test-notification-center-contract.js`.
 - Tour quote comments (2026-12-09): Playwright posted two comments on a local quote, one mentioning a staff user; the SMTP sink got the mention email; an unknown mention id returns 400. Contract `scripts/test-tour-quote-comments-contract.js`.
 - Auto-approve order receipts (2026-12-09): API check with the switch off (DRAFT), on with source ORDER (APPROVED, order paidAmount +1,000,000), on without source (DRAFT) and on with a named approver (DRAFT). Contract `scripts/test-auto-approve-order-receipts-contract.js`.

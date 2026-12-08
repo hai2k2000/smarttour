@@ -759,6 +759,10 @@ model Order {
   note              String?
   handoverRequest   String?
   surveyDescription String?
+  /// Secret part of the customer survey link (/khao-sat/<token>); created on demand or by the after-tour sweep.
+  surveyToken       String?               @unique
+  /// When the survey link was emailed to the customer (manually or automatically after the tour).
+  surveySentAt      DateTime?
   settledAt         DateTime?
   deletedAt         DateTime?
   guides            OrderGuide[]
@@ -1993,6 +1997,8 @@ model CompanySetting {
   guideRegistrationToken String? @unique
   /// TourKit "tự động duyệt": receipts created from an order screen are approved at once (unless an approver is named).
   autoApproveOrderReceipts Boolean @default(false)
+  /// Email the survey link to the order's customer once the tour has ended (needs SMTP and SMARTTOUR_WEB_URL).
+  autoSendSurveys     Boolean  @default(false)
   updatedBy           String?
   updatedAt           DateTime @updatedAt
 }

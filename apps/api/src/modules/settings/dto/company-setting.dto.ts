@@ -18,4 +18,6 @@ export class UpdateCompanySettingDto {
   @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
   /** Approve receipts created from an order screen at once (TourKit: tự động duyệt). */
   @IsOptional() @IsBoolean() autoApproveOrderReceipts?: boolean;
+  /** Email the survey link to customers once their tour has ended. */
+  @IsOptional() @IsBoolean() autoSendSurveys?: boolean;
 }

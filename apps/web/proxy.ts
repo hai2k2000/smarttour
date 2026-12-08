@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 const publicFile = /\.[^/]+$/;
-const publicPrefixes = ['/login', '/_next', '/brand', '/lich-khoi-hanh', '/dang-ky-hdv'];
+const publicPrefixes = ['/login', '/_next', '/brand', '/lich-khoi-hanh', '/dang-ky-hdv', '/khao-sat'];
 const publicFiles = new Set(['/favicon.ico', '/favicon-32x32.png', '/icon-192.png']);
 
 export async function proxy(request: NextRequest) {

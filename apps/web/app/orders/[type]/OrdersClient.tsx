@@ -22,6 +22,7 @@ import OrderHoldGroupsPanel, { HoldGroupOptionsContext, HoldGroupSelect, type Ho
 import { CustomerPicker, GuidePickerCell, OrderPickerContext, ServicePickerCell, SupplierPickerCell, useOrderPickerData } from './OrderPickers';
 import { StaffSelect } from '../../StaffSelect';
 import { groupFlightDeadlineText, groupFlightSteps, nextGroupFlightDeadline } from './group-flight';
+import OrderSurveyLink from './OrderSurveyLink';
 
 type RowColumn = [string, string, ('text' | 'number' | 'date' | 'datetime-local' | 'textarea' | 'status' | 'passengerType' | 'language' | 'supplier' | 'hotelService' | 'anySupplier' | 'anyService' | 'guidePick' | 'holdGroup')?];
 
@@ -784,6 +785,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
                 {!isHotelBooking && activeStep === 4 ? <fieldset><legend>Yêu cầu bàn giao</legend><div className="quoteFormGrid">
                   <label className="span2">Nội dung bàn giao<textarea rows={5} {...register('handoverRequest')} /></label>
                 </div></fieldset> : null}
+                {showSurvey && editingId ? <OrderSurveyLink orderId={editingId} canManage={canManageOrders} /> : null}
                 {showSurvey ? <fieldset><legend>Mô tả đánh giá</legend><div className="quoteFormGrid">
                   <label className="span2">Mô tả chung<textarea rows={4} {...register('surveyDescription')} /></label>
                 </div></fieldset> : null}

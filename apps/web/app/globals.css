@@ -2667,3 +2667,7 @@ label { min-width: 0; }
 .notificationItem span { color: #475569; font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .notificationItem small { color: #94a3b8; font-size: 12px; }
 .notificationUnread { border-color: #99f6e4; background: #f0fdfa; }
+.orderSurveyLink { display: grid; gap: 8px; }
+.orderSurveyLink p { margin: 0; }
+.orderSurveyActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.orderSurveyActions input { flex: 1 1 320px; min-width: 0; }

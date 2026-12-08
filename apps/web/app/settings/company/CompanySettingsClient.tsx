@@ -44,6 +44,7 @@ export default function CompanySettingsClient() {
   const [company, setCompany] = useState<Company>(emptyCompany);
   const [updatedAt, setUpdatedAt] = useState('');
   const [autoApproveOrderReceipts, setAutoApproveOrderReceipts] = useState(false);
+  const [autoSendSurveys, setAutoSendSurveys] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -63,6 +64,7 @@ export default function CompanySettingsClient() {
     setCompany(Object.fromEntries(Object.keys(emptyCompany).map((key) => [key, typeof data[key] === 'string' ? data[key] : ''])) as Company);
     setUpdatedAt(typeof data.updatedAt === 'string' ? data.updatedAt : '');
     setAutoApproveOrderReceipts(data.autoApproveOrderReceipts === true);
+    setAutoSendSurveys(data.autoSendSurveys === true);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -70,7 +72,7 @@ export default function CompanySettingsClient() {
     setBusy(true);
     setMessage('Đang lưu...');
     try {
-      const response = await authFetch('/api/settings/company', { method: 'PUT', headers: authJsonHeaders(), body: JSON.stringify({ ...company, autoApproveOrderReceipts }) });
+      const response = await authFetch('/api/settings/company', { method: 'PUT', headers: authJsonHeaders(), body: JSON.stringify({ ...company, autoApproveOrderReceipts, autoSendSurveys }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(apiMessage(data));
       applyCompany(data);
@@ -107,6 +109,13 @@ export default function CompanySettingsClient() {
         <label className="settingsCheckbox">
           <input type="checkbox" checked={autoApproveOrderReceipts} disabled={loading} onChange={(event) => setAutoApproveOrderReceipts(event.target.checked)} />
           <span>Tự động duyệt phiếu thu tạo từ đơn hàng<small>Phiếu thu lập trong đơn (kể cả theo nhóm giữ chỗ) được duyệt ngay và cộng vào số đã thu. Phiếu có chọn người duyệt vẫn chờ người đó duyệt.</small></span>
+        </label>
+      </section>
+      <section className="panel">
+        <div className="sectionHeader"><h2>Khảo sát khách hàng</h2></div>
+        <label className="settingsCheckbox">
+          <input type="checkbox" checked={autoSendSurveys} disabled={loading} onChange={(event) => setAutoSendSurveys(event.target.checked)} />
+          <span>Tự động gửi link khảo sát khi tour kết thúc<small>Sau ngày về, hệ thống gửi email mời đánh giá tới email khách trên đơn (mỗi đơn một lần, chỉ các tour kết thúc trong 7 ngày gần nhất). Cần cấu hình SMTP và SMARTTOUR_WEB_URL trên máy chủ.</small></span>
         </label>
       </section>
       <div className="hotelFormActions orderActions">
