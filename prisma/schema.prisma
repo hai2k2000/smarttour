@@ -491,6 +491,7 @@ model TourQuote {
   convertedOrder     Order?           @relation("TourQuoteConvertedOrder", fields: [convertedOrderId], references: [id], onDelete: SetNull)
   costItems          QuoteCostItem[]
   itineraries        QuoteItinerary[]
+  comments           TourQuoteComment[]
   createdBy          String?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
@@ -3040,4 +3041,18 @@ enum BookingApprovalStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+/// Discussion on a tour quote (TourKit: bình luận, tag @ người nhận thông báo). Mentioned staff get an email when SMTP is set up.
+model TourQuoteComment {
+  id             String    @id @default(uuid())
+  quoteId        String
+  quote          TourQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  content        String
+  mentionUserIds String[]  @default([])
+  createdById    String?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+
+  @@index([quoteId, createdAt])
 }

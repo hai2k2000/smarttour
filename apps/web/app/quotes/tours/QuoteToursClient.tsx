@@ -10,6 +10,7 @@ import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { PermissionNotice, usePermissions } from '../../usePermissions';
 import { orderRouteByType } from '../../orders/order-config';
 import { parsePaxTiers, priceAtPax } from './quote-pax-tiers';
+import QuoteComments from './QuoteComments';
 
 const convertOrderTypes = [
   { value: 'landtours', label: 'Đơn LandTour' },
@@ -766,6 +767,8 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
                   </p>
                 </section>
               ) : null}
+
+              {editingId ? <QuoteComments quoteId={editingId} apiBase={browserApiBase()} /> : null}
 
               {error ? <div className="quoteAlert quoteAlertError"><AlertCircle size={16} /> {error}</div> : null}
 

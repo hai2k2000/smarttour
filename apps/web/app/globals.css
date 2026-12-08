@@ -2634,3 +2634,22 @@ label { min-width: 0; }
 .settingsCheckbox input { width: auto; margin-top: 3px; }
 .settingsCheckbox span { display: grid; gap: 4px; font-weight: 600; }
 .settingsCheckbox small { font-weight: 400; color: #64748b; }
+/* Tour quote comments (TourKit: bình luận báo giá, nhắc @ nhân viên). */
+.quoteComments h3 { display: flex; align-items: center; gap: 6px; }
+.quoteCommentList { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.quoteCommentList li { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+.quoteCommentList p { margin: 6px 0 0; white-space: pre-wrap; }
+.quoteCommentMeta { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.quoteCommentMeta span { color: #64748b; }
+.quoteCommentMeta button { margin-left: auto; }
+.quoteCommentMentions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.quoteCommentMentions span, .quoteMentionChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #075985; font-size: 12px; font-weight: 600; }
+.quoteMentionChip button { border: 0; background: transparent; padding: 0; min-height: 0; color: inherit; cursor: pointer; display: inline-flex; }
+.quoteCommentForm { display: grid; gap: 8px; }
+.quoteCommentForm textarea { width: 100%; }
+.quoteCommentActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quoteCommentActions > button { margin-left: auto; }
+.quoteMentionPick { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+.quoteMentionPick select { min-width: 200px; }
+.quoteCommentMeta button.quoteCommentDelete { background: transparent; border: 1px solid transparent; color: #94a3b8; box-shadow: none; min-height: 28px; padding: 4px 6px; }
+.quoteCommentMeta button.quoteCommentDelete:hover { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }

@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { QuoteCostType, QuoteStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { TOUR_QUOTE_ORDER_TYPES, TourQuoteOrderType } from '../tour-quote-order';
-import { ArrayMaxSize, IsArray, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 class QuoteCostItemDto {
   @ApiProperty({ enum: QuoteCostType })
@@ -309,4 +309,19 @@ export class UpdateQuoteStatusDto {
   @ApiProperty({ enum: QuoteStatus })
   @IsEnum(QuoteStatus)
   status!: QuoteStatus;
+}
+
+export class TourQuoteCommentDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(4000)
+  content!: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Staff user ids to notify (@mention)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  mentionUserIds?: string[];
 }
