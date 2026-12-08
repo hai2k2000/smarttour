@@ -72,6 +72,7 @@ const commonPermissionGroups = [
       'order.status.update',
       'order.settle',
       'order.unlock',
+      'order.booking.approve',
       'order.export',
       'quote.view',
       'quote.manage',

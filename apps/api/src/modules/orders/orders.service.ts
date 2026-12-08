@@ -3,7 +3,7 @@ import { FinanceApprovalStatus, OrderHoldGroupStatus, OrderStatus, OrderType, Pr
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
-import { BulkDeparturesDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
+import { BookingApprovalDto, BulkDeparturesDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
 import { OrderAllotmentService } from './order-allotment-sync';
 import { calculateOrderTotals } from './order-calculator';
 import { OrderChildrenSyncService } from './order-children-sync';
@@ -96,6 +96,8 @@ export class OrdersService {
       holdCode: true,
       ticketType: true,
       ticketStatus: true,
+      hotelStage: true,
+      bookingApprovalStatus: true,
       visaStatus: true,
       visaCountry: true,
       visaType: true,
@@ -246,6 +248,8 @@ export class OrdersService {
         ...toOrderData(orderDto),
         ...(type === 'VISA_ORDER' && orderDto.visaStatus === undefined ? { visaStatus: 'NEW' } : {}),
         ...(type === 'FLIGHT_ORDER' && orderDto.ticketStatus === undefined ? { ticketStatus: 'HOLDING' } : {}),
+        // A new hotel booking only counts in reports once someone with order.booking.approve approves it.
+        ...(type === 'HOTEL_BOOKING' ? { bookingApprovalStatus: 'PENDING', hotelStage: orderDto.hotelStage ?? 'QUOTA_HOLD' } : { hotelStage: null }),
         ...totals,
       } as Prisma.OrderCreateInput,
     });
@@ -284,14 +288,20 @@ export class OrdersService {
 
         const totalsInput = mergeOrderTotalsInput(current, orderDto);
         const totals = calculateOrderTotals(totalsInput, holdGroupRevenue(current.holdGroups));
+        // Approval covers the booking's numbers: changing revenue or cost of an approved hotel booking sends it back for approval.
+        const reapprove = current.type === 'HOTEL_BOOKING' && current.bookingApprovalStatus === 'APPROVED'
+          && (!new Prisma.Decimal(totals.totalRevenue).equals(current.totalRevenue) || !new Prisma.Decimal(totals.totalCost).equals(current.totalCost));
         const updatedOrder = await tx.order.update({
           where: { id },
           data: {
             ...toOrderData(orderDto),
+            ...(current.type === 'HOTEL_BOOKING' ? {} : { hotelStage: null }),
+            ...(reapprove ? { bookingApprovalStatus: 'PENDING', bookingApprovedBy: null, bookingApprovedAt: null } : {}),
             ...(orderDto.status === 'SETTLED' ? { settledAt: new Date() } : {}),
             ...totals,
           } as Prisma.OrderUpdateInput,
         });
+        if (reapprove) await tx.orderLog.create({ data: { orderId: id, userId: user?.id, action: 'BOOKING_APPROVAL', oldValue: { status: 'APPROVED' }, newValue: { status: 'PENDING', reason: 'Đổi doanh thu/chi phí sau khi duyệt' } } });
         await syncOrderTour(tx, updatedOrder);
         await this.children.sync(tx, id, orderDto);
         if (orderDto.guides || orderDto.startDate !== undefined || orderDto.endDate !== undefined) {
@@ -449,6 +459,29 @@ export class OrdersService {
       await tx.orderLog.create({ data: { orderId: template.id, userId: user?.id, action: 'BULK_DEPARTURES', newValue: { created: created.map((row) => row.systemCode), skipped } } });
     }, { timeout: 120_000 });
     return { created, skipped };
+  }
+
+  /** Approve, reject or reopen a hotel booking (TourKit: a booking counts in reports only once approved). */
+  bookingApproval(typePath: string, id: string, dto: BookingApprovalDto, user?: RequestUser) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOrderForWrite(tx, typePath, id, user);
+      if (order.type !== 'HOTEL_BOOKING') throw new BadRequestException('Chỉ booking khách sạn mới cần duyệt');
+      this.lifecycle.assertEditable(order);
+      const reason = dto.reason?.trim() || null;
+      if (dto.decision === 'REJECTED' && !reason) throw new BadRequestException('Nhập lý do từ chối booking');
+      if (order.bookingApprovalStatus === dto.decision) return order;
+      const actor = user?.name || user?.email || user?.id || 'system';
+      await tx.order.update({
+        where: { id },
+        data: dto.decision === 'APPROVED'
+          ? { bookingApprovalStatus: 'APPROVED', bookingApprovedBy: actor, bookingApprovedAt: new Date(), bookingRejectReason: null }
+          : dto.decision === 'REJECTED'
+            ? { bookingApprovalStatus: 'REJECTED', bookingApprovedBy: actor, bookingApprovedAt: new Date(), bookingRejectReason: reason }
+            : { bookingApprovalStatus: 'PENDING', bookingApprovedBy: null, bookingApprovedAt: null, bookingRejectReason: null },
+      });
+      await tx.orderLog.create({ data: { orderId: id, userId: user?.id, action: 'BOOKING_APPROVAL', oldValue: { status: order.bookingApprovalStatus }, newValue: { status: dto.decision, reason } } });
+      return tx.order.findUniqueOrThrow({ where: { id }, include: this.editInclude() });
+    });
   }
 
   async settle(typePath: string, id: string, user?: RequestUser) {

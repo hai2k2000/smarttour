@@ -189,6 +189,7 @@ const permissionLabels: Record<string, string> = {
   'order.view': 'Xem đơn hàng',
   'order.manage': 'Quản lý đơn hàng',
   'order.status.update': '\u0110\u1ed5\u0069 \u0074\u0072\u1ea1\u006e\u0067 \u0074\u0068\u00e1\u0069 \u0111\u01a1\u006e \u0068\u00e0\u006e\u0067',
+  'order.booking.approve': 'Duyệt booking khách sạn',
   'order.settle': '\u0043\u0068\u1ed1\u0074 \u0071\u0075\u0079\u1ebf\u0074 \u0074\u006f\u00e1\u006e \u0111\u01a1\u006e \u0068\u00e0\u006e\u0067',
   'order.unlock': '\u004d\u1edf \u006b\u0068\u00f3\u0061 \u0071\u0075\u0079\u1ebf\u0074 \u0074\u006f\u00e1\u006e \u0111\u01a1\u006e \u0068\u00e0\u006e\u0067',
   'order.export': 'Xuất đơn hàng',

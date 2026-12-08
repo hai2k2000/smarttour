@@ -2554,6 +2554,11 @@ label { min-width: 0; }
 .orderBulkWeekdays { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0 6px; }
 .orderBulkWeekdays .orderHoldGroupCheck, .orderBulkCopyCosts { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .orderBulkWeekdays input, .orderBulkCopyCosts input { width: auto; }
+.hotelBookingApproval { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 10px 12px; border: 1px solid #d9e7e3; border-radius: 10px; background: #f6fbfa; }
+.hotelBookingApproval > div:first-child { display: flex; align-items: center; gap: 10px; }
+.hotelBookingApprovalText { color: #475569; }
+.hotelBookingApprovalActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hotelBookingApprovalActions input { min-width: 240px; }
 .orderEmailModal { width: min(720px, calc(100vw - 32px)); }
 .orderEmailForm { display: grid; gap: 10px; margin: 12px 0; }
 .orderEmailForm label { display: grid; gap: 4px; font-weight: 600; }

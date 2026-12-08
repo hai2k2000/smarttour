@@ -148,6 +148,8 @@ const EXPORT_REPORTS = new Set<ExportReportKey>(['revenue', 'profit', 'finance',
 const ORDER_TYPES = new Set<string>(Object.values(OrderType));
 const TOUR_TYPES = new Set<string>(Object.values(TourType));
 const ORDER_STATUSES = new Set<string>(Object.values(OrderStatus));
+/** Hotel bookings count in reports only once approved (TourKit "duyệt booking"). */
+const UNAPPROVED_HOTEL_BOOKINGS: Prisma.OrderWhereInput = { type: OrderType.HOTEL_BOOKING, bookingApprovalStatus: { in: ['PENDING', 'REJECTED'] } };
 const TOUR_STATUSES = new Set<string>(Object.values(TourStatus));
 const ORDER_PAYMENT_STATUSES = new Set<string>(Object.values(OrderPaymentStatus));
 const TOUR_PAYMENT_STATUSES = new Set<string>(Object.values(PaymentStatus));
@@ -1322,6 +1324,7 @@ export class ReportsService {
     if (searchOr.length) and.push({ OR: searchOr });
     return {
       deletedAt: null,
+      NOT: [UNAPPROVED_HOTEL_BOOKINGS],
       ...(this.orderType(query.type) ? { type: this.orderType(query.type) } : {}),
       ...(this.orderPaymentStatus(query.paymentStatus) ? { paymentStatus: this.orderPaymentStatus(query.paymentStatus) } : {}),
       ...(this.orderCostStatus(query.costStatus) ? { costStatus: this.orderCostStatus(query.costStatus) } : {}),

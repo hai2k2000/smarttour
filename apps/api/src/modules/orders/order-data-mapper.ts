@@ -69,6 +69,7 @@ export function toOrderData(dto: Partial<ScopedOrderDto>) {
     ...(dto.receiveDeadline !== undefined ? { receiveDeadline: date(dto.receiveDeadline, 'receiveDeadline') } : {}),
     ...(dto.closeDeadline !== undefined ? { closeDeadline: date(dto.closeDeadline, 'closeDeadline') } : {}),
     ...(dto.visaStatus !== undefined ? { visaStatus: dto.visaStatus } : {}),
+    ...(dto.hotelStage !== undefined ? { hotelStage: dto.hotelStage } : {}),
     ...(dto.visaCountry !== undefined ? { visaCountry: text(dto.visaCountry) } : {}),
     ...(dto.visaType !== undefined ? { visaType: text(dto.visaType) } : {}),
     ...(dto.visaSubmittedAt !== undefined ? { visaSubmittedAt: date(dto.visaSubmittedAt, 'visaSubmittedAt') } : {}),

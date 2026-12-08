@@ -14,6 +14,7 @@ import type { OrderConfig, OrderRouteType } from '../order-config';
 import OrderDocumentActions from './OrderDocumentActions';
 import OrderTourDocumentActions from './OrderTourDocumentActions';
 import OrderBulkDepartures from './OrderBulkDepartures';
+import HotelBookingApproval, { HOTEL_STAGE_LABELS, pickBookingApproval, type BookingApprovalInfo } from './HotelBookingApproval';
 import OrderFinancePanel, { type OrderFinanceOrder } from './OrderFinancePanel';
 import OrderHoldGroupsPanel, { HoldGroupOptionsContext, HoldGroupSelect, type HoldGroupOrder } from './OrderHoldGroupsPanel';
 import { CustomerPicker, GuidePickerCell, OrderPickerContext, ServicePickerCell, SupplierPickerCell, useOrderPickerData } from './OrderPickers';
@@ -30,6 +31,8 @@ type OrderSummary = {
   ticketStatus?: string | null;
   bookingDate?: string | null;
   visaStatus?: string | null;
+  bookingApprovalStatus?: string | null;
+  hotelStage?: string | null;
   visaSubmittedAt?: string | null;
   visaProcessingDays?: number | null;
   visaReturnDate?: string | null;
@@ -162,6 +165,7 @@ const orderSchema = z.object({
   visaStatus: z.string().default('NEW'),
   ticketType: z.string().default(''),
   ticketStatus: z.string().default('HOLDING'),
+  hotelStage: z.string().default(''),
   visaCountry: z.string().default(''),
   visaType: z.string().default(''),
   visaSubmittedAt: z.string().default(''),
@@ -248,7 +252,7 @@ function makeDefaultValues(): OrderForm {
     publicPrice: '',
     receiveDeadline: '',
     closeDeadline: '',
-    visaStatus: 'NEW', ticketType: '', ticketStatus: 'HOLDING', visaCountry: '', visaType: '', visaSubmittedAt: '', visaProcessingDays: 0, visaReturnDate: '',
+    visaStatus: 'NEW', ticketType: '', ticketStatus: 'HOLDING', hotelStage: '', visaCountry: '', visaType: '', visaSubmittedAt: '', visaProcessingDays: 0, visaReturnDate: '',
     paidAmount: 0,
     paidCost: 0,
     commission: 0,
@@ -418,6 +422,7 @@ function buildPayload(data: OrderForm, editing: boolean) {
   return cleanRow({
     ...top,
     publicPrice: data.publicPrice.trim() === '' ? (editing ? null : undefined) : Number(data.publicPrice),
+    hotelStage: data.hotelStage ? data.hotelStage : undefined,
     guides: data.guides.filter((row) => hasAnyText(row, ['guideId', 'guideName', 'phone', 'language', 'note'])).map((row) => cleanRow(row)),
     budgetItems: data.budgetItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || safeNumber(row.netPrice) > 0).map((row) => cleanRow(row)),
     salesItems: data.salesItems.filter((row) => hasAnyText(row, ['serviceType', 'supplierId', 'serviceId', 'description', 'note']) || lineRevenue(row) > 0).map((row) => cleanRow(row)),
@@ -435,6 +440,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const [orders, setOrders] = useState(initialOrders);
   const [hotelSuppliers, setHotelSuppliers] = useState(initialHotelSuppliers);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [bookingApproval, setBookingApproval] = useState<BookingApprovalInfo>({});
   const [originalStatus, setOriginalStatus] = useState('');
   const [activeStep, setActiveStep] = useState(0);
   const [query, setQuery] = useState('');
@@ -518,9 +524,10 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
         helper.display({ id: 'cost', header: 'Phần chi', cell: ({ row }) => <span>Tổng: {money(row.original.totalCost)}<br />Còn chi: {money(row.original.remainingCost)}</span> }),
         helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }),
         helper.accessor('status', { header: 'Trạng thái', cell: (info) => <span className={statusClass(info.getValue())}>{viStatus(info.getValue())}</span> }),
+        ...(isHotelBooking ? [helper.display({ id: 'bookingApproval', header: 'Duyệt booking', cell: ({ row }) => <span>{row.original.bookingApprovalStatus === 'APPROVED' ? 'Đã duyệt' : row.original.bookingApprovalStatus === 'REJECTED' ? 'Từ chối' : row.original.bookingApprovalStatus === 'PENDING' ? 'Chờ duyệt' : '-'}<br /><span className="mutedText">{row.original.hotelStage ? HOTEL_STAGE_LABELS[row.original.hotelStage] : ''}</span></span> })] : []),
         helper.display({ id: 'actions', header: 'Thao tác', cell: ({ row }) => <button type="button" className="secondaryButton iconTextButton" disabled={!canViewOrders} onClick={() => loadOrder(row.original.id)}><Pencil size={15} /> Sửa</button> }),
       ];
-    }, [config.nameLabel, canViewOrders]),
+    }, [config.nameLabel, canViewOrders, isHotelBooking]),
     getCoreRowModel: getCoreRowModel(),
   });
   const orderListColumnCount = table.getVisibleLeafColumns().length;
@@ -579,7 +586,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     setActiveStep(0);
     setFormOpen(true);
     if (isHotelBooking) setHotelSuppliers((current) => mergePersistedHotelOptions(current, order));
-    reset(mapOrderToForm(order));
+    reset(mapOrderToForm(order)); setBookingApproval(pickBookingApproval(order));
   }
   function onInvalid(errors: Record<string, unknown>) {
     // Errors nest for row arrays (salesItems[0].quantity), so search depth-first for the first message.
@@ -620,7 +627,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     setMessage(editingId ? '\u0110\u00e3 c\u1eadp nh\u1eadt \u0111\u01a1n h\u00e0ng.' : '\u0110\u00e3 t\u1ea1o \u0111\u01a1n h\u00e0ng.');
     setEditingId(saved.id || null);
     setOriginalStatus(String(saved.status || requestedStatus || ''));
-    reset(mapOrderToForm(saved));
+    reset(mapOrderToForm(saved)); setBookingApproval(pickBookingApproval(saved));
     setFinanceOrder(null); setHoldOrder(null);
     setFormOpen(false);
     await reload(query);
@@ -650,7 +657,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
       setFinanceOrder(null); setHoldOrder(null);
     }
     setOriginalStatus(String(updated.status || ''));
-    reset(mapOrderToForm(updated));
+    reset(mapOrderToForm(updated)); setBookingApproval(pickBookingApproval(updated));
     await reload(query);
   }
   async function unlockSettlement() {
@@ -663,7 +670,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     }
     const updated = await response.json();
     setMessage('Đã mở khóa quyết toán.');
-    reset(mapOrderToForm(updated));
+    reset(mapOrderToForm(updated)); setBookingApproval(pickBookingApproval(updated));
     await reload(query);
   }
   function applyHoldGroupChange(updated: HoldGroupOrder & Record<string, unknown>) {
@@ -672,8 +679,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     setValue('seatHeld', safeNumber(updated.seatHeld));
     setValue('seatSold', safeNumber(updated.seatSold));
   }
-  function closeForm() { setEditingId(null); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setFormOpen(false); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); }
-  function openCreate() { if (!canManageOrders) { setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n t\u1ea1o \u0111\u01a1n h\u00e0ng.'); return; } setEditingId(null); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setActiveStep(0); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); setFormOpen(true); }
+  function closeForm() { setBookingApproval({}); setEditingId(null); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setFormOpen(false); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); }
+  function openCreate() { if (!canManageOrders) { setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n t\u1ea1o \u0111\u01a1n h\u00e0ng.'); return; } setEditingId(null); setBookingApproval({}); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setActiveStep(0); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); setFormOpen(true); }
   return (
     <OrderPickerContext.Provider value={pickerData}>
     <HoldGroupOptionsContext.Provider value={holdOrder?.holdGroups || []}>
@@ -726,7 +733,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
                   </div></fieldset>
                 </> : null}
                 {(isHotelBooking ? showBookingInfo : activeStep === 3) ? <fieldset><legend>Điều hành</legend><div className="quoteFormGrid">
-                  <label>Hạng phòng<input {...register('roomClass')} /></label><label>Gói dịch vụ<input {...register('servicePackage')} /></label><label>Phương tiện<input {...register('transportType')} /></label><label>Điểm đón<input {...register('pickupPoint')} /></label><label>Điểm trả<input {...register('dropoffPoint')} /></label><label>Hạn nhận<input type="datetime-local" {...register('receiveDeadline')} /></label><label>Hạn đóng<input type="datetime-local" {...register('closeDeadline')} /></label><label className="span2">Ghi chú<textarea rows={2} {...register('note')} /></label>
+                  {isHotelBooking ? <label>Giai đoạn booking<select {...register('hotelStage')}><option value="">Quỹ ôm (mặc định)</option>{Object.entries(HOTEL_STAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label> : null}<label>Hạng phòng<input {...register('roomClass')} /></label><label>Gói dịch vụ<input {...register('servicePackage')} /></label><label>Phương tiện<input {...register('transportType')} /></label><label>Điểm đón<input {...register('pickupPoint')} /></label><label>Điểm trả<input {...register('dropoffPoint')} /></label><label>Hạn nhận<input type="datetime-local" {...register('receiveDeadline')} /></label><label>Hạn đóng<input type="datetime-local" {...register('closeDeadline')} /></label><label className="span2">Ghi chú<textarea rows={2} {...register('note')} /></label>
                 </div></fieldset> : null}
                 {!isHotelBooking && activeStep === 4 ? <fieldset><legend>Yêu cầu bàn giao</legend><div className="quoteFormGrid">
                   <label className="span2">Nội dung bàn giao<textarea rows={5} {...register('handoverRequest')} /></label>
@@ -761,7 +768,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
             <div className="summaryRows">{budgetTotal > 0 ? <div><span>Dự trù chi (tham khảo)</span><strong>{money(budgetTotal)}</strong></div> : null}<div><span>Tổng thu</span><strong>{money(totals.revenue)}</strong></div><div><span>Đã thu</span><strong>{money(values.paidAmount)}</strong></div><div><span>Còn thu</span><strong>{money(totals.remainRevenue)}</strong></div><div><span>Tổng chi</span><strong>{money(totals.cost)}</strong></div><div><span>Đã chi</span><strong>{money(values.paidCost)}</strong></div><div><span>Còn chi</span><strong>{money(totals.remainCost)}</strong></div><div><span>Lợi nhuận</span><strong>{money(totals.profit)}</strong></div><div><span>Số chỗ còn</span><strong>{totals.seatsLeft}</strong></div></div>
           </aside>
         </section>
-        <div className="hotelFormActions"><button type="button" className="secondaryButton" disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Trước</button><button type="button" className="secondaryButton" disabled={activeStep >= lastStep} onClick={() => setActiveStep((step) => Math.min(lastStep, step + 1))}>Tiếp</button><button type="submit" disabled={!canEdit}><Save size={17}/> Lưu</button><OrderDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><OrderTourDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><button type="button" className="secondaryButton" disabled={!canUseOrderAction || !canManageOrders} onClick={() => action('copy')}><Copy size={17}/> Sao chép</button>{isFitTour && editingId && canManageOrders ? <OrderBulkDepartures apiBase={browserApiBase()} typePath={type} orderId={editingId} disabled={isSubmitting || !canUseOrderAction} onDone={setMessage} /> : null}<button type="button" className="secondaryButton" disabled={!canSettle} onClick={() => action('settle')}><Lock size={17}/> Chốt quyết toán</button><button type="button" className="secondaryButton" disabled={!canUnlock} onClick={unlockSettlement}><LockOpen size={17}/> Mở khóa</button><button type="button" className="dangerButton" onClick={closeForm}><X size={17}/> Đóng</button></div>
+        {isHotelBooking && editingId ? <HotelBookingApproval apiBase={browserApiBase()} typePath={type} orderId={editingId} info={bookingApproval} canApprove={can('order.booking.approve')} onChanged={(updated, note) => { setBookingApproval(pickBookingApproval(updated)); setMessage(note); }} /> : null}<div className="hotelFormActions"><button type="button" className="secondaryButton" disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Trước</button><button type="button" className="secondaryButton" disabled={activeStep >= lastStep} onClick={() => setActiveStep((step) => Math.min(lastStep, step + 1))}>Tiếp</button><button type="submit" disabled={!canEdit}><Save size={17}/> Lưu</button><OrderDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><OrderTourDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><button type="button" className="secondaryButton" disabled={!canUseOrderAction || !canManageOrders} onClick={() => action('copy')}><Copy size={17}/> Sao chép</button>{isFitTour && editingId && canManageOrders ? <OrderBulkDepartures apiBase={browserApiBase()} typePath={type} orderId={editingId} disabled={isSubmitting || !canUseOrderAction} onDone={setMessage} /> : null}<button type="button" className="secondaryButton" disabled={!canSettle} onClick={() => action('settle')}><Lock size={17}/> Chốt quyết toán</button><button type="button" className="secondaryButton" disabled={!canUnlock} onClick={unlockSettlement}><LockOpen size={17}/> Mở khóa</button><button type="button" className="dangerButton" onClick={closeForm}><X size={17}/> Đóng</button></div>
       </form>{isFitTour && holdOrder && editingId ? <OrderHoldGroupsPanel order={holdOrder} typePath={type} onChanged={applyHoldGroupChange} onReload={() => loadOrder(editingId)} /> : null}{financeOrder ? <OrderFinancePanel order={financeOrder} /> : null}</div></div> : null}
       <section className="panel listPanel"><div className="sectionHeader orderListHeader"><h2>Danh sách {config.shortTitle}</h2><button type="button" className="secondaryButton iconTextButton" disabled={!canManageOrders} onClick={openCreate}><Plus size={16}/> Thêm mới</button>{(isVisaOrder || isFlightOrder) ? <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Tất cả trạng thái</option>{(isVisaOrder ? ['NEW','RECEIVED','PROCESSING','SUBMITTED','SUPPLEMENT_REQUIRED','AWAITING_RESULT','APPROVED','REJECTED','WITHDRAWN','CANCELLED'] : ['HOLDING','ISSUED','CHANGED','REFUNDED','CANCELLED']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select> : null}<label className="searchBox"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Tìm mã, tên, số điện thoại..." /></label></div><div className="fitTableWrap compactListTableWrap"><table className="fitTable orderListTable compactListTable"><thead>{table.getHeaderGroups().map((group)=><tr key={group.id}>{group.headers.map((header)=><th key={header.id}>{flexRender(header.column.columnDef.header,header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map((row)=><tr key={row.id}>{row.getVisibleCells().map((cell)=><td key={cell.id}>{flexRender(cell.column.columnDef.cell,cell.getContext())}</td>)}</tr>)}{table.getRowModel().rows.length === 0 ? <tr><td colSpan={orderListColumnCount} className="orderListEmptyCell"><div className="tableEmptyState">Không có đơn hàng phù hợp.</div></td></tr> : null}</tbody></table></div></section>
         </>

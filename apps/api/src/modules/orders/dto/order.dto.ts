@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { FlightTicketStatus, OrderCostStatus, OrderHoldGroupStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
+import { BookingApprovalStatus, FlightTicketStatus, HotelBookingStage, OrderCostStatus, OrderHoldGroupStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
@@ -183,6 +183,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) publicPrice?: number;
   @ApiPropertyOptional() @IsOptional() @IsDateString() receiveDeadline?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() closeDeadline?: string;
+  @ApiPropertyOptional({ enum: HotelBookingStage }) @IsOptional() @IsEnum(HotelBookingStage) hotelStage?: HotelBookingStage;
   @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) visaCountry?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) visaType?: string;
@@ -243,6 +244,11 @@ export class OrderHoldGroupStatusDto {
   @ApiProperty({ enum: OrderHoldGroupStatus }) @IsEnum(OrderHoldGroupStatus) status!: OrderHoldGroupStatus;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
   @ApiPropertyOptional({ description: 'New hold time when re-holding an expired group' }) @IsOptional() @IsDateString() holdUntil?: string;
+}
+
+export class BookingApprovalDto {
+  @ApiProperty({ enum: BookingApprovalStatus }) @IsEnum(BookingApprovalStatus) decision!: BookingApprovalStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
 }
 
 export class BulkDeparturesDto {

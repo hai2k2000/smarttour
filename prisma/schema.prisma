@@ -703,6 +703,13 @@ model Order {
   collaborator      String?
   operatorOwner     String?
   approver          String?
+  /// Hotel bookings only: stage of the booking (TourKit: Quỹ ôm, Đang booking, Đặt phòng, Hoàn thành).
+  hotelStage        HotelBookingStage?
+  /// Hotel bookings only: must be APPROVED before the booking counts in reports.
+  bookingApprovalStatus BookingApprovalStatus?
+  bookingApprovedBy String?
+  bookingApprovedAt DateTime?
+  bookingRejectReason String?
   adultQty          Int                   @default(0)
   childQty          Int                   @default(0)
   infantQty         Int                   @default(0)
@@ -2982,4 +2989,17 @@ model OutboundEmail {
   createdAt    DateTime            @default(now())
 
   @@index([entityType, entityId, createdAt])
+}
+
+enum HotelBookingStage {
+  QUOTA_HOLD
+  BOOKING
+  BOOKED
+  COMPLETED
+}
+
+enum BookingApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
