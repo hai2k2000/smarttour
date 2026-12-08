@@ -1,5 +1,6 @@
 # Progress
 
+- Invoice request from order (2026-12-08): local check (draft VAT invoice linked to the order, 9,000,000 + 8% = 9,720,000, list filtered by order) and UI screenshots. Contract `scripts/test-order-invoice-request-contract.js` in CI.
 - Hotel booking approval (2026-12-08): local check (new booking pending and absent from profit report, approve -> present, note edit keeps approval, revenue edit -> pending, reject needs reason, non-hotel 400) and UI screenshots. Contract `scripts/test-hotel-booking-approval-contract.js` in CI. Prod needs migration.
 - FIT bulk departures (2026-12-08): local check (no weekday/too many/non-FIT rejected, 4 Saturdays created, rerun skips existing, dates/deadlines shifted, costs copied, members dropped) and UI screenshot. Contract `scripts/test-order-bulk-departures-contract.js` in CI. No migration.
 - FIT transfer / cancel with refund (2026-12-08): local check (pending receipt 400, too few seats 400, same order 400, transfer moves 2 members + 2M paid, receipt line follows, cancelling the receipt afterwards hits the target) and UI screenshots. Hold group contract extended. No migration.

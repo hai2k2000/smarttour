@@ -1310,6 +1310,7 @@ export class FinanceService {
       ...(query.status ? { approvalStatus: query.status as never } : {}),
       ...(query.invoiceType ? { invoiceType: query.invoiceType as never } : {}),
       ...(query.tourId ? { tourId: query.tourId } : {}),
+      ...(query.orderId ? { orderId: query.orderId } : {}),
       ...(query.minAmount || query.maxAmount ? { totalAfterTax: { gte: this.decimalOrUndefined(query.minAmount), lte: this.decimalOrUndefined(query.maxAmount) } } : {}),
       ...(contains ? { OR: [{ invoiceCode: contains }, { invoiceNumber: contains }, { systemCode: contains }, { taxCode: contains }, { customerName: contains }, { customerPhone: contains }, { note: contains }] } : {}),
       ...this.dateRange('issuedDate', query.from, query.to),

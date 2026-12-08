@@ -2559,6 +2559,11 @@ label { min-width: 0; }
 .hotelBookingApprovalText { color: #475569; }
 .hotelBookingApprovalActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .hotelBookingApprovalActions input { min-width: 240px; }
+.orderInvoiceRequests { margin-top: 14px; }
+.orderInvoiceModal { width: min(960px, calc(100vw - 32px)); }
+.orderInvoiceItems input { width: 100%; }
+.orderInvoiceFooter { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+.orderInvoiceNote { display: grid; gap: 4px; font-weight: 600; }
 .orderEmailModal { width: min(720px, calc(100vw - 32px)); }
 .orderEmailForm { display: grid; gap: 10px; margin: 12px 0; }
 .orderEmailForm label { display: grid; gap: 4px; font-weight: 600; }
