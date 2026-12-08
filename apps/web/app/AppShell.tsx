@@ -42,6 +42,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { clearAuthSession } from './authFetch';
 import { orderNavigation } from './orders/order-config';
+import { NotificationPanel, useNotifications } from './NotificationCenter';
 
 const LOGOUT_REQUEST_TIMEOUT_MS = 3000;
 
@@ -51,6 +52,7 @@ const orderIcons = {
   landtours: Landmark,
   'hotel-bookings': BedDouble,
   'flight-orders': Plane,
+  'group-flights': Plane,
   'single-services': ReceiptText,
   visas: FileText,
 };
@@ -148,6 +150,7 @@ const groups = [
     icon: Plane,
     items: [
       orderMenuItem('flight-orders'),
+      orderMenuItem('group-flights'),
       { label: 'Nhà cung cấp vé máy bay', href: '/suppliers/flights', icon: Plane },
       { label: 'Series vé giữ chỗ', href: '/suppliers/series-tickets', icon: TicketCheck },
     ],
@@ -166,6 +169,7 @@ const groups = [
     title: 'Quản lý xe',
     icon: Route,
     items: [
+      { label: 'Kho xe và lịch điều xe', href: '/vehicles', icon: Route },
       { label: 'Nhà cung cấp vận chuyển', href: '/suppliers/transport', icon: Route },
       { label: 'Nhà xe tuyến cố định', href: '/suppliers/bus', icon: Route },
       { label: 'Tàu thuyền / đường thủy', href: '/suppliers/water', icon: Landmark },
@@ -352,7 +356,8 @@ function initialsFor(name?: string, email?: string) {
 
 export default function AppShell({ children }: { children: ReactNode }) {
   // Customer-facing pages render without the internal sidebar and header.
-  if (usePathname()?.startsWith('/lich-khoi-hanh')) return <>{children}</>;
+  const shellPath = usePathname();
+  if (shellPath?.startsWith('/lich-khoi-hanh') || shellPath?.startsWith('/dang-ky-hdv') || shellPath?.startsWith('/khao-sat')) return <>{children}</>;
   return (
     <Suspense fallback={<div className="appShellFallback" />}>
       <AppShellContent>{children}</AppShellContent>
@@ -372,6 +377,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
   const [quickSearch, setQuickSearch] = useState({ query: '', focused: false });
   const [commandPalette, setCommandPalette] = useState({ open: false, query: '' });
   const [authUser, setAuthUser] = useState<{ name: string; email: string } | null>(null);
+  const notifications = useNotifications(!pathname?.startsWith('/login'));
   const allItems = useMemo(() => groups.flatMap((group) => group.items.map((item) => ({ ...item, group: group.title }))), []);
   const page = currentPage(pathname, searchParams, allItems);
   const PageIcon = page.icon;
@@ -575,9 +581,9 @@ function AppShellContent({ children }: { children: ReactNode }) {
               <div className="topbarShortcuts">
                 {shortcuts.map((item) => <Link key={item.href} href={item.href} prefetch={false}>{item.label}</Link>)}
               </div>
-              <button className="activityButton" onClick={() => setActivityOpen(true)} aria-label="Mở trung tâm công việc">
+              <button className="activityButton" onClick={() => { setActivityOpen(true); void notifications.reload(); }} aria-label={notifications.badge ? `Mở thông báo, ${notifications.badge} mục mới` : 'Mở thông báo'}>
                 <Bell size={16} />
-                <span>3</span>
+                {notifications.badge ? <span>{notifications.badge > 99 ? '99+' : notifications.badge}</span> : null}
               </button>
               {authUser ? (
                 <div className="accountMenuWrap">
@@ -665,12 +671,13 @@ function AppShellContent({ children }: { children: ReactNode }) {
             <header>
               <div>
                 <p className="eyebrow">Workspace</p>
-                <h2>Trung tâm công việc</h2>
+                <h2>Thông báo và công việc</h2>
               </div>
               <button onClick={() => setActivityOpen(false)} aria-label="Đóng"><X size={18} /></button>
             </header>
+            <NotificationPanel data={notifications} onNavigate={() => setActivityOpen(false)} />
             <section>
-              <h3>Cần xử lý</h3>
+              <h3>Lối tắt đối soát</h3>
               <Link href="/order-center" onClick={() => setActivityOpen(false)}><strong>Đơn hàng cần đối soát</strong><span>Lọc đơn chưa thu/chi hết</span></Link>
               <Link href="/commission-reports" onClick={() => setActivityOpen(false)}><strong>Hoa hồng chờ duyệt</strong><span>Duyệt và ghi nhận phiếu chi</span></Link>
               <Link href="/reports" onClick={() => setActivityOpen(false)}><strong>Công nợ khách và nhà cung cấp</strong><span>Theo dõi nợ phải thu và phải trả</span></Link>

@@ -76,6 +76,26 @@ jobs:
           node scripts/test-orders-hotel-service-selectors-client-contract.js
           node scripts/test-orders-hotel-booking-documents-backend-contract.js
           node scripts/test-orders-hotel-booking-documents-client-contract.js
+          node scripts/test-orders-tour-documents-contract.js
+          node scripts/test-tour-quote-convert-contract.js
+          node scripts/test-finance-approver-contract.js
+          node scripts/test-order-hold-groups-contract.js
+          node scripts/test-order-emails-contract.js
+          node scripts/test-order-bulk-departures-contract.js
+          node scripts/test-hotel-booking-approval-contract.js
+          node scripts/test-order-invoice-request-contract.js
+          node scripts/test-guide-online-registration-contract.js
+          node scripts/test-order-code-config-contract.js
+          node scripts/test-order-term-templates-contract.js
+          node scripts/test-order-list-buckets-contract.js
+          node scripts/test-order-excel-export-contract.js
+          node scripts/test-quote-pax-tiers-contract.js
+          node scripts/test-group-flight-orders-contract.js
+          node scripts/test-auto-approve-order-receipts-contract.js
+          node scripts/test-tour-quote-comments-contract.js
+          node scripts/test-notification-center-contract.js
+          node scripts/test-order-survey-link-contract.js
+          node scripts/test-vehicle-management-contract.js
           node scripts/test-action-endpoint-status-contract.js
           node scripts/test-error-response-contract.js
           node scripts/test-logging-correlation-contract.js

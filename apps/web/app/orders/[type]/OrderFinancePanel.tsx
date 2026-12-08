@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { viStatus } from '../../i18n';
 import { usePermissions } from '../../usePermissions';
+import { approverLabel, useFinanceApprovers } from '../../finance/financeApprovers';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const paymentMethods = ['BANK_TRANSFER', 'CASH', 'CARD', 'QR', 'OFFSET', 'OTHER'];
@@ -29,6 +30,7 @@ export type OrderFinanceOrder = {
   operationItems?: Array<{
     supplierId?: string | null;
     status?: string | null;
+    amount?: string | number | null;
     supplier?: { id: string; name: string } | null;
   }>;
 };
@@ -51,12 +53,35 @@ type PaymentRow = {
   paymentAmount: string | number;
   approvalStatus: string;
   receiverName?: string | null;
+  supplierId?: string | null;
+  reversalOfId?: string | null;
 };
 
-type ReceiptDraft = { name: string; amount: string; paymentMethod: string; paymentDate: string };
+type SupplierBalance = { id: string; name: string; cost: number; paid: number; pending: number; remaining: number };
+
+/** Per-supplier payable for one order: operation cost vs approved and in-review payments (reversal rows excluded). */
+function supplierBalances(order: Pick<OrderFinanceOrder, 'operationItems'>, payments: PaymentRow[]): SupplierBalance[] {
+  const rows = new Map<string, SupplierBalance>();
+  for (const item of order.operationItems || []) {
+    if (!item.supplierId || !item.supplier || item.status === 'CANCELLED') continue;
+    const row = rows.get(item.supplierId) ?? { id: item.supplierId, name: item.supplier.name, cost: 0, paid: 0, pending: 0, remaining: 0 };
+    row.cost += amount(item.amount ?? 0);
+    rows.set(item.supplierId, row);
+  }
+  for (const payment of payments) {
+    if (!payment.supplierId || payment.reversalOfId) continue;
+    const row = rows.get(payment.supplierId);
+    if (!row) continue;
+    if (payment.approvalStatus === 'APPROVED') row.paid += amount(payment.paymentAmount);
+    else if (payment.approvalStatus === 'DRAFT' || payment.approvalStatus === 'PENDING') row.pending += amount(payment.paymentAmount);
+  }
+  return Array.from(rows.values()).map((row) => ({ ...row, remaining: Math.max(row.cost - row.paid - row.pending, 0) }));
+}
+
+type ReceiptDraft = { name: string; amount: string; paymentMethod: string; paymentDate: string; approverId: string };
 type PaymentDraft = ReceiptDraft & { supplierId: string };
 
-const emptyReceiptDraft: ReceiptDraft = { name: '', amount: '', paymentMethod: 'BANK_TRANSFER', paymentDate: '' };
+const emptyReceiptDraft: ReceiptDraft = { name: '', amount: '', paymentMethod: 'BANK_TRANSFER', paymentDate: '', approverId: '' };
 const emptyPaymentDraft: PaymentDraft = { ...emptyReceiptDraft, supplierId: '' };
 
 function amount(value: string | number) {
@@ -104,6 +129,8 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
   const [paymentDraftError, setPaymentDraftError] = useState('');
   const [receiptSaving, setReceiptSaving] = useState(false);
   const [paymentSaving, setPaymentSaving] = useState(false);
+  const receiptApprovers = useFinanceApprovers('receipts', permissionsReady && canCreateReceipts);
+  const paymentApprovers = useFinanceApprovers('payments', permissionsReady && canCreatePayments);
 
   const suppliers = useMemo(() => {
     const unique = new Map<string, string>();
@@ -114,6 +141,8 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
     }
     return Array.from(unique, ([id, name]) => ({ id, name }));
   }, [order.operationItems]);
+
+  const balances = useMemo(() => supplierBalances(order, payments), [order, payments]);
 
   useEffect(() => {
     if (!permissionsReady) return;
@@ -168,8 +197,10 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
     setReceiptDraftOpen(true);
   }
 
-  function openPaymentDraft() {
-    setPaymentDraft({ ...emptyPaymentDraft, amount: amount(order.remainingCost) > 0 ? String(amount(order.remainingCost)) : '', supplierId: suppliers[0]?.id || '' });
+  function openPaymentDraft(supplierId?: string) {
+    const balance = balances.find((row) => row.id === (supplierId || suppliers[0]?.id));
+    const suggested = balance ? balance.remaining : amount(order.remainingCost);
+    setPaymentDraft({ ...emptyPaymentDraft, amount: suggested > 0 ? String(suggested) : '', supplierId: balance?.id || suppliers[0]?.id || '', name: balance ? `Chi ${balance.name} - ${order.systemCode}` : '' });
     setPaymentDraftError('');
     setPaymentNotice('');
     setPaymentDraftOpen(true);
@@ -198,17 +229,21 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
       totalAmount: Number(order.totalRevenue),
       paidBefore: Number(order.paidAmount),
       receiptAmount: draftAmount,
+      approverId: receiptDraft.approverId || undefined,
       branch: order.branch || undefined,
       department: order.department || undefined,
       orders: [{ orderId: order.id, orderCode: order.systemCode, tourCode: order.tourCode, tourName: order.name, amount: draftAmount }],
+      // Lets the company's auto-approve setting apply to receipts made here.
+      source: 'ORDER',
     };
     setReceiptSaving(true);
     try {
       const response = await authFetch(`${API_URL}/api/finance/receipts`, { method: 'POST', headers: authJsonHeaders(), body: JSON.stringify(payload) });
       if (!response.ok) throw new Error(await responseMessage(response));
+      const created = await response.json().catch(() => ({}));
       setReceiptDraftOpen(false);
       setReceiptDraft(emptyReceiptDraft);
-      setReceiptNotice('Đã tạo phiếu thu nháp trong Finance.');
+      setReceiptNotice(created?.approvalStatus === 'APPROVED' ? 'Đã tạo phiếu thu và tự động duyệt theo cấu hình công ty.' : 'Đã tạo phiếu thu nháp trong Finance.');
       await loadReceipts();
     } catch (error) {
       setReceiptDraftError(error instanceof Error ? error.message : 'Không tạo được phiếu thu nháp.');
@@ -229,6 +264,11 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
       setPaymentDraftError('Số tiền chi phải lớn hơn 0.');
       return;
     }
+    const balance = balances.find((row) => row.id === supplier.id);
+    if (balance && draftAmount > balance.remaining + 0.005) {
+      setPaymentDraftError(`Số tiền chi vượt số còn phải chi cho ${supplier.name} (${money(balance.remaining)}, đã trừ phiếu đã duyệt và đang chờ duyệt).`);
+      return;
+    }
     const payload = {
       voucherName: paymentDraft.name || `Chi ${order.systemCode}`,
       voucherType: 'SUPPLIER_PAYMENT',
@@ -240,6 +280,7 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
       receiverName: supplier.name,
       totalAmount: draftAmount,
       paymentAmount: draftAmount,
+      approverId: paymentDraft.approverId || undefined,
       branch: order.branch || undefined,
       department: order.department || undefined,
     };
@@ -295,13 +336,22 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
             <div className="orderFinanceHistoryHeader">
               <div><h3>Phiếu chi</h3><span>{payments.length} chứng từ gần nhất</span></div>
               <div className="orderFinanceHistoryActions">
-                {canCreatePayments ? <button type="button" onClick={openPaymentDraft} disabled={!suppliers.length}>Tạo phiếu chi nháp</button> : null}
+                {canCreatePayments ? <button type="button" onClick={() => openPaymentDraft()} disabled={!suppliers.length}>Tạo phiếu chi nháp</button> : null}
                 <Link className="secondaryButton orderFinanceLink" href={`/finance?tab=payments&orderId=${encodeURIComponent(order.id)}`}>Mở phiếu chi trong Finance</Link>
               </div>
             </div>
             {!suppliers.length && canCreatePayments ? <p className="orderFinanceHint">Thêm nhà cung cấp vào dịch vụ điều hành trước khi tạo phiếu chi.</p> : null}
             {paymentError ? <p className="orderFinanceError" role="alert">{paymentError}</p> : null}
             {paymentNotice ? <p className="orderFinanceNotice" role="status">{paymentNotice}</p> : null}
+            {balances.length ? (
+              <div className="orderFinanceTableWrap orderSupplierBalances">
+                <table className="orderFinanceTable">
+                  <caption>Công nợ nhà cung cấp theo đơn</caption>
+                  <thead><tr><th>Nhà cung cấp</th><th>Tổng chi</th><th>Đã chi</th><th>Chờ duyệt</th><th>Còn phải chi</th><th /></tr></thead>
+                  <tbody>{balances.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{money(row.cost)}</td><td>{money(row.paid)}</td><td>{money(row.pending)}</td><td><strong>{money(row.remaining)}</strong></td><td>{canCreatePayments ? <button type="button" className="secondaryButton" disabled={row.remaining <= 0} onClick={() => openPaymentDraft(row.id)}>Chi</button> : null}</td></tr>)}</tbody>
+                </table>
+              </div>
+            ) : null}
             {paymentLoading ? <div className="orderFinanceHistoryState">Đang tải phiếu chi...</div> : payments.length ? (
               <div className="orderFinanceTableWrap"><table className="orderFinanceTable"><thead><tr><th>Mã phiếu</th><th>Ngày</th><th>Nội dung</th><th>Số tiền</th><th>Trạng thái</th></tr></thead><tbody>{payments.map((row) => <tr key={row.id}><td><strong>{row.voucherCode}</strong></td><td>{date(row.paymentDate)}</td><td>{row.voucherName || row.receiverName || '-'}</td><td>{money(row.paymentAmount)}</td><td><span className={statusClass(row.approvalStatus)}>{viStatus(row.approvalStatus)}</span></td></tr>)}</tbody></table></div>
             ) : <div className="orderFinanceHistoryState">Chưa có phiếu chi cho đơn hàng.</div>}
@@ -318,6 +368,7 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
               <label>Số tiền<input type="number" min="0.01" step="0.01" value={receiptDraft.amount} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, amount: event.target.value }))} /></label>
               <label>Phương thức<select value={receiptDraft.paymentMethod} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, paymentMethod: event.target.value }))}>{paymentMethods.map((method) => <option key={method} value={method}>{viStatus(method)}</option>)}</select></label>
               <label>Ngày thu<input type="date" value={receiptDraft.paymentDate} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, paymentDate: event.target.value }))} /></label>
+              <label>Người duyệt<select value={receiptDraft.approverId} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, approverId: event.target.value }))}><option value="">Ai có quyền duyệt cũng được</option>{receiptApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label>
             </div>
             {receiptDraftError ? <p className="orderFinanceError" role="alert">{receiptDraftError}</p> : null}
             <div className="modalActions"><button type="button" className="secondaryButton" onClick={() => setReceiptDraftOpen(false)}>Bỏ qua</button><button type="button" disabled={receiptSaving} onClick={createReceipt}>{receiptSaving ? 'Đang tạo...' : 'Tạo phiếu thu nháp'}</button></div>
@@ -335,6 +386,7 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
               <label>Số tiền<input type="number" min="0.01" step="0.01" value={paymentDraft.amount} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, amount: event.target.value }))} /></label>
               <label>Phương thức<select value={paymentDraft.paymentMethod} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, paymentMethod: event.target.value }))}>{paymentMethods.map((method) => <option key={method} value={method}>{viStatus(method)}</option>)}</select></label>
               <label>Ngày chi<input type="date" value={paymentDraft.paymentDate} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, paymentDate: event.target.value }))} /></label>
+              <label>Người duyệt<select value={paymentDraft.approverId} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, approverId: event.target.value }))}><option value="">Ai có quyền duyệt cũng được</option>{paymentApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label>
             </div>
             {paymentDraftError ? <p className="orderFinanceError" role="alert">{paymentDraftError}</p> : null}
             <div className="modalActions"><button type="button" className="secondaryButton" onClick={() => setPaymentDraftOpen(false)}>Bỏ qua</button><button type="button" disabled={paymentSaving} onClick={createPayment}>{paymentSaving ? 'Đang tạo...' : 'Tạo phiếu chi nháp'}</button></div>

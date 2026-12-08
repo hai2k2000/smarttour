@@ -69,11 +69,17 @@ export function toOrderData(dto: Partial<ScopedOrderDto>) {
     ...(dto.receiveDeadline !== undefined ? { receiveDeadline: date(dto.receiveDeadline, 'receiveDeadline') } : {}),
     ...(dto.closeDeadline !== undefined ? { closeDeadline: date(dto.closeDeadline, 'closeDeadline') } : {}),
     ...(dto.visaStatus !== undefined ? { visaStatus: dto.visaStatus } : {}),
+    ...(dto.hotelStage !== undefined ? { hotelStage: dto.hotelStage } : {}),
     ...(dto.visaCountry !== undefined ? { visaCountry: text(dto.visaCountry) } : {}),
     ...(dto.visaType !== undefined ? { visaType: text(dto.visaType) } : {}),
     ...(dto.visaSubmittedAt !== undefined ? { visaSubmittedAt: date(dto.visaSubmittedAt, 'visaSubmittedAt') } : {}),
     ...(dto.visaProcessingDays !== undefined ? { visaProcessingDays: dto.visaProcessingDays } : {}),
     ...(dto.visaReturnDate !== undefined ? { visaReturnDate: date(dto.visaReturnDate, 'visaReturnDate') } : {}),
+    ...(dto.airline !== undefined ? { airline: text(dto.airline) } : {}),
+    ...(dto.depositAmount !== undefined ? { depositAmount: dto.depositAmount } : {}),
+    ...(dto.depositDeadline !== undefined ? { depositDeadline: date(dto.depositDeadline, 'depositDeadline') } : {}),
+    ...(dto.nameDeadline !== undefined ? { nameDeadline: date(dto.nameDeadline, 'nameDeadline') } : {}),
+    ...(dto.ticketDeadline !== undefined ? { ticketDeadline: date(dto.ticketDeadline, 'ticketDeadline') } : {}),
     ...(dto.commission !== undefined ? { commission: dto.commission } : {}),
     ...(dto.note !== undefined ? { note: text(dto.note) } : {}),
     ...(dto.handoverRequest !== undefined ? { handoverRequest: text(dto.handoverRequest) } : {}),
@@ -167,6 +173,17 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
     surveyDescription: order.surveyDescription ?? undefined,
     salesItems: order.salesItems?.map(toSalesItemDto),
     operationItems: order.operationItems?.map((item: OrderLineSource) => ({ ...toOperationItemDto(item), id: undefined, status: undefined, bookingCode: undefined })),
+    budgetItems: order.budgetItems?.map((item: OrderLineSource) => ({
+      serviceType: item.serviceType ?? undefined,
+      supplierId: item.supplierId ?? undefined,
+      serviceId: item.serviceId ?? undefined,
+      description: item.description ?? undefined,
+      quantity: number(item.quantity),
+      serviceCount: number(item.serviceCount),
+      netPrice: number(item.netPrice),
+      vat: number(item.vat),
+      note: item.note ?? undefined,
+    })),
     guides: order.guides?.map((item: OrderLineSource) => ({
       guideId: item.guideId ?? undefined,
       guideName: item.guideName ?? undefined,
@@ -186,6 +203,8 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
       passengerType: item.passengerType ?? undefined,
       note: item.note ?? undefined,
     })),
+    airline: order.airline ?? undefined,
+    depositAmount: order.depositAmount == null ? undefined : number(order.depositAmount),
     itineraries: order.itineraries?.map((item: OrderLineSource) => ({
       dayNo: item.dayNo,
       title: item.title ?? undefined,
@@ -248,7 +267,7 @@ export function shouldResyncHotelAllotments(dto: Partial<CreateOrderDto>) {
   return dto.operationItems !== undefined || dto.startDate !== undefined || dto.status !== undefined;
 }
 
-function toSalesItemDto(item: OrderLineSource) {
+export function toSalesItemDto(item: OrderLineSource) {
   return {
     id: item.id,
     serviceType: item.serviceType ?? undefined,
@@ -263,7 +282,7 @@ function toSalesItemDto(item: OrderLineSource) {
   };
 }
 
-function toOperationItemDto(item: OrderLineSource) {
+export function toOperationItemDto(item: OrderLineSource) {
   return {
     id: item.id,
     serviceType: item.serviceType ?? undefined,

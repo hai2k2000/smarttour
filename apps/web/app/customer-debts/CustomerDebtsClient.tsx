@@ -28,7 +28,7 @@ type DebtData = {
 
 type Filters = Record<string, string>;
 
-const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER', 'VISA_ORDER'];
+const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER', 'GROUP_FLIGHT', 'VISA_ORDER'];
 export const orderTypeLabels: Record<string, string> = {
   FIT_TOUR: 'Tour FIT',
   GIT_COMBO: 'Tour GIT / Combo',
@@ -36,6 +36,7 @@ export const orderTypeLabels: Record<string, string> = {
   HOTEL_BOOKING: 'Booking phòng khách sạn',
   SINGLE_SERVICE: 'Dịch vụ lẻ',
   FLIGHT_ORDER: 'Đơn vé máy bay',
+  GROUP_FLIGHT: 'Đơn vé máy bay đoàn',
   VISA_ORDER: 'Đơn visa',
 };
 

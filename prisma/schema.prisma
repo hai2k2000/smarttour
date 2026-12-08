@@ -139,6 +139,15 @@ enum QuotationStatus {
   CANCELLED
 }
 
+/// FIT departure hold group lifecycle (TourKit "nhóm giữ chỗ").
+enum OrderHoldGroupStatus {
+  HOLDING
+  DEPOSITED
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
 enum OrderType {
   FIT_TOUR
   GIT_COMBO
@@ -147,6 +156,8 @@ enum OrderType {
   SINGLE_SERVICE
   FLIGHT_ORDER
   VISA_ORDER
+  /// Group air tickets held with an airline (vé máy bay đoàn): deposit, name and ticketing deadlines.
+  GROUP_FLIGHT
 }
 
 enum SalesChannel {
@@ -349,6 +360,8 @@ model User {
   lastLoginAt  DateTime?
   roles        UserRole[]
   sessions     UserSession[]
+  receiptsToApprove FinanceReceipt[] @relation("FinanceReceiptApprover")
+  paymentsToApprove FinancePayment[] @relation("FinancePaymentApprover")
   auditLogs    AuditLog[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -456,6 +469,8 @@ model TourQuote {
   childQty           Int              @default(0)
   infantQty          Int              @default(0)
   totalPax           Int              @default(1)
+  /// Group sizes to price the quote at ("báo giá theo khoảng khách", e.g. 20, 25, 30); the final pax is chosen when converting to an order.
+  paxTiers           Int[]            @default([])
   commonCostTotal    Decimal          @default(0)
   privateCostTotal   Decimal          @default(0)
   netPrice           Decimal          @default(0)
@@ -471,8 +486,12 @@ model TourQuote {
   status             QuoteStatus      @default(DRAFT)
   approvedBy         String?
   approvalNote       String?
+  /// Order created when this quote was converted ("Tạo đơn hàng").
+  convertedOrderId   String?          @unique
+  convertedOrder     Order?           @relation("TourQuoteConvertedOrder", fields: [convertedOrderId], references: [id], onDelete: SetNull)
   costItems          QuoteCostItem[]
   itineraries        QuoteItinerary[]
+  comments           TourQuoteComment[]
   createdBy          String?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
@@ -689,6 +708,13 @@ model Order {
   collaborator      String?
   operatorOwner     String?
   approver          String?
+  /// Hotel bookings only: stage of the booking (TourKit: Quỹ ôm, Đang booking, Đặt phòng, Hoàn thành).
+  hotelStage        HotelBookingStage?
+  /// Hotel bookings only: must be APPROVED before the booking counts in reports.
+  bookingApprovalStatus BookingApprovalStatus?
+  bookingApprovedBy String?
+  bookingApprovedAt DateTime?
+  bookingRejectReason String?
   adultQty          Int                   @default(0)
   childQty          Int                   @default(0)
   infantQty         Int                   @default(0)
@@ -705,6 +731,12 @@ model Order {
   visaSubmittedAt   DateTime?
   visaProcessingDays Int?
   visaReturnDate    DateTime?
+  /// Group flights only: airline holding the seats and its deadlines (deposit, passenger names, ticketing).
+  airline           String?
+  depositAmount     Decimal?              @db.Decimal(18, 2)
+  depositDeadline   DateTime?
+  nameDeadline      DateTime?
+  ticketDeadline    DateTime?
   seatTotal         Int                   @default(0)
   seatHeld          Int                   @default(0)
   seatSold          Int                   @default(0)
@@ -727,11 +759,17 @@ model Order {
   note              String?
   handoverRequest   String?
   surveyDescription String?
+  /// Secret part of the customer survey link (/khao-sat/<token>); created on demand or by the after-tour sweep.
+  surveyToken       String?               @unique
+  /// When the survey link was emailed to the customer (manually or automatically after the tour).
+  surveySentAt      DateTime?
   settledAt         DateTime?
   deletedAt         DateTime?
   guides            OrderGuide[]
   salesItems        OrderSalesItem[]
   operationItems    OrderOperationItem[]
+  /// Sales estimate (dự trù). Reference only: never counted in revenue, cost or finance.
+  budgetItems       OrderBudgetItem[]
   members           OrderMember[]
   itineraries       OrderItinerary[]
   handoverItems     OrderHandoverItem[]
@@ -751,10 +789,14 @@ model Order {
   operationVouchers OperationVoucher[]
   allotmentLocks    SupplierAllotmentAllocation[]
   guideSchedules    GuideSchedule[]
+  vehicleSchedules  VehicleSchedule[]
   operationForms    OperationForm[]
   paymentInstallments OrderPaymentInstallment[]
   feedbacks          OrderFeedback[]
   fitTours          FitTour[]
+  sourceTourQuote   TourQuote?            @relation("TourQuoteConvertedOrder")
+  /// FIT departures: customer/agency groups holding or buying seats. Drive seatHeld, seatSold and part of revenue.
+  holdGroups        OrderHoldGroup[]
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
@@ -914,6 +956,9 @@ model FinanceReceipt {
   branch            String?
   department        String?
   assignedStaff     String?
+  /// Person who must approve this receipt (TourKit "Người duyệt"). Null: anyone with finance.receipt.approve.
+  approverId        String?
+  approver          User?                  @relation("FinanceReceiptApprover", fields: [approverId], references: [id], onDelete: SetNull)
   approvedBy        String?
   approvedAt        DateTime?
   rejectedBy        String?
@@ -939,6 +984,7 @@ model FinanceReceipt {
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
 
+  @@index([approverId, approvalStatus])
   @@index([approvalStatus])
   @@index([paymentDate])
   @@index([payerPhone])
@@ -962,10 +1008,14 @@ model FinanceReceiptOrder {
   tourCode  String?
   tourName  String?
   amount    Decimal        @default(0)
+  /// FIT hold group this money is for (same order). Approving the receipt moves the group to deposited/confirmed.
+  holdGroupId String?
+  holdGroup   OrderHoldGroup? @relation(fields: [holdGroupId], references: [id], onDelete: SetNull)
   createdAt DateTime       @default(now())
 
   @@index([receiptId])
   @@index([orderId])
+  @@index([holdGroupId])
   @@index([tourCode])
 }
 
@@ -1005,6 +1055,9 @@ model FinancePayment {
   branch             String?
   department         String?
   assignedStaff      String?
+  /// Person who must approve this payment (TourKit "Người duyệt"). Null: anyone with finance.payment.approve.
+  approverId         String?
+  approver           User?                  @relation("FinancePaymentApprover", fields: [approverId], references: [id], onDelete: SetNull)
   approvedBy         String?
   approvedAt         DateTime?
   rejectedBy         String?
@@ -1027,6 +1080,7 @@ model FinancePayment {
   createdAt          DateTime               @default(now())
   updatedAt          DateTime               @updatedAt
 
+  @@index([approverId, approvalStatus])
   @@index([approvalStatus])
   @@index([paymentDate])
   @@index([supplierId])
@@ -1313,6 +1367,27 @@ model OrderGuide {
   note      String?
 }
 
+model OrderBudgetItem {
+  id           String           @id @default(uuid())
+  orderId      String
+  order        Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  serviceType  String?
+  supplierId   String?
+  supplier     Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  serviceId    String?
+  service      SupplierService? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  description  String?
+  quantity     Decimal          @default(1)
+  serviceCount Decimal          @default(1)
+  netPrice     Decimal          @default(0)
+  vat          Decimal          @default(0)
+  amount       Decimal          @default(0)
+  note         String?
+  sortOrder    Int              @default(0)
+
+  @@index([orderId])
+}
+
 model OrderSalesItem {
   id           String           @id @default(uuid())
   orderId      String
@@ -1353,10 +1428,55 @@ model OrderOperationItem {
   allotmentLocks SupplierAllotmentAllocation[]
 }
 
+model OrderHoldGroup {
+  id              String               @id @default(uuid())
+  orderId         String
+  order           Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  code            String
+  customerId      String?
+  customer        Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  agencyName      String?
+  contactName     String
+  contactPhone    String?
+  contactEmail    String?
+  adultQty        Int                  @default(0)
+  childQty        Int                  @default(0)
+  infantQty       Int                  @default(0)
+  adultPrice      Decimal              @default(0)
+  childPrice      Decimal              @default(0)
+  infantPrice     Decimal              @default(0)
+  surcharge       Decimal              @default(0)
+  discount        Decimal              @default(0)
+  /// adult/child/infant x price + surcharge - discount.
+  amount          Decimal              @default(0)
+  depositRequired Decimal              @default(0)
+  /// Sum of approved receipt lines for this group (kept by finance approve/cancel).
+  paidAmount      Decimal              @default(0)
+  holdUntil       DateTime?
+  depositDeadline DateTime?
+  status          OrderHoldGroupStatus @default(HOLDING)
+  salesOwner      String?
+  note            String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdBy       String?
+  members         OrderMember[]
+  receiptLines    FinanceReceiptOrder[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@unique([orderId, code])
+  @@index([orderId, status])
+  @@index([status, holdUntil])
+  @@index([customerId])
+}
+
 model OrderMember {
   id             String    @id @default(uuid())
   orderId        String
   order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  holdGroupId    String?
+  holdGroup      OrderHoldGroup? @relation(fields: [holdGroupId], references: [id], onDelete: SetNull)
   fullName       String
   gender         String?
   birthday       DateTime?
@@ -1366,6 +1486,8 @@ model OrderMember {
   issuedDate     DateTime?
   nationality    String?
   passengerType  String?
+  /// Air ticket number once issued (flight orders).
+  ticketNumber   String?
   note           String?
   sortOrder      Int       @default(0)
 }
@@ -1534,6 +1656,8 @@ model GuideProfile {
   avatarUrl         String?
   comment           String?
   status            String             @default("ACTIVE")
+  /// ONLINE = signed up through the public link (starts PENDING until approved).
+  source            String?
   createdBy         String?
   deletedAt         DateTime?
   cards             GuideCard[]
@@ -1673,6 +1797,7 @@ model Supplier {
   quotationItems       QuotationItem[]
   orderSalesItems      OrderSalesItem[]
   orderOperationItems  OrderOperationItem[]
+  orderBudgetItems     OrderBudgetItem[]
   operationVouchers    OperationVoucher[]
   financePayments      FinancePayment[]
   cashflowEntries      FinanceCashflowEntry[]
@@ -1745,6 +1870,7 @@ model SupplierService {
   quotationItems      QuotationItem[]
   orderSalesItems     OrderSalesItem[]
   orderOperationItems OrderOperationItem[]
+  orderBudgetItems    OrderBudgetItem[]
   tourServices        TourService[]
   operationServices   OperationService[]
   fitOperationServices FitOperationService[]
@@ -1868,8 +1994,34 @@ model CompanySetting {
   branchAddress       String?
   branchPhone         String?
   logoUrl             String?
+  /// Secret part of the public guide sign-up link (/dang-ky-hdv/<token>); null = link turned off.
+  guideRegistrationToken String? @unique
+  /// TourKit "tự động duyệt": receipts created from an order screen are approved at once (unless an approver is named).
+  autoApproveOrderReceipts Boolean @default(false)
+  /// Email the survey link to the order's customer once the tour has ended (needs SMTP and SMARTTOUR_WEB_URL).
+  autoSendSurveys     Boolean  @default(false)
   updatedBy           String?
   updatedAt           DateTime @updatedAt
+}
+
+/// Order code pattern per order type (TourKit: cấu trúc mã đơn), e.g. LT{YY}{MM}{DD}-{SEQ3}.
+model OrderCodeConfig {
+  type      OrderType @id
+  pattern   String
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+}
+
+/// Default terms and notes put on a new order of this type (TourKit: điều khoản mặc định theo loại đơn).
+model OrderTermTemplate {
+  type      OrderType
+  language  String    @default("VN")
+  terms     String?
+  notes     String?
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+
+  @@id([type, language])
 }
 
 model CustomerTypeConfig {
@@ -1955,6 +2107,7 @@ model Customer {
   opportunities   CustomerOpportunity[]
   files           CustomerFile[]
   orders          Order[]
+  orderHoldGroups OrderHoldGroup[]
   feedbacks       OrderFeedback[]
   bookings        Booking[]
   tourCustomers   TourCustomer[]
@@ -2857,4 +3010,134 @@ model OrderFeedback {
   @@index([orderId])
   @@index([status])
   @@index([customerId])
+}
+
+enum OutboundEmailStatus {
+  SENT
+  FAILED
+}
+
+/// Emails sent from SmartTour (order documents for now), kept as a send history.
+model OutboundEmail {
+  id           String              @id @default(uuid())
+  entityType   String
+  entityId     String
+  documentKind String?
+  toEmails     String[]
+  ccEmails     String[]
+  subject      String
+  fileName     String?
+  status       OutboundEmailStatus
+  error        String?
+  messageId    String?
+  sentById     String?
+  sentByName   String?
+  createdAt    DateTime            @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+enum HotelBookingStage {
+  QUOTA_HOLD
+  BOOKING
+  BOOKED
+  COMPLETED
+}
+
+enum BookingApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Discussion on a tour quote (TourKit: bình luận, tag @ người nhận thông báo). Mentioned staff get an email when SMTP is set up.
+model TourQuoteComment {
+  id             String    @id @default(uuid())
+  quoteId        String
+  quote          TourQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  content        String
+  mentionUserIds String[]  @default([])
+  createdById    String?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+
+  @@index([quoteId, createdAt])
+}
+
+/// In-app notification for one user (topbar bell), e.g. an @mention in a quote comment. Live to-do counts are computed, not stored.
+model UserNotification {
+  id        String    @id @default(uuid())
+  userId    String
+  kind      String
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+enum VehicleScheduleStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+/// Company fleet (own or long-term rented cars) for the vehicle schedule.
+model Vehicle {
+  id                 String            @id @default(uuid())
+  plateNumber        String            @unique
+  name               String?
+  vehicleType        String?
+  seats              Int
+  /// OWNED or RENTED
+  ownership          String            @default("OWNED")
+  ownerName          String?
+  driverName         String?
+  driverPhone        String?
+  registrationExpiry DateTime?
+  insuranceExpiry    DateTime?
+  isActive           Boolean           @default(true)
+  note               String?
+  schedules          VehicleSchedule[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([isActive])
+}
+
+/// A car request (PENDING) that an approver assigns to a vehicle (APPROVED) after a clash check.
+model VehicleSchedule {
+  id            String                @id @default(uuid())
+  vehicleId     String?
+  vehicle       Vehicle?              @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  orderId       String?
+  order         Order?                @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  title         String
+  route         String?
+  pickupPlace   String?
+  startAt       DateTime
+  endAt         DateTime
+  passengers    Int?
+  driverName    String?
+  driverPhone   String?
+  revenue       Decimal               @default(0)
+  cost          Decimal               @default(0)
+  status        VehicleScheduleStatus @default(PENDING)
+  requestedById String?
+  requestedBy   String?
+  approvedById  String?
+  approvedBy    String?
+  approvedAt    DateTime?
+  rejectReason  String?
+  note          String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([vehicleId, startAt, endAt])
+  @@index([status, startAt])
+  @@index([orderId])
 }

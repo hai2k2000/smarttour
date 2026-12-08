@@ -431,6 +431,7 @@ function assertLoadableQuotation(row) {
   assert(approvedTour.status === 'APPROVED', 'tour approve did not set APPROVED');
   const convertedTour = await request(admin, 'POST', `/quotes/tours/${tour.id}/convert`, {});
   assert(convertedTour.status === 'CONVERTED', 'tour convert did not set CONVERTED');
+  assert(convertedTour.convertedOrderId, 'tour convert did not create an order');
   await request(admin, 'PUT', `/quotes/tours/${tour.id}`, { customerNote: 'blocked after convert' }, [400]);
 
   await request(null, 'GET', '/quotes/combos', undefined, [401]);

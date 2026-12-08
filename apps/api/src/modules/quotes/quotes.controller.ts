@@ -4,13 +4,17 @@ import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { ListQuotesQueryDto } from './dto/list-quotes-query.dto';
 import { CreateQuoteComboDto, UpdateQuoteComboDto } from './dto/quote-combo.dto';
-import { CreateQuoteTourDto, QuoteApprovalDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
+import { ConvertTourQuoteDto, CreateQuoteTourDto, QuoteApprovalDto, TourQuoteCommentDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
+import { QuoteCommentsService } from './quote-comments.service';
 import { QuotesService } from './quotes.service';
 
 @ApiTags('quotes')
 @Controller('quotes')
 export class QuotesController {
-  constructor(private readonly quotesService: QuotesService) {}
+  constructor(
+    private readonly quotesService: QuotesService,
+    private readonly quoteComments: QuoteCommentsService,
+  ) {}
 
   @Get('tours')
   @RequirePermissions('quote.view')
@@ -58,9 +62,27 @@ export class QuotesController {
 
   @Post('tours/:id/convert')
   @HttpCode(200)
-  @RequirePermissions('quote.manage')
-  convertTour(@Param('id') id: string, @Req() request?: { user?: RequestUser }) {
-    return this.quotesService.convertTourQuote(id, request?.user);
+  @RequirePermissions('quote.manage', 'order.manage')
+  convertTour(@Param('id') id: string, @Body() dto: ConvertTourQuoteDto, @Req() request?: { user?: RequestUser }) {
+    return this.quotesService.convertTourQuote(id, dto ?? {}, request?.user);
+  }
+
+  @Get('tours/:id/comments')
+  @RequirePermissions('quote.view')
+  tourComments(@Param('id') id: string, @Req() request?: { user?: RequestUser }) {
+    return this.quoteComments.list(id, request?.user);
+  }
+
+  @Post('tours/:id/comments')
+  @RequirePermissions('quote.view')
+  addTourComment(@Param('id') id: string, @Body() dto: TourQuoteCommentDto, @Req() request?: { user?: RequestUser }) {
+    return this.quoteComments.add(id, dto, request?.user);
+  }
+
+  @Delete('tours/:id/comments/:commentId')
+  @RequirePermissions('quote.view')
+  deleteTourComment(@Param('id') id: string, @Param('commentId') commentId: string, @Req() request?: { user?: RequestUser }) {
+    return this.quoteComments.remove(id, commentId, request?.user);
   }
 
   @Get('combos')

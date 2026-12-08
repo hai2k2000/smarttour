@@ -572,6 +572,10 @@ td svg { vertical-align: -2px; color: var(--dn-muted); }
 .hotelListTable td:last-child { color: inherit; font-weight: inherit; }
 .hotelFormActions { display: flex; justify-content: flex-end; gap: 10px; }
 .hotelFormActions button, .iconTextButton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.quoteOrderLink { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; padding: 0 14px; border-radius: 8px; }
+.quoteConvertType { min-width: 170px; }
+.orderTourDocuments { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; border-left: 1px solid #e2e8f0; }
+.orderTourDocuments select { min-width: 210px; }
 .searchBox { max-width: 360px; display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 8px; margin-left: auto; }
 .searchBox input { min-width: 260px; }
 .formErrors { display: inline-flex; align-items: center; gap: 7px; margin: 12px 0 0; color: #b20000; font-weight: 700; font-size: 13px; }
@@ -589,12 +593,24 @@ td svg { vertical-align: -2px; color: var(--dn-muted); }
 .quoteFormSection h3 { margin: 0; color: var(--dn-primary); font-size: 14px; line-height: 1.2; }
 .quoteFormGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .quoteFormGrid .span2 { grid-column: span 2; }
-.quotePaxGrid { grid-template-columns: repeat(5, minmax(120px, 1fr)); }
+.quotePaxGrid { grid-template-columns: repeat(6, minmax(120px, 1fr)); }
 .quoteWorkArea { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
 .quoteMain { display: grid; gap: 14px; min-width: 0; }
 .quoteSummaryBox { display: grid; gap: 12px; position: sticky; top: 18px; }
 .quoteSummaryBox .summaryRows { gap: 8px; }
 .quoteSummaryBox .summaryRows div { padding-top: 8px; }
+.quoteFieldError { margin: 8px 0 0; color: #b42318; font-size: 13px; }
+.quotePaxTierTable { display: grid; gap: 6px; min-width: 0; border-top: 1px solid #e5e7eb; padding-top: 10px; }
+.quotePaxTierTable h3 { margin: 0; font-size: 14px; }
+.quotePaxTierTable table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.quotePaxTierTable th, .quotePaxTierTable td { padding: 5px 3px; border-bottom: 1px solid #eef0f3; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quotePaxTierTable th:first-child, .quotePaxTierTable td:first-child { width: 48px; }
+.quotePaxTierTable th:last-child, .quotePaxTierTable td:last-child { width: 62px; }
+.quotePaxTierTable th:first-child, .quotePaxTierTable td:first-child { text-align: left; }
+.quotePaxTierTable th { color: #64748b; font-weight: 600; }
+.quotePaxTierTable tr.quotePaxTierCurrent td { background: #eef6ff; font-weight: 700; }
+.quoteFinalPaxGrid { grid-template-columns: repeat(3, minmax(120px, 200px)); }
+.quoteFinalPaxSummary { margin: 10px 0 0; color: #334155; font-size: 13px; }
 .quoteAlert { display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; padding: 10px 12px; font-size: 13px; font-weight: 700; line-height: 1.45; }
 .quoteAlert svg { flex: 0 0 auto; margin-top: 1px; }
 .quoteAlertError { color: #b20000; background: #fff1f0; border: 1px solid #fecaca; }
@@ -729,6 +745,8 @@ td svg { vertical-align: -2px; color: var(--dn-muted); }
 .orderFinanceLink { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 9px 11px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 800; }
 .orderFinanceTableWrap { max-width: 100%; overflow-x: auto; }
 .orderFinanceTable { width: 100%; border-collapse: collapse; min-width: 620px; }
+.orderSupplierBalances { margin-bottom: 12px; }
+.orderSupplierBalances caption { text-align: left; font-weight: 700; padding: 6px 0; }
 .orderFinanceTable th, .orderFinanceTable td { padding: 8px; border-bottom: 1px solid var(--dn-border); text-align: left; vertical-align: top; }
 .orderFinanceTable th { background: var(--dn-surface-soft); color: #276c72; font-size: 12px; white-space: nowrap; }
 .orderFinanceTable td { color: var(--dn-text); font-size: 13px; }
@@ -2519,3 +2537,174 @@ label { min-width: 0; }
 .profilePasswordForm p, .profileSuccess { display: flex; align-items: center; gap: 6px; color: var(--dn-muted); font-size: 13px; margin: 0; }
 .profileSuccess { color: var(--dn-green); font-weight: 700; }
 @media (max-width: 900px) { .profileGrid, .profileDetails { grid-template-columns: 1fr; } }
+.orderCustomerPicker { position: relative; display: grid; gap: 6px; }
+.orderCustomerResults { position: absolute; z-index: 20; top: 58px; left: 0; right: 0; max-height: 260px; overflow: auto; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+.orderCustomerResults button { width: 100%; padding: 7px 9px; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 6px; }
+.orderCustomerResults button:hover { background: #f1f5f9; }
+.orderCustomerLink { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.orderCustomerLink .statusChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 12px; }
+.orderCustomerLink .iconButton { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.orderBudgetHint { margin: 4px 0 0; }
+.orderBudgetActions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 8px; }
+
+/* FIT hold groups (nhóm giữ chỗ) */
+.orderHoldGroups { margin: 16px 0; padding: 16px; border: 1px solid #dfe8dc; border-radius: 12px; background: #fff; display: grid; gap: 12px; }
+.orderHoldGroupsHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.orderHoldGroupsHeader h2 { margin: 0 0 4px; font-size: 18px; }
+.orderHoldGroupsHeader span { color: #5b6b5a; font-size: 13px; }
+.orderHoldGroupsMetrics { display: flex; flex-wrap: wrap; gap: 8px; }
+.orderHoldGroupsMetrics span { padding: 6px 10px; border-radius: 8px; background: #f3f8f1; font-size: 13px; }
+.orderHoldGroupsMetrics strong { margin-left: 6px; }
+.orderHoldGroupActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.orderHoldGroupActions button { padding: 4px 10px; font-size: 13px; }
+.orderHoldGroupInactive td { opacity: 0.55; }
+.orderHoldGroupModal { max-width: 760px; }
+.orderHoldGroupNote { display: grid; gap: 4px; }
+.orderHoldGroupTotal { margin: 0; }
+.orderFinanceDraftGrid .orderHoldGroupCheck { display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 8px; align-self: end; padding-bottom: 10px; text-align: left; }
+.orderFinanceDraftGrid .orderHoldGroupCheck input { width: auto !important; min-height: 0; flex: 0 0 auto; }
+.orderBulkWeekdays { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0 6px; }
+.orderBulkWeekdays .orderHoldGroupCheck, .orderBulkCopyCosts { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.orderBulkWeekdays input, .orderBulkCopyCosts input { width: auto; }
+.hotelBookingApproval { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 10px 12px; border: 1px solid #d9e7e3; border-radius: 10px; background: #f6fbfa; }
+.hotelBookingApproval > div:first-child { display: flex; align-items: center; gap: 10px; }
+.hotelBookingApprovalText { color: #475569; }
+.hotelBookingApprovalActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hotelBookingApprovalActions input { min-width: 240px; }
+.orderInvoiceRequests { margin-top: 14px; }
+.orderInvoiceModal { width: min(960px, calc(100vw - 32px)); }
+.orderInvoiceItems input { width: 100%; }
+.orderInvoiceFooter { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; }
+.orderInvoiceNote { display: grid; gap: 4px; font-weight: 600; }
+.orderEmailModal { width: min(720px, calc(100vw - 32px)); }
+.orderEmailForm { display: grid; gap: 10px; margin: 12px 0; }
+.orderEmailForm label { display: grid; gap: 4px; font-weight: 600; }
+.orderEmailForm textarea { resize: vertical; font: inherit; }
+.orderEmailHistory { margin-top: 6px; font-size: 13px; }
+.orderEmailHistory ul { margin: 6px 0 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+.orderHoldGroups td > span:not(.statusPill) { display: block; font-size: 12px; color: #5b6b5a; }
+
+/* Guide list: online sign-up link and document expiry alerts */
+.guideRegistrationLink { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.guideRegistrationLink input { flex: 1; min-width: 0; }
+.guideRowActions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.guideDocAlert { display: inline-flex; margin-top: 4px; white-space: normal; }
+.compactListTableWrap > table.compactListTable td > .guideProfileCell, .guideProfileCell { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.compactListTable .guideProfileCell > span { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; }
+.guideDocAlert { height: auto; border-radius: 8px; line-height: 1.35; padding-top: 3px; padding-bottom: 3px; }
+.orderCodeTable td input { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.orderCodeTable td:first-child { white-space: nowrap; }
+.orderCodeTable, .fitTable.orderCodeTable { table-layout: fixed; width: 100%; min-width: 0; }
+.orderCodeTable th:nth-child(1) { width: 22%; }
+.orderCodeTable th:nth-child(2) { width: 38%; }
+.orderCodeTable th:nth-child(3) { width: 24%; }
+.orderCodeTable th:nth-child(4) { width: 16%; }
+.orderCodeTable td { vertical-align: middle; }
+.orderCodeTable td:last-child { white-space: nowrap; }
+.orderTermTypePick { display: grid; gap: 4px; max-width: 320px; margin-bottom: 12px; }
+.orderTermGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.orderTermBlock { border: 1px solid var(--border, #dbe7df); border-radius: 8px; padding: 10px 12px 12px; display: grid; gap: 8px; margin: 0; }
+.orderTermBlock legend { font-weight: 600; padding: 0 6px; }
+.orderTermBlock label { display: grid; gap: 4px; }
+@media (max-width: 900px) { .orderTermGrid { grid-template-columns: 1fr; } }
+.orderListTabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.orderListTab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid #d6e4dc; background: #fff; color: #1f3d36; font-weight: 600; font-size: 13px; cursor: pointer; }
+.orderListTab:hover { background: #f1f7f3; }
+.orderListTabActive, .orderListTabActive:hover { background: #1f5f57; border-color: #1f5f57; color: #fff; }
+.orderListTabCount { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: rgba(31, 95, 87, 0.1); font-size: 12px; text-align: center; }
+.orderListTabActive .orderListTabCount { background: rgba(255, 255, 255, 0.22); }
+
+/* Group flight orders (vé máy bay đoàn): deposit, name and ticketing deadlines. */
+.groupFlightSteps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.groupFlightStep { display: grid; gap: 4px; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc; }
+.groupFlightStep strong { font-size: 13.5px; }
+.groupFlightStep span { font-size: 12.5px; color: #475569; }
+.groupFlightStep-done { border-color: #bbf7d0; background: #f0fdf4; }
+.groupFlightStep-done strong { color: #15803d; }
+.groupFlightStep-soon { border-color: #fde68a; background: #fffbeb; }
+.groupFlightStep-soon strong { color: #b45309; }
+.groupFlightStep-overdue { border-color: #fecaca; background: #fef2f2; }
+.groupFlightStep-overdue strong { color: #b91c1c; }
+.groupFlightDue { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: #f1f5f9; color: #334155; white-space: nowrap; }
+.groupFlightDue-soon { background: #fef3c7; color: #92400e; }
+.groupFlightDue-overdue { background: #fee2e2; color: #991b1b; }
+@media (max-width: 900px) { .groupFlightSteps { grid-template-columns: 1fr; } }
+.compactListTableWrap > table.compactListTable td > span.groupFlightDue { display: inline-block; white-space: normal; overflow: visible; line-height: 1.35; }
+.settingsCheckbox { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; cursor: pointer; }
+.settingsCheckbox input { width: auto; margin-top: 3px; }
+.settingsCheckbox span { display: grid; gap: 4px; font-weight: 600; }
+.settingsCheckbox small { font-weight: 400; color: #64748b; }
+/* Tour quote comments (TourKit: bình luận báo giá, nhắc @ nhân viên). */
+.quoteComments h3 { display: flex; align-items: center; gap: 6px; }
+.quoteCommentList { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.quoteCommentList li { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+.quoteCommentList p { margin: 6px 0 0; white-space: pre-wrap; }
+.quoteCommentMeta { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.quoteCommentMeta span { color: #64748b; }
+.quoteCommentMeta button { margin-left: auto; }
+.quoteCommentMentions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.quoteCommentMentions span, .quoteMentionChip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #075985; font-size: 12px; font-weight: 600; }
+.quoteMentionChip button { border: 0; background: transparent; padding: 0; min-height: 0; color: inherit; cursor: pointer; display: inline-flex; }
+.quoteCommentForm { display: grid; gap: 8px; }
+.quoteCommentForm textarea { width: 100%; }
+.quoteCommentActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quoteCommentActions > button { margin-left: auto; }
+.quoteMentionPick { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+.quoteMentionPick select { min-width: 200px; }
+.quoteCommentMeta button.quoteCommentDelete { background: transparent; border: 1px solid transparent; color: #94a3b8; box-shadow: none; min-height: 28px; padding: 4px 6px; }
+.quoteCommentMeta button.quoteCommentDelete:hover { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+/* Notification bell drawer */
+.notificationAlert { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+.notificationAlert-danger strong { color: #b91c1c; }
+.notificationAlert-warning strong { color: #b45309; }
+.notificationCount { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; color: #0f172a; font-weight: 700; font-size: 12px; text-align: center; }
+.notificationAlert-danger .notificationCount { background: #fee2e2; color: #991b1b; }
+.notificationAlert-warning .notificationCount { background: #fef3c7; color: #92400e; }
+.notificationHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.notificationHeader .linkButton { background: none; border: 0; color: #0f766e; font-weight: 600; cursor: pointer; padding: 0; min-height: 0; box-shadow: none; }
+.notificationList { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.notificationItem { display: grid !important; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: inherit; font: inherit; cursor: pointer; text-decoration: none; box-shadow: none; min-height: 0; }
+.notificationItem span { color: #475569; font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.notificationItem small { color: #94a3b8; font-size: 12px; }
+.notificationUnread { border-color: #99f6e4; background: #f0fdfa; }
+.orderSurveyLink { display: grid; gap: 8px; }
+.orderSurveyLink p { margin: 0; }
+.orderSurveyActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.orderSurveyActions input { flex: 1 1 320px; min-width: 0; }
+
+/* Vehicles (kho xe, lịch điều xe) */
+.vehiclePage .sectionHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.vehiclePage .sectionHeader h2 { margin: 0; }
+.vehicleForm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; padding: 12px; margin-bottom: 14px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+.vehicleForm label { display: grid; gap: 4px; font-size: 13px; }
+.vehicleForm .wide { grid-column: span 2; }
+.vehicleForm .hotelFormActions { grid-column: 1 / -1; justify-content: flex-end; }
+.vehicleApprove { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vehicleApprove select { grid-column: 1 / -1; }
+.vehicleApprove input, .vehicleApprove select { min-width: 0; }
+.vehicleStatusChip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #1e293b; }
+.vehicleTripChip { display: block; padding: 2px 4px; margin-bottom: 2px; border-radius: 4px; font-size: 12px; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.vehicleSubheading { margin: 18px 0 8px; font-size: 15px; }
+.vehicleBar { display: inline-block; width: 70px; height: 6px; margin-right: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; vertical-align: middle; }
+.vehicleBar i { display: block; height: 100%; background: #2563eb; }
+.vehicleMonth { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+@media (max-width: 1100px) { .vehicleForm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vehiclePage td > span { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
+.vehiclePage td > span.vehicleTripChip, .vehiclePage td > span.vehicleStatusChip { color: #1e293b; }
+.vehiclePage td > span.vehicleStatusChip { display: inline-block; }
+.vehicleCalendar td > strong { white-space: nowrap; }
+.vehiclePage .fitTable { table-layout: auto; }
+.vehicleActions { display: flex; flex-wrap: wrap; gap: 4px; }
+.vehicleActions button { padding: 4px 8px; font-size: 12px; }
+.vehicleApprove { width: 250px; }
+.vehicleApprove input, .vehicleApprove select, .vehicleApprove button { padding: 5px 7px; font-size: 12px; min-height: 0; }
+.vehicleApprove button { justify-content: center; white-space: nowrap; }
+.vehiclePendingTable td:nth-child(2) { white-space: nowrap; }
+.vehiclePage .fitTable { min-width: 0; width: 100%; }
+.vehiclePage .fitTable.vehicleCalendar { min-width: 1100px; }
+.vehiclePage .fitTable td { min-width: 0; }
+.vehiclePage .fitTable td:last-child { width: auto; min-width: 0; text-align: left; }
+.vehiclePage .fitTable.vehicleCalendar { table-layout: fixed; }
+.vehicleCalendar th:first-child { width: 170px; }
+.vehicleCalendar .vehicleTripChip { max-width: 100%; }
+.vehiclePage .vehicleStatusChip { white-space: nowrap; }

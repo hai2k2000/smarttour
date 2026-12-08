@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 
 // Every field is optional; an empty string clears the stored value.
 export class UpdateCompanySettingDto {
@@ -16,4 +16,8 @@ export class UpdateCompanySettingDto {
   @IsOptional() @IsString() @MaxLength(255) branchAddress?: string;
   @IsOptional() @IsString() @MaxLength(120) branchPhone?: string;
   @IsOptional() @IsString() @MaxLength(500) logoUrl?: string;
+  /** Approve receipts created from an order screen at once (TourKit: tự động duyệt). */
+  @IsOptional() @IsBoolean() autoApproveOrderReceipts?: boolean;
+  /** Email the survey link to customers once their tour has ended. */
+  @IsOptional() @IsBoolean() autoSendSurveys?: boolean;
 }

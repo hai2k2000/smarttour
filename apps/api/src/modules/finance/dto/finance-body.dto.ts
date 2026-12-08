@@ -34,6 +34,12 @@ class FinanceBodyDto {
   @MaxLength(180)
   follower?: string;
 
+  /** User id of the person who must approve this voucher; empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  approverId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -153,6 +159,11 @@ export class FinanceReceiptBodyDto extends FinanceDocumentFieldsDto {
   @IsOptional()
   @Allow()
   receiptAmount?: unknown;
+
+  /** 'ORDER' when the receipt is made on an order screen; lets the company's auto-approve setting apply. */
+  @IsOptional()
+  @IsIn(['ORDER'])
+  source?: 'ORDER';
 
   @IsOptional()
   @IsArray()

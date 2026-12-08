@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
-import { CreateOrderDto, ListOrdersQueryDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { BookingApprovalDto, BulkDeparturesDto, CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, OrderHoldGroupTransferDto, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
 @ApiTags('orders')
@@ -16,16 +16,58 @@ export class OrdersController {
     return this.ordersService.hotelServiceOptions();
   }
 
+  @Get('service-options')
+  @RequirePermissions('order.view')
+  serviceOptions() {
+    return this.ordersService.serviceOptions();
+  }
+
+  @Get('guide-options')
+  @RequirePermissions('order.view')
+  guideOptions() {
+    return this.ordersService.guideOptions();
+  }
+
+  @Get('customer-options')
+  @RequirePermissions('order.view')
+  customerOptions(@Query('search') search: string | undefined, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.customerOptions(typeof search === 'string' ? search : undefined, request.user);
+  }
+
   @Get(':type')
   @RequirePermissions('order.view')
   list(@Param('type') type: string, @Query() query: ListOrdersQueryDto, @Req() request: { user?: RequestUser }) {
     return this.ordersService.list(type, query, request.user);
   }
 
+  @Get(':type/summary')
+  @RequirePermissions('order.view')
+  listSummary(@Param('type') type: string, @Query() query: ListOrdersQueryDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.listSummary(type, query, request.user);
+  }
+
   @Get(':type/:id/document')
   @RequirePermissions('order.view', 'order.export')
   document(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
     return this.ordersService.document(type, id, request.user);
+  }
+
+  @Get(':type/:id/tour-documents')
+  @RequirePermissions('order.view', 'order.export')
+  tourDocuments(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.tourDocuments(type, id, request.user);
+  }
+
+  @Get(':type/:id/emails')
+  @RequirePermissions('order.view')
+  emails(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.emails(type, id, request.user);
+  }
+
+  @Post(':type/:id/emails')
+  @RequirePermissions('order.view', 'order.export')
+  sendEmail(@Param('type') type: string, @Param('id') id: string, @Body() dto: SendOrderEmailDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.sendEmail(type, id, dto, request.user);
   }
 
   @Get(':type/:id')
@@ -57,6 +99,45 @@ export class OrdersController {
   @RequirePermissions('order.status.update')
   updateStatus(@Param('type') type: string, @Param('id') id: string, @Body() dto: UpdateOrderStatusDto, @Req() request: { user?: RequestUser }) {
     return this.ordersService.updateStatus(type, id, dto.status, request.user);
+  }
+
+  @Post(':type/:id/hold-groups')
+  @RequirePermissions('order.manage')
+  createHoldGroup(@Param('type') type: string, @Param('id') id: string, @Body() dto: OrderHoldGroupDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.createHoldGroup(type, id, dto, request.user);
+  }
+
+  @Put(':type/:id/hold-groups/:groupId')
+  @RequirePermissions('order.manage')
+  updateHoldGroup(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.updateHoldGroup(type, id, groupId, dto, request.user);
+  }
+
+  @Post(':type/:id/hold-groups/:groupId/status')
+  @HttpCode(200)
+  @RequirePermissions('order.manage')
+  holdGroupStatus(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupStatusDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.changeHoldGroupStatus(type, id, groupId, dto.status, dto.reason, dto.holdUntil, request.user);
+  }
+
+  @Post(':type/:id/booking-approval')
+  @HttpCode(200)
+  @RequirePermissions('order.booking.approve')
+  bookingApproval(@Param('type') type: string, @Param('id') id: string, @Body() dto: BookingApprovalDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.bookingApproval(type, id, dto, request.user);
+  }
+
+  @Post(':type/:id/bulk-departures')
+  @RequirePermissions('order.manage')
+  bulkDepartures(@Param('type') type: string, @Param('id') id: string, @Body() dto: BulkDeparturesDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.bulkDepartures(type, id, dto, request.user);
+  }
+
+  @Post(':type/:id/hold-groups/:groupId/transfer')
+  @HttpCode(200)
+  @RequirePermissions('order.manage')
+  transferHoldGroup(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupTransferDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.transferHoldGroup(type, id, groupId, dto.targetOrderId, request.user);
   }
 
   @Post(':type/:id/copy')

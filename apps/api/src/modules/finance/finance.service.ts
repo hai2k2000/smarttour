@@ -1,3 +1,5 @@
+import { assertReceiptHoldGroups, syncHoldGroupPayments } from '../orders/order-hold-groups';
+import { assertFinanceApprover, FinanceApproverKind, listFinanceApprovers, resolveFinanceApprover, shouldAutoApproveOrderReceipt, withApproverQuery } from './finance-approver';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceApprovalStatus, FinanceCashflowEntryType, FinanceInvoiceStatus, OrderCostStatus, OrderPaymentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -36,6 +38,7 @@ const PROTECTED_FINANCE_WRITE_FIELDS = new Set([
   'reversalOfId',
 ]);
 const WRITABLE_FINANCE_FIELDS = new Set([
+  'approverId',
   'assignedStaff',
   'amountInWords',
   'bankAccountName',
@@ -117,12 +120,16 @@ function paymentExportKeys() {
 export class FinanceService {
   constructor(private readonly prisma: PrismaService, private readonly filesService: FilesService) {}
 
+  listApprovers(kind: FinanceApproverKind) {
+    return listFinanceApprovers(this.prisma, kind);
+  }
+
   async listReceipts(query: Record<string, string>, user?: RequestUser) {
-    const where = branchDepartmentScopeWhere(this.receiptWhere(query), user);
+    const where = branchDepartmentScopeWhere(this.receiptWhere(withApproverQuery(query, user)), user);
     const [rows, summary] = await Promise.all([
       this.prisma.financeReceipt.findMany({
         where,
-        include: { orders: { select: { id: true, orderId: true, orderCode: true, tourCode: true, tourName: true, amount: true } } },
+        include: { orders: { select: { id: true, orderId: true, orderCode: true, tourCode: true, tourName: true, amount: true } }, approver: { select: { id: true, name: true } } },
         orderBy: [{ updatedAt: 'desc' }, { receiptCode: 'asc' }],
         take: this.take(query.take ?? query.limit),
       }),
@@ -185,6 +192,8 @@ export class FinanceService {
   }
 
   async createReceipt(dto: AnyRecord, user?: RequestUser) {
+    // The order screen marks receipts it creates; only those can be auto-approved (TourKit: tự động duyệt phiếu sinh từ đơn).
+    const fromOrder = dto?.source === 'ORDER';
     dto = applyWriteDataScope(this.financeWriteInput(dto), user);
     const actor = this.actor(user);
     return this.prisma.$transaction(async (tx) => {
@@ -192,9 +201,14 @@ export class FinanceService {
       const orders = this.receiptOrders(dto);
       this.assertReceiptOrderAllocation(this.decimal(dto.receiptAmount), orders);
       await assertReceiptOrderLinks(tx, { customerId: this.text(dto.customerId), orders }, user);
+      await assertReceiptHoldGroups(tx, orders);
       const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId), tourCode: this.text(dto.tourCode), orders }, user), 'Phiếu thu');
-      const receipt = await tx.financeReceipt.create({ data: { ...this.receiptData({ ...dto, receiptCode, tourId }), approvalStatus: 'DRAFT', createdBy: actor, orders: { create: orders } }, include: { orders: true } });
+      const approverId = await resolveFinanceApprover(tx, 'receipt', dto.approverId);
+      const receipt = await tx.financeReceipt.create({ data: { ...this.receiptData({ ...dto, receiptCode, tourId }), approverId, approvalStatus: 'DRAFT', createdBy: actor, orders: { create: orders } }, include: { orders: true } });
       await this.audit(tx, 'CREATE', 'FinanceReceipt', receipt.id, dto, user);
+      if (await shouldAutoApproveOrderReceipt(tx, { fromOrder, approverId, orders })) {
+        return this.approveReceiptWithin(tx, receipt.id, `${actor} (tự động duyệt)`, user, 'Tự động duyệt phiếu thu sinh từ đơn hàng', true);
+      }
       return receipt;
     });
   }
@@ -210,8 +224,10 @@ export class FinanceService {
       const orders = hasOrders ? this.receiptOrders(dto) : current.orders;
       this.assertReceiptOrderAllocation(this.decimal(dto.receiptAmount ?? current.receiptAmount), orders);
       await assertReceiptOrderLinks(tx, { customerId: this.text(dto.customerId) || current.customerId, orders }, user);
+      await assertReceiptHoldGroups(tx, orders);
       const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId) || current.tourId, tourCode: this.text(dto.tourCode), orders }, user) || current.tourId, 'Phiếu thu');
       const data: AnyRecord = this.receiptData({ ...current, ...dto, receiptCode: this.text(dto.receiptCode) || current.receiptCode, tourId });
+      if (Object.prototype.hasOwnProperty.call(dto, 'approverId')) data.approverId = await resolveFinanceApprover(tx, 'receipt', dto.approverId);
       if (hasOrders) {
         await tx.financeReceiptOrder.deleteMany({ where: { receiptId: id } });
         data.orders = { create: orders };
@@ -235,30 +251,35 @@ export class FinanceService {
 
   async approveReceipt(id: string, dto: AnyRecord, user?: RequestUser) {
     const actor = this.actor(user);
-    return this.prisma.$transaction(async (tx) => {
-      await lockFinanceReceipt(tx, id);
-      const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), include: { orders: true } });
-      if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
-      assertCanApproveFinanceEntity(current, 'Phiếu thu');
-      this.assertReceiptOrderAllocation(this.decimal(current.receiptAmount), current.orders);
-      await assertReceiptOrderLinks(tx, { customerId: current.customerId, orders: current.orders }, user);
-      const receipt = await tx.financeReceipt.update({
-        where: { id },
-        data: { approvalStatus: 'APPROVED', approvedBy: actor, approvedAt: new Date(), lockedAt: new Date() },
-        include: { orders: true },
-      });
-      const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: receipt.tourId, receiptId: id, orders: receipt.orders }, user), 'Phiếu thu');
-      if (tourId && receipt.tourId !== tourId) await tx.financeReceipt.update({ where: { id }, data: { tourId } });
-      const postedReceipt = { ...receipt, tourId };
-      const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
-      await upsertReceiptCashflow(tx, postedReceipt, customerId);
-      await upsertReceiptCustomerLedger(tx, postedReceipt, customerId, actor);
-      for (const line of receipt.orders) {
-        if (line.orderId) await applyOrderReceipt(tx, line.orderId, Number(line.amount));
-      }
-      await this.audit(tx, 'APPROVE', 'FinanceReceipt', id, { actor, note: this.text(dto.note) }, user);
-      return receipt;
+    return this.prisma.$transaction((tx) => this.approveReceiptWithin(tx, id, actor, user, this.text(dto.note)));
+  }
+
+  /** Post an approved receipt: cashflow, customer ledger, order paid amounts and hold groups. `auto` skips the named-approver check. */
+  private async approveReceiptWithin(tx: Prisma.TransactionClient, id: string, actor: string, user: RequestUser | undefined, note: string | undefined, auto = false) {
+    await lockFinanceReceipt(tx, id);
+    const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), include: { orders: true } });
+    if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
+    assertCanApproveFinanceEntity(current, 'Phiếu thu');
+    if (!auto) assertFinanceApprover(current, user, 'Phiếu thu');
+    this.assertReceiptOrderAllocation(this.decimal(current.receiptAmount), current.orders);
+    await assertReceiptOrderLinks(tx, { customerId: current.customerId, orders: current.orders }, user);
+    const receipt = await tx.financeReceipt.update({
+      where: { id },
+      data: { approvalStatus: 'APPROVED', approvedBy: actor, approvedAt: new Date(), lockedAt: new Date() },
+      include: { orders: true },
     });
+    const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: receipt.tourId, receiptId: id, orders: receipt.orders }, user), 'Phiếu thu');
+    if (tourId && receipt.tourId !== tourId) await tx.financeReceipt.update({ where: { id }, data: { tourId } });
+    const postedReceipt = { ...receipt, tourId };
+    const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
+    await upsertReceiptCashflow(tx, postedReceipt, customerId);
+    await upsertReceiptCustomerLedger(tx, postedReceipt, customerId, actor);
+    for (const line of receipt.orders) {
+      if (line.orderId) await applyOrderReceipt(tx, line.orderId, Number(line.amount));
+    }
+    await syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'approve');
+    await this.audit(tx, 'APPROVE', 'FinanceReceipt', id, { actor, note, auto }, user);
+    return receipt;
   }
 
   async rejectReceipt(id: string, dto: AnyRecord, user?: RequestUser) {
@@ -313,6 +334,7 @@ export class FinanceService {
             tourCode: line.tourCode,
             tourName: line.tourName,
             amount: line.amount,
+            holdGroupId: line.holdGroupId,
           })),
         });
       }
@@ -322,6 +344,7 @@ export class FinanceService {
       const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
       await createReceiptReversalCashflow(tx, postedReceipt, reversal.id, customerId, actor, reason);
       await createReceiptReversalCustomerLedger(tx, postedReceipt, reversal.id, customerId, reversalCode, reason, actor);
+      await syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'cancel');
       for (const line of receipt.orders) {
         if (line.orderId) await applyOrderReceipt(tx, line.orderId, -Number(line.amount));
       }
@@ -331,13 +354,14 @@ export class FinanceService {
   }
 
   async listPayments(query: Record<string, string>, user?: RequestUser) {
-    const where = branchDepartmentScopeWhere(this.paymentWhere(query), user);
+    const where = branchDepartmentScopeWhere(this.paymentWhere(withApproverQuery(query, user)), user);
     const [rows, summary] = await Promise.all([
       this.prisma.financePayment.findMany({
         where,
         include: {
           operationVoucher: { select: { voucherCode: true, status: true } },
           supplierPaymentRequests: { select: { code: true, status: true } },
+          approver: { select: { id: true, name: true } },
         },
         orderBy: [{ updatedAt: 'desc' }, { voucherCode: 'asc' }],
         take: this.take(query.take ?? query.limit),
@@ -414,7 +438,8 @@ export class FinanceService {
       const voucherCode = this.text(dto.voucherCode) || await this.nextCode(tx, 'FINANCE_PAYMENT', 'PC', this.date(dto.paymentDate), this.text(dto.branch));
       await assertPaymentLinks(tx, { supplierId: this.text(dto.supplierId), orderId: this.text(dto.orderId), operationVoucherId: this.text(dto.operationVoucherId) }, user);
       const tourId = this.paymentTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId), tourCode: this.text(dto.tourCode), orderId: this.text(dto.orderId), operationVoucherId: this.text(dto.operationVoucherId) }, user), dto);
-      const payment = await tx.financePayment.create({ data: { ...this.paymentData({ ...dto, voucherCode, tourId }), approvalStatus: 'DRAFT', createdBy: actor } });
+      const approverId = await resolveFinanceApprover(tx, 'payment', dto.approverId);
+      const payment = await tx.financePayment.create({ data: { ...this.paymentData({ ...dto, voucherCode, tourId }), approverId, approvalStatus: 'DRAFT', createdBy: actor } });
       await this.audit(tx, 'CREATE', 'FinancePayment', payment.id, dto, user);
       return payment;
     });
@@ -429,7 +454,8 @@ export class FinanceService {
       assertCanUpdateFinanceEntity(current, 'Phiếu chi');
       await assertPaymentLinks(tx, { supplierId: this.text(dto.supplierId) || current.supplierId, orderId: this.text(dto.orderId) || current.orderId, operationVoucherId: this.text(dto.operationVoucherId) || current.operationVoucherId }, user);
       const tourId = this.paymentTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId) || current.tourId, tourCode: this.text(dto.tourCode), orderId: this.text(dto.orderId) || current.orderId, operationVoucherId: this.text(dto.operationVoucherId) || current.operationVoucherId }, user) || current.tourId, { ...current, ...dto });
-      const payment = await tx.financePayment.update({ where: { id }, data: this.paymentData({ ...current, ...dto, voucherCode: this.text(dto.voucherCode) || current.voucherCode, tourId }) });
+      const approverData = Object.prototype.hasOwnProperty.call(dto, 'approverId') ? { approverId: await resolveFinanceApprover(tx, 'payment', dto.approverId) } : {};
+      const payment = await tx.financePayment.update({ where: { id }, data: { ...this.paymentData({ ...current, ...dto, voucherCode: this.text(dto.voucherCode) || current.voucherCode, tourId }), ...approverData } });
       await this.audit(tx, 'UPDATE', 'FinancePayment', id, dto, user);
       return payment;
     });
@@ -453,6 +479,7 @@ export class FinanceService {
       const current = await tx.financePayment.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user) });
       if (!current) throw new NotFoundException('Không tìm thấy phiếu chi');
       assertCanApproveFinanceEntity(current, 'Phiếu chi');
+      assertFinanceApprover(current, user, 'Phiếu chi');
       await assertPaymentLinks(tx, { supplierId: current.supplierId, orderId: current.orderId, operationVoucherId: current.operationVoucherId, tourId: current.tourId }, user);
       const payment = await tx.financePayment.update({
         where: { id },
@@ -710,7 +737,7 @@ export class FinanceService {
   }
 
   private async exportReceiptRows(query: Record<string, string>, user?: RequestUser) {
-    const where = branchDepartmentScopeWhere(this.receiptWhere(query), user);
+    const where = branchDepartmentScopeWhere(this.receiptWhere(withApproverQuery(query, user)), user);
     return this.prisma.financeReceipt.findMany({
       where,
       orderBy: [{ updatedAt: 'desc' }, { receiptCode: 'asc' }],
@@ -718,7 +745,7 @@ export class FinanceService {
   }
 
   private async exportPaymentRows(query: Record<string, string>, user?: RequestUser) {
-    const where = branchDepartmentScopeWhere(this.paymentWhere(query), user);
+    const where = branchDepartmentScopeWhere(this.paymentWhere(withApproverQuery(query, user)), user);
     return this.prisma.financePayment.findMany({
       where,
       orderBy: [{ updatedAt: 'desc' }, { voucherCode: 'asc' }],
@@ -1000,6 +1027,7 @@ export class FinanceService {
       tourCode: this.text(row.tourCode),
       tourName: this.text(row.tourName),
       amount: this.decimal(row.amount),
+      holdGroupId: this.text(row.holdGroupId),
     }));
   }
 
@@ -1124,9 +1152,10 @@ export class FinanceService {
     const actor = this.actor(user);
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceReceipt(tx, id);
-      const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true, approvalStatus: true, cancelledAt: true } });
+      const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true, approvalStatus: true, cancelledAt: true, approverId: true } });
       if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
       if (status === FinanceApprovalStatus.REJECTED) assertCanRejectFinanceEntity(current, 'Phiếu thu');
+      assertFinanceApprover(current, user, 'Phiếu thu');
       const changedAt = new Date();
       const receipt = await tx.financeReceipt.update({
         where: { id },
@@ -1144,9 +1173,10 @@ export class FinanceService {
     const actor = this.actor(user);
     return this.prisma.$transaction(async (tx) => {
       await lockFinancePayment(tx, id);
-      const current = await tx.financePayment.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true, approvalStatus: true, cancelledAt: true } });
+      const current = await tx.financePayment.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), select: { id: true, approvalStatus: true, cancelledAt: true, approverId: true } });
       if (!current) throw new NotFoundException('Không tìm thấy phiếu chi');
       if (status === FinanceApprovalStatus.REJECTED) assertCanRejectFinanceEntity(current, 'Phiếu chi');
+      assertFinanceApprover(current, user, 'Phiếu chi');
       const changedAt = new Date();
       const payment = await tx.financePayment.update({
         where: { id },
@@ -1251,6 +1281,7 @@ export class FinanceService {
       ...(query.receiptType ? { receiptType: query.receiptType as never } : {}),
       ...(query.tourId ? { tourId: query.tourId } : {}),
       ...(query.orderId ? { orders: { some: { orderId: query.orderId } } } : {}),
+      ...(query.approverId ? { approverId: query.approverId } : {}),
       ...(query.paymentMethod ? { paymentMethod: query.paymentMethod as never } : {}),
       ...(query.branch ? { branch: { contains: query.branch, mode: 'insensitive' } } : {}),
       ...(query.assignedStaff ? { assignedStaff: { contains: query.assignedStaff, mode: 'insensitive' } } : {}),
@@ -1269,6 +1300,7 @@ export class FinanceService {
       ...(query.voucherType ? { voucherType: query.voucherType as never } : {}),
       ...(query.tourId ? { tourId: query.tourId } : {}),
       ...(query.orderId ? { orderId: query.orderId } : {}),
+      ...(query.approverId ? { approverId: query.approverId } : {}),
       ...(query.paymentMethod ? { paymentMethod: query.paymentMethod as never } : {}),
       ...(query.branch ? { branch: { contains: query.branch, mode: 'insensitive' } } : {}),
       ...(query.assignedStaff ? { assignedStaff: { contains: query.assignedStaff, mode: 'insensitive' } } : {}),
@@ -1286,6 +1318,7 @@ export class FinanceService {
       ...(query.status ? { approvalStatus: query.status as never } : {}),
       ...(query.invoiceType ? { invoiceType: query.invoiceType as never } : {}),
       ...(query.tourId ? { tourId: query.tourId } : {}),
+      ...(query.orderId ? { orderId: query.orderId } : {}),
       ...(query.minAmount || query.maxAmount ? { totalAfterTax: { gte: this.decimalOrUndefined(query.minAmount), lte: this.decimalOrUndefined(query.maxAmount) } } : {}),
       ...(contains ? { OR: [{ invoiceCode: contains }, { invoiceNumber: contains }, { systemCode: contains }, { taxCode: contains }, { customerName: contains }, { customerPhone: contains }, { note: contains }] } : {}),
       ...this.dateRange('issuedDate', query.from, query.to),
@@ -1513,7 +1546,9 @@ export class FinanceService {
   }
 
   private financeWriteInput(dto: AnyRecord) {
-    return Object.fromEntries(Object.entries(dto).filter(([key]) => WRITABLE_FINANCE_FIELDS.has(key) && !PROTECTED_FINANCE_WRITE_FIELDS.has(key)));
+    // Validated DTO instances carry every declared field, absent ones as undefined; drop those so a partial
+    // update keeps the stored value instead of resetting it (amounts to 0, approver to none).
+    return Object.fromEntries(Object.entries(dto).filter(([key, value]) => value !== undefined && WRITABLE_FINANCE_FIELDS.has(key) && !PROTECTED_FINANCE_WRITE_FIELDS.has(key)));
   }
 
   private actor(user?: RequestUser) {

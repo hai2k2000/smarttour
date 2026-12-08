@@ -3,7 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import { IsArray, IsDateString, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
 
-const GUIDE_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+const GUIDE_STATUSES = ['ACTIVE', 'INACTIVE', 'PENDING'] as const;
 const GUIDE_SCHEDULE_STATUSES = ['AVAILABLE', 'BUSY', 'CONFIRMED', 'OPERATING', 'COMPLETED', 'CANCELLED'] as const;
 export const DEFAULT_TOUR_GUIDES_TAKE = 100;
 export const MAX_TOUR_GUIDES_TAKE = 200;

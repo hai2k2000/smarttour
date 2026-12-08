@@ -48,6 +48,13 @@ export class FinanceController {
     return this.receiptsService.create(dto, request.user);
   }
 
+  /** People who can be named as approver ("Người duyệt") on a receipt. */
+  @Get('receipts/approvers')
+  @RequirePermissions('finance.receipt.view')
+  receiptApprovers() {
+    return this.receiptsService.approvers();
+  }
+
   @Get('receipts/export')
   @RequirePermissions('finance.receipt.export')
   async exportReceipts(@Query() query: FinanceQueryDto, @Req() request: { user?: RequestUser }, @Res({ passthrough: true }) response: ServerResponse) {
@@ -141,6 +148,13 @@ export class FinanceController {
   @RequirePermissions('finance.payment.create')
   createPayment(@Body() dto: FinancePaymentBodyDto, @Req() request: { user?: RequestUser }) {
     return this.paymentsService.create(dto, request.user);
+  }
+
+  /** People who can be named as approver ("Người duyệt") on a payment. */
+  @Get('payments/approvers')
+  @RequirePermissions('finance.payment.view')
+  paymentApprovers() {
+    return this.paymentsService.approvers();
   }
 
   @Get('payments/export')

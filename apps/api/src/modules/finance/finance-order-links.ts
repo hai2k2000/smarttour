@@ -195,7 +195,7 @@ export async function resolveInvoiceCustomerScope(
 
 export async function assertReceiptOrderLinks(
   tx: Prisma.TransactionClient,
-  receipt: { customerId?: string | null; orders?: { orderId?: string | null }[] },
+  receipt: { customerId?: string | null; orders?: { orderId?: string | null; holdGroupId?: string | null }[] },
   user?: RequestUser,
 ) {
   if (receipt.customerId) {
@@ -213,7 +213,10 @@ export async function assertReceiptOrderLinks(
     select: { id: true, customerId: true },
   });
   if (orders.length !== orderIds.length) throw new BadRequestException('Phiếu thu chứa booking không hợp lệ hoặc ngoài phạm vi dữ liệu được phép');
-  if (receipt.customerId && orders.some((order) => order.customerId && order.customerId !== receipt.customerId)) {
+  // A FIT departure collects from many hold groups, each with its own customer: those lines are checked
+  // against the group (assertReceiptHoldGroups), not the departure's own customer.
+  const groupOnlyOrders = new Set((receipt.orders || []).filter((line) => line.holdGroupId && line.orderId).map((line) => line.orderId as string));
+  if (receipt.customerId && orders.some((order) => !groupOnlyOrders.has(order.id) && order.customerId && order.customerId !== receipt.customerId)) {
     throw new BadRequestException('Khách hàng phiếu thu không khớp khách hàng của booking');
   }
 }

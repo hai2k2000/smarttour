@@ -8,7 +8,9 @@ import { CreateTourGuideDto, DEFAULT_TOUR_GUIDES_TAKE, ListTourGuidesQueryDto, M
 import { GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
 import { findScheduleConflicts } from './guide-schedule-conflicts';
 
-const GUIDE_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+const GUIDE_STATUSES = ['ACTIVE', 'INACTIVE', 'PENDING'] as const;
+/** Cards and passports expiring within this many days are flagged on the guide list. */
+export const GUIDE_DOCUMENT_ALERT_DAYS = 60;
 const GUIDE_SCHEDULE_STATUSES = ['AVAILABLE', 'BUSY', 'CONFIRMED', 'OPERATING', 'COMPLETED', 'CANCELLED'] as const;
 const VIETNAM_TIMEZONE_OFFSET_MINUTES = 7 * 60;
 const TOUR_GUIDES_SEARCH_SCAN_MULTIPLIER = 5;
@@ -16,6 +18,30 @@ type ScheduleLinkContext = {
   orders: Map<string, { id: string; status: OrderStatus; startDate: Date | null; endDate: Date | null }>;
   tours: Map<string, { id: string; status: TourStatus; startDate: Date | null; endDate: Date | null }>;
 };
+
+export type GuideDocumentAlert = { label: string; expiredDate: string; expired: boolean; daysLeft: number };
+
+/** Guide cards and passports/visas that are expired or expire within GUIDE_DOCUMENT_ALERT_DAYS, soonest first. */
+export function guideDocumentAlerts(
+  cards: Array<{ cardType: string; expiredDate: Date | null }>,
+  documents: Array<{ documentType: string; country?: string | null; expiredDate: Date | null }>,
+  now = new Date(),
+): GuideDocumentAlert[] {
+  const dayMs = 86400000;
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const items = [
+    ...cards.map((card) => ({ label: card.cardType, expiredDate: card.expiredDate })),
+    ...documents.map((doc) => ({ label: [doc.documentType, doc.country].filter(Boolean).join(' '), expiredDate: doc.expiredDate })),
+  ];
+  return items
+    .filter((item): item is { label: string; expiredDate: Date } => Boolean(item.expiredDate))
+    .map((item) => {
+      const daysLeft = Math.floor((item.expiredDate.getTime() - today) / dayMs);
+      return { label: item.label, expiredDate: item.expiredDate.toISOString(), expired: daysLeft < 0, daysLeft };
+    })
+    .filter((item) => item.daysLeft <= GUIDE_DOCUMENT_ALERT_DAYS)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+}
 
 @Injectable()
 export class TourGuidesService {
@@ -30,13 +56,18 @@ export class TourGuidesService {
         deletedAt: null,
         ...(normalizedStatus ? { status: normalizedStatus } : {}),
       }, user),
-      include: { _count: { select: { cards: true, documents: true, costServices: true, schedules: true } } },
+      include: {
+        _count: { select: { cards: true, documents: true, costServices: true, schedules: true } },
+        cards: { where: { expiredDate: { not: null } }, select: { cardType: true, expiredDate: true } },
+        documents: { where: { expiredDate: { not: null } }, select: { documentType: true, country: true, expiredDate: true } },
+      },
       orderBy: [{ updatedAt: 'desc' }, { guideCode: 'asc' }],
       take: searchText ? this.searchScanTake(take) : take,
     });
-    if (!searchText) return rows;
+    const withAlerts = rows.map(({ cards, documents, ...guide }) => ({ ...guide, documentAlerts: guideDocumentAlerts(cards, documents) }));
+    if (!searchText) return withAlerts;
     const needle = this.normalizeSearchText(searchText);
-    return rows.filter((item) => this.guideSearchValues(item).some((value) => this.normalizeSearchText(value).includes(needle))).slice(0, take);
+    return withAlerts.filter((item) => this.guideSearchValues(item).some((value) => this.normalizeSearchText(value).includes(needle))).slice(0, take);
   }
 
   async schedules(query: GuideScheduleCalendarQueryDto, user?: RequestUser) {

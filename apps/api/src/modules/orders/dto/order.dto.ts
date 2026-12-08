@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { FlightTicketStatus, OrderCostStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { BookingApprovalStatus, FlightTicketStatus, HotelBookingStage, OrderCostStatus, OrderHoldGroupStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
+import { ORDER_LIST_BUCKETS, OrderListBucket } from '../order-list-buckets';
+import { ORDER_EMAIL_DOCUMENT_KINDS, ORDER_EMAIL_MAX_DOCUMENT_CHARS, ORDER_EMAIL_MAX_RECIPIENTS } from '../order-emails';
 
 const ID_MAX = 80;
 const CODE_MAX = 80;
@@ -31,6 +33,7 @@ export class ListOrdersQueryDto {
   @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;
   @ApiPropertyOptional({ enum: SalesChannel }) @IsOptional() @IsEnum(SalesChannel) salesChannel?: SalesChannel;
   @ApiPropertyOptional({ enum: FlightTicketStatus }) @IsOptional() @IsEnum(FlightTicketStatus) ticketStatus?: FlightTicketStatus;
+  @ApiPropertyOptional({ enum: ORDER_LIST_BUCKETS }) @IsOptional() @IsIn(ORDER_LIST_BUCKETS, { message: 'Bộ lọc danh sách đơn không hợp lệ' }) bucket?: OrderListBucket;
 
   take?: number;
 }
@@ -71,6 +74,19 @@ class OrderOperationItemDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
 }
 
+class OrderBudgetItemDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) id?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) serviceType?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) supplierId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) serviceId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) description?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) quantity?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) serviceCount?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) netPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) vat?: number;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+}
+
 class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) id?: string;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(NAME_MAX) fullName!: string;
@@ -82,7 +98,9 @@ class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() issuedDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) nationality?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) passengerType?: string;
+  @ApiPropertyOptional({ description: 'Air ticket number once issued' }) @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+  @ApiPropertyOptional({ description: 'FIT hold group of this member (same order only)' }) @IsOptional() @IsString() @MaxLength(ID_MAX) holdGroupId?: string;
 }
 
 class OrderItineraryDto {
@@ -121,7 +139,8 @@ class OrderTermDto {
 
 export class CreateOrderDto {
   @ApiPropertyOptional({ enum: SalesChannel }) @IsOptional() @IsEnum(SalesChannel) salesChannel?: SalesChannel;
-  @ApiProperty() @IsString() @MinLength(2) @MaxLength(CODE_MAX) systemCode!: string;
+  /** Leave blank on create to generate it from the order code pattern (Cài đặt → Mã đơn hàng). */
+  @ApiPropertyOptional() @Transform(({ value }) => (typeof value === 'string' && !value.trim() ? undefined : value)) @IsOptional() @IsString() @MinLength(2) @MaxLength(CODE_MAX) systemCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) tourCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) holdCode?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketType?: string;
@@ -168,12 +187,18 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) publicPrice?: number;
   @ApiPropertyOptional() @IsOptional() @IsDateString() receiveDeadline?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() closeDeadline?: string;
+  @ApiPropertyOptional({ enum: HotelBookingStage }) @IsOptional() @IsEnum(HotelBookingStage) hotelStage?: HotelBookingStage;
   @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) visaCountry?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) visaType?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() visaSubmittedAt?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) visaProcessingDays?: number;
   @ApiPropertyOptional() @IsOptional() @IsDateString() visaReturnDate?: string;
+  @ApiPropertyOptional({ description: 'Group flights: airline holding the seats' }) @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) airline?: string;
+  @ApiPropertyOptional({ description: 'Group flights: deposit owed to the airline' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) depositAmount?: number | null;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() depositDeadline?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() nameDeadline?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() ticketDeadline?: string | null;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) paidAmount?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) paidCost?: number;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() commission?: number;
@@ -183,6 +208,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ type: [OrderGuideDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderGuideDto) guides?: OrderGuideDto[];
   @ApiPropertyOptional({ type: [OrderSalesItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderSalesItemDto) salesItems?: OrderSalesItemDto[];
   @ApiPropertyOptional({ type: [OrderOperationItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderOperationItemDto) operationItems?: OrderOperationItemDto[];
+  @ApiPropertyOptional({ type: [OrderBudgetItemDto], description: 'Sales estimate (dự trù); not counted in revenue or cost' }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderBudgetItemDto) budgetItems?: OrderBudgetItemDto[];
   @ApiPropertyOptional({ type: [OrderMemberDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderMemberDto) members?: OrderMemberDto[];
   @ApiPropertyOptional({ type: [OrderItineraryDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderItineraryDto) itineraries?: OrderItineraryDto[];
   @ApiPropertyOptional({ type: [OrderHandoverItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderHandoverItemDto) handoverItems?: OrderHandoverItemDto[];
@@ -199,4 +225,96 @@ export class UpdateOrderStatusDto {
 export class UnlockOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsString() actor?: string;
   @ApiProperty() @IsString() @MinLength(2) reason!: string;
+}
+
+export class OrderHoldGroupDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) code?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) customerId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) agencyName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) contactName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(PHONE_MAX) contactPhone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(EMAIL_MAX) contactEmail?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) adultQty?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) childQty?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) infantQty?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) adultPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) childPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) infantPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) surcharge?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) discount?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) depositRequired?: number;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() holdUntil?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() depositDeadline?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) salesOwner?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+}
+
+export class OrderHoldGroupStatusDto {
+  @ApiProperty({ enum: OrderHoldGroupStatus }) @IsEnum(OrderHoldGroupStatus) status!: OrderHoldGroupStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
+  @ApiPropertyOptional({ description: 'New hold time when re-holding an expired group' }) @IsOptional() @IsDateString() holdUntil?: string;
+}
+
+export class BookingApprovalDto {
+  @ApiProperty({ enum: BookingApprovalStatus }) @IsEnum(BookingApprovalStatus) decision!: BookingApprovalStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
+}
+
+export class BulkDeparturesDto {
+  @ApiProperty() @IsDateString() fromDate!: string;
+  @ApiProperty() @IsDateString() toDate!: string;
+  @ApiProperty({ type: [Number], description: '0 = Sunday ... 6 = Saturday' })
+  @IsArray() @ArrayMinSize(1, { message: 'Chọn ít nhất một thứ trong tuần' }) @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true })
+  weekdays!: number[];
+  @ApiPropertyOptional({ description: 'Copy the estimate and operation tables of the template (default true)' }) @IsOptional() @IsBoolean() copyCosts?: boolean;
+}
+
+export class OrderHoldGroupTransferDto {
+  @ApiProperty({ description: 'FIT order (departure) the group moves to' }) @IsString() @MinLength(1) @MaxLength(64) targetOrderId!: string;
+}
+
+export class SendOrderEmailDto {
+  @ApiProperty({ enum: ORDER_EMAIL_DOCUMENT_KINDS })
+  @IsIn(ORDER_EMAIL_DOCUMENT_KINDS, { message: 'Loại chứng từ không hợp lệ' })
+  documentKind!: (typeof ORDER_EMAIL_DOCUMENT_KINDS)[number];
+
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Cần ít nhất một người nhận' })
+  @ArrayMaxSize(ORDER_EMAIL_MAX_RECIPIENTS, { message: `Tối đa ${ORDER_EMAIL_MAX_RECIPIENTS} người nhận` })
+  @IsEmail({}, { each: true, message: 'Email người nhận không hợp lệ' })
+  @MaxLength(254, { each: true })
+  to!: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(ORDER_EMAIL_MAX_RECIPIENTS, { message: `Tối đa ${ORDER_EMAIL_MAX_RECIPIENTS} email CC` })
+  @IsEmail({}, { each: true, message: 'Email CC không hợp lệ' })
+  @MaxLength(254, { each: true })
+  cc?: string[];
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(1, { message: 'Cần tiêu đề email' })
+  @MaxLength(200)
+  subject!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  message?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  fileName?: string;
+
+  @ApiProperty({ description: 'Rendered document HTML, attached as a Word file' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(ORDER_EMAIL_MAX_DOCUMENT_CHARS, { message: 'Chứng từ quá lớn để gửi email' })
+  documentHtml!: string;
 }
