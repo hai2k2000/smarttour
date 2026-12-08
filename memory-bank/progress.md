@@ -1,5 +1,6 @@
 # Progress
 
+- Quote pax ranges (2026-12-09): API check saved tiers [30,20,25,20] as [20,25,30], rejected 0, and converted a 20-pax approved quote at 25 adults (1,730,000/pax = 12M/25 + 750k + 500k; estimate per-guest lines x25). Playwright screenshot of the tier table and final-pax panel. Contract `scripts/test-quote-pax-tiers-contract.js`.
 - Excel export of order documents (2026-12-09): downloaded tour-order, settlement and by-supplier .xlsx from a local LandTour order via Playwright and read them back with openpyxl (numbers numeric, 68.3% margin). Contract `scripts/test-order-excel-export-contract.js` builds the ZIP and checks each layout.
 - Supplier booking email (2026-12-09): picked a supplier on a local LandTour order, emailed through the SMTP sink; the .doc attachment held only that supplier's line (8,000,000). Tour documents contract renders it and checks other suppliers and revenue stay out.
 - Customer payment request document (2026-12-09): rendered from a real local order (company block, 30,000,000 due, bank account, transfer note). Tour documents contract renders it and checks no cost/profit leaks; supplier-field check narrowed to the supplier select.

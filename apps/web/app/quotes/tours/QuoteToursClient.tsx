@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { PermissionNotice, usePermissions } from '../../usePermissions';
 import { orderRouteByType } from '../../orders/order-config';
+import { parsePaxTiers, priceAtPax } from './quote-pax-tiers';
 
 const convertOrderTypes = [
   { value: 'landtours', label: 'Đơn LandTour' },
@@ -97,6 +98,7 @@ const quoteSchema = z.object({
   adultQty: z.coerce.number().min(0, 'Số người lớn không được âm').default(1),
   childQty: z.coerce.number().min(0, 'Số trẻ em không được âm').default(0),
   infantQty: z.coerce.number().min(0, 'Số em bé không được âm').default(0),
+  paxTiersText: z.string().default('').refine((value) => !parsePaxTiers(value).error, { message: 'Bảng giá theo số khách: nhập các số khách nguyên, cách nhau bằng dấu phẩy (tối đa 12 mốc).' }),
   profit: z.coerce.number().min(0, 'Lợi nhuận không được âm').default(0),
   commission: z.coerce.number().min(0, 'Hoa hồng không được âm').default(0),
   discount: z.coerce.number().min(0, 'Giảm giá không được âm').default(0),
@@ -149,6 +151,7 @@ function freshDefaultValues(): QuoteForm {
     adultQty: 1,
     childQty: 0,
     infantQty: 0,
+    paxTiersText: '',
     profit: 0,
     commission: 0,
     discount: 0,
@@ -318,6 +321,7 @@ function buildPayload(data: QuoteForm) {
     adultQty: safeNonNegative(data.adultQty, 1),
     childQty: safeNonNegative(data.childQty),
     infantQty: safeNonNegative(data.infantQty),
+    paxTiers: parsePaxTiers(data.paxTiersText ?? '').tiers,
     profit: safeNonNegative(data.profit),
     commission: safeNonNegative(data.commission),
     discount: safeNonNegative(data.discount),
@@ -342,6 +346,7 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
   const [convertOrderType, setConvertOrderType] = useState<(typeof convertOrderTypes)[number]['value']>('landtours');
   const [convertedOrder, setConvertedOrder] = useState<ConvertedOrderLink | null>(null);
   const [editingStatus, setEditingStatus] = useState('');
+  const [finalPax, setFinalPax] = useState({ adult: 1, child: 0, infant: 0 });
   const {
     register,
     control,
@@ -380,8 +385,12 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
       child: selling * childPercent / 100,
       infant: selling * infantPercent / 100,
       profitRate: selling > 0 ? profit / selling * 100 : 0,
+      pricing: { common, privateTotal, profit, commission, discount, childPercent, infantPercent },
+      tiers: parsePaxTiers(values.paxTiersText ?? '').tiers,
     };
   }, [values]);
+  const finalPaxTotal = finalPax.adult + finalPax.child + finalPax.infant;
+  const finalPrice = priceAtPax(totals.pricing, finalPaxTotal);
 
   const filteredQuotes = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -493,6 +502,7 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
       const linkedOrder = quote.convertedOrder as Partial<ConvertedOrderLink> | null | undefined;
       setConvertedOrder(linkedOrder?.id && linkedOrder.type ? { id: String(linkedOrder.id), type: String(linkedOrder.type), systemCode: String(linkedOrder.systemCode ?? '') } : null);
       setEditingStatus(text(quote.status));
+      setFinalPax({ adult: safeNonNegative(quote.adultQty, 1), child: safeNonNegative(quote.childQty), infant: safeNonNegative(quote.infantQty) });
       const costRows = quote.costItems.map(normalizeCostItem);
       const itineraryRows = quote.itineraries.map((item, index) => normalizeItinerary(item, index)).filter(hasItineraryContent);
       setEditingId(id);
@@ -521,6 +531,7 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
         adultQty: safeNonNegative(quote.adultQty, 1),
         childQty: safeNonNegative(quote.childQty),
         infantQty: safeNonNegative(quote.infantQty),
+        paxTiersText: Array.isArray(quote.paxTiers) ? quote.paxTiers.join(', ') : '',
         profit: safeNonNegative(quote.profit),
         commission: safeNonNegative(quote.commission),
         discount: safeNonNegative(quote.discount),
@@ -589,7 +600,7 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
       const response = await authFetch(`${browserApiBase()}/api/quotes/tours/${currentId}/${path}`, {
         method: 'POST',
         headers: authJsonHeaders(),
-        body: JSON.stringify(path === 'convert' ? { orderType: convertOrderType } : { approvedBy: 'Operator' }),
+        body: JSON.stringify(path === 'convert' ? { orderType: convertOrderType, adultQty: finalPax.adult, childQty: finalPax.child, infantQty: finalPax.infant } : { approvedBy: 'Operator' }),
       });
       if (!response.ok) throw new Error(await responseError(response, `Không thể ${actionLabels[path]}.`));
       await reload(false);
@@ -690,7 +701,9 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
                   <label>Em bé<input type="number" min="0" step="1" inputMode="numeric" {...register('infantQty')} /></label>
                   <label>% giá trẻ em<input type="number" min="0" step="0.01" inputMode="decimal" {...register('childPricePercent')} /></label>
                   <label>% giá em bé<input type="number" min="0" step="0.01" inputMode="decimal" {...register('infantPricePercent')} /></label>
+                  <label className="quotePaxTiersField">Báo giá theo khoảng khách<input placeholder="VD: 20, 25, 30" {...register('paxTiersText')} /></label>
                 </div>
+                {errors.paxTiersText?.message ? <p className="quoteFieldError">{errors.paxTiersText.message}</p> : null}
               </section>
 
               <section className="quoteWorkArea">
@@ -715,9 +728,44 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
                     <div><span>Giá em bé</span><strong>{money(totals.infant)}</strong></div>
                     <div><span>Tỷ lệ lãi</span><strong>{totals.profitRate.toFixed(1)}%</strong></div>
                   </div>
+                  {totals.tiers.length ? (
+                    <div className="quotePaxTierTable">
+                      <h3>Giá theo số khách</h3>
+                      <table>
+                        <thead><tr><th>Khách</th><th>NET/khách</th><th>Giá NL</th><th>Lãi đoàn</th></tr></thead>
+                        <tbody>
+                          {totals.tiers.map((pax) => {
+                            const tier = priceAtPax(totals.pricing, pax);
+                            return (
+                              <tr key={pax} className={pax === totals.pax ? 'quotePaxTierCurrent' : undefined}>
+                                <td>{pax}</td><td>{money(Math.round(tier.net))}</td><td>{money(Math.round(tier.selling))}</td><td title={money(Math.round(tier.groupProfit))}>{`${(tier.groupProfit / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      <small>Chi phí chung chia đều theo số khách; chi phí riêng, lợi nhuận, hoa hồng tính theo khách.</small>
+                    </div>
+                  ) : null}
                   <small>VAT/phụ thu trong cost item được cộng trực tiếp sau quy đổi tỷ giá, khớp công thức backend.</small>
                 </aside>
               </section>
+
+              {editingId && editingStatus === 'APPROVED' && !convertedOrder ? (
+                <section className="panel quoteFormSection quoteFinalPax">
+                  <h3>Số khách chốt khi tạo đơn</h3>
+                  <div className="quoteFormGrid quoteFinalPaxGrid">
+                    {([['adult', 'Người lớn'], ['child', 'Trẻ em'], ['infant', 'Em bé']] as const).map(([key, label]) => (
+                      <label key={key}>{label}<input type="number" min="0" step="1" inputMode="numeric" value={finalPax[key]} onChange={(event) => setFinalPax((current) => ({ ...current, [key]: Math.max(0, Math.floor(Number(event.target.value) || 0)) }))} /></label>
+                    ))}
+                  </div>
+                  <p className="quoteFinalPaxSummary">
+                    {finalPaxTotal < 1
+                      ? 'Cần ít nhất 1 khách.'
+                      : `${finalPaxTotal} khách: giá NL ${money(finalPrice.selling)}, trẻ em ${money(finalPrice.child)}, em bé ${money(finalPrice.infant)}. Đơn hàng sẽ tính theo số khách này; báo giá đã chốt giữ nguyên.`}
+                  </p>
+                </section>
+              ) : null}
 
               {error ? <div className="quoteAlert quoteAlertError"><AlertCircle size={16} /> {error}</div> : null}
 

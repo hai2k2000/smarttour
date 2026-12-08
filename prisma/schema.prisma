@@ -467,6 +467,8 @@ model TourQuote {
   childQty           Int              @default(0)
   infantQty          Int              @default(0)
   totalPax           Int              @default(1)
+  /// Group sizes to price the quote at ("báo giá theo khoảng khách", e.g. 20, 25, 30); the final pax is chosen when converting to an order.
+  paxTiers           Int[]            @default([])
   commonCostTotal    Decimal          @default(0)
   privateCostTotal   Decimal          @default(0)
   netPrice           Decimal          @default(0)

@@ -8,6 +8,7 @@ import { CreateQuoteComboDto, UpdateQuoteComboDto } from './dto/quote-combo.dto'
 import { ConvertTourQuoteDto, CreateQuoteTourDto, QuoteApprovalDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
 import { OrdersService } from '../orders/orders.service';
 import { tourQuoteToOrderDto } from './tour-quote-order';
+import { normalizePaxTiers } from './quote-pax-tiers';
 
 type TourCostItemInput = NonNullable<CreateQuoteTourDto['costItems']>[number];
 type TourItineraryInput = NonNullable<CreateQuoteTourDto['itineraries']>[number];
@@ -173,7 +174,7 @@ export class QuotesService {
             itineraries: { orderBy: [{ sortOrder: 'asc' }, { dayNo: 'asc' }] },
           },
         });
-        const order = await this.orders.createInTransaction(tx, dto.orderType ?? 'landtours', tourQuoteToOrderDto(full), user);
+        const order = await this.orders.createInTransaction(tx, dto.orderType ?? 'landtours', tourQuoteToOrderDto(this.withFinalPax(full, dto)), user);
         return tx.tourQuote.update({
           where: { id },
           data: { status: 'CONVERTED', convertedOrderId: order.id },
@@ -186,6 +187,32 @@ export class QuotesService {
       }
       throw error;
     }
+  }
+
+  /**
+   * A quote priced for a pax range is converted at the group size the customer finally confirms:
+   * the guest counts change and selling prices are recalculated with the quote's own formula, while the saved quote stays as approved.
+   */
+  private withFinalPax<T extends Prisma.TourQuoteGetPayload<{ include: { costItems: true; itineraries: true } }>>(quote: T, dto: ConvertTourQuoteDto): T {
+    if (dto.adultQty === undefined && dto.childQty === undefined && dto.infantQty === undefined) return quote;
+    const adultQty = dto.adultQty ?? quote.adultQty;
+    const childQty = dto.childQty ?? quote.childQty;
+    const infantQty = dto.infantQty ?? quote.infantQty;
+    if (adultQty + childQty + infantQty < 1) throw new BadRequestException('Số khách chốt phải có ít nhất 1 khách.');
+    if (adultQty === quote.adultQty && childQty === quote.childQty && infantQty === quote.infantQty) return quote;
+    const totals = this.calculateTourQuote({ ...this.toTourQuoteDto(quote), adultQty, childQty, infantQty });
+    return {
+      ...quote,
+      adultQty,
+      childQty,
+      infantQty,
+      totalPax: totals.totalPax,
+      netPrice: new Prisma.Decimal(totals.netPrice),
+      sellingPrice: new Prisma.Decimal(totals.sellingPrice),
+      childSellingPrice: new Prisma.Decimal(totals.childSellingPrice),
+      infantSellingPrice: new Prisma.Decimal(totals.infantSellingPrice),
+      profitRate: new Prisma.Decimal(totals.profitRate),
+    };
   }
 
   listComboQuotes(query: ListQuotesQueryDto = {}, user?: RequestUser) {
@@ -560,6 +587,7 @@ export class QuotesService {
       ...(dto.adultQty !== undefined ? { adultQty: dto.adultQty } : {}),
       ...(dto.childQty !== undefined ? { childQty: dto.childQty } : {}),
       ...(dto.infantQty !== undefined ? { infantQty: dto.infantQty } : {}),
+      ...(dto.paxTiers !== undefined ? { paxTiers: normalizePaxTiers(dto.paxTiers) } : {}),
     };
   }
 
@@ -666,6 +694,7 @@ export class QuotesService {
       adultQty: quote.adultQty,
       childQty: quote.childQty,
       infantQty: quote.infantQty,
+      paxTiers: quote.paxTiers,
       profit: Number(quote.profit),
       commission: Number(quote.commission),
       discount: Number(quote.discount),

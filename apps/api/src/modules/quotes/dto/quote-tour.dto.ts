@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { QuoteCostType, QuoteStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { TOUR_QUOTE_ORDER_TYPES, TourQuoteOrderType } from '../tour-quote-order';
-import { IsArray, IsEmail, IsEnum, IsIn, IsNumber, IsOptional, IsString, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Min, MinLength, ValidateNested } from 'class-validator';
 
 class QuoteCostItemDto {
   @ApiProperty({ enum: QuoteCostType })
@@ -208,6 +208,15 @@ export class CreateQuoteTourDto {
   @Min(0)
   infantQty?: number;
 
+  @ApiPropertyOptional({ type: [Number], description: 'Group sizes to price the quote at, e.g. [20, 25, 30].' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  paxTiers?: number[];
+
   @ApiPropertyOptional()
   @IsOptional()
   @Type(() => Number)
@@ -272,6 +281,28 @@ export class ConvertTourQuoteDto {
   @IsOptional()
   @IsIn(TOUR_QUOTE_ORDER_TYPES)
   orderType?: TourQuoteOrderType;
+
+  /** Final guest counts when the quote was priced for a range; the order is priced at this group size. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  adultQty?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  childQty?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  infantQty?: number;
 }
 
 export class UpdateQuoteStatusDto {
