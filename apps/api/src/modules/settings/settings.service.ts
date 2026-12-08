@@ -16,7 +16,9 @@ export class SettingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getCompany() {
-    const row = await this.prisma.companySetting.findUnique({ where: { id: COMPANY_ID } });
+    const found = await this.prisma.companySetting.findUnique({ where: { id: COMPANY_ID } });
+    // The guide sign-up token is managed on the guide list (guide.manage), not shown with company info.
+    const row = found ? (({ guideRegistrationToken: _token, ...rest }) => rest)(found) : null;
     return row ?? { id: COMPANY_ID, ...Object.fromEntries(COMPANY_FIELDS.map((field) => [field, null])), updatedBy: null, updatedAt: null };
   }
 
@@ -27,7 +29,9 @@ export class SettingsService {
       if (value !== undefined) data[field] = value.trim() || null;
     }
     data.updatedBy = user?.email ?? user?.id ?? null;
-    return this.prisma.companySetting.upsert({ where: { id: COMPANY_ID }, create: { id: COMPANY_ID, ...data }, update: data });
+    return this.prisma.companySetting
+      .upsert({ where: { id: COMPANY_ID }, create: { id: COMPANY_ID, ...data }, update: data })
+      .then(({ guideRegistrationToken: _token, ...rest }) => rest);
   }
 
   async getPublicCompany() {

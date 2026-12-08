@@ -1638,6 +1638,8 @@ model GuideProfile {
   avatarUrl         String?
   comment           String?
   status            String             @default("ACTIVE")
+  /// ONLINE = signed up through the public link (starts PENDING until approved).
+  source            String?
   createdBy         String?
   deletedAt         DateTime?
   cards             GuideCard[]
@@ -1974,6 +1976,8 @@ model CompanySetting {
   branchAddress       String?
   branchPhone         String?
   logoUrl             String?
+  /// Secret part of the public guide sign-up link (/dang-ky-hdv/<token>); null = link turned off.
+  guideRegistrationToken String? @unique
   updatedBy           String?
   updatedAt           DateTime @updatedAt
 }

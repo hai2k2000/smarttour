@@ -2571,3 +2571,12 @@ label { min-width: 0; }
 .orderEmailHistory { margin-top: 6px; font-size: 13px; }
 .orderEmailHistory ul { margin: 6px 0 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
 .orderHoldGroups td > span:not(.statusPill) { display: block; font-size: 12px; color: #5b6b5a; }
+
+/* Guide list: online sign-up link and document expiry alerts */
+.guideRegistrationLink { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.guideRegistrationLink input { flex: 1; min-width: 0; }
+.guideRowActions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.guideDocAlert { display: inline-flex; margin-top: 4px; white-space: normal; }
+.compactListTableWrap > table.compactListTable td > .guideProfileCell, .guideProfileCell { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.compactListTable .guideProfileCell > span { white-space: normal; overflow: visible; text-overflow: clip; max-width: 100%; }
+.guideDocAlert { height: auto; border-radius: 8px; line-height: 1.35; padding-top: 3px; padding-bottom: 3px; }

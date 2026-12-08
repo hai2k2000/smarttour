@@ -8,6 +8,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
 import { PermissionNotice, usePermissions } from '../usePermissions';
+import { GuideApprovalButtons, GuideRegistrationLinkButton, guideDocumentAlertText, type GuideDocumentAlert } from './GuideRegistrationTools';
 
 type GuideSummary = {
   id: string;
@@ -21,6 +22,8 @@ type GuideSummary = {
   skills?: string[];
   status: string;
   _count?: { cards: number; documents: number; costServices: number; schedules: number };
+  source?: string | null;
+  documentAlerts?: GuideDocumentAlert[];
 };
 
 type Message = { kind: 'success' | 'error' | 'info'; text: string };
@@ -31,6 +34,7 @@ const appTimeZone = 'Asia/Bangkok';
 const guideStatusOptions = [
   { value: 'ACTIVE', label: 'Đang hoạt động' },
   { value: 'INACTIVE', label: 'Tạm dừng' },
+  { value: 'PENDING', label: 'Chờ duyệt' },
 ];
 const scheduleStatusOptions = [
   { value: 'AVAILABLE', label: 'Sẵn sàng' },
@@ -94,7 +98,7 @@ function tourGuidesPath(search?: string, status?: string) {
   const keyword = cleanText(search).replace(/\s+/g, ' ');
   const normalizedStatus = cleanText(status).toUpperCase();
   if (keyword) params.set('search', keyword);
-  if (['ACTIVE', 'INACTIVE'].includes(normalizedStatus)) params.set('status', normalizedStatus);
+  if (['ACTIVE', 'INACTIVE', 'PENDING'].includes(normalizedStatus)) params.set('status', normalizedStatus);
   const query = params.toString();
   return `/api/tour-guides${query ? `?${query}` : ''}`;
 }
@@ -209,12 +213,14 @@ async function responseMessage(response: Response, fallback: string) {
 function guideStatusLabel(status: string) {
   if (status === 'ACTIVE') return 'Đang hoạt động';
   if (status === 'INACTIVE') return 'Tạm dừng';
+  if (status === 'PENDING') return 'Chờ duyệt';
   return status || 'Chưa rõ';
 }
 
 function guideStatusClass(status: string) {
   if (status === 'ACTIVE') return 'statusPill statusPillSuccess';
   if (status === 'INACTIVE') return 'statusPill statusPillNeutral';
+  if (status === 'PENDING') return 'statusPill statusPillWarning';
   return 'statusPill statusPillWarning';
 }
 
@@ -407,19 +413,25 @@ export default function TourGuidesClient({ initialHDVs }: { initialHDVs: GuideSu
         helper.display({ id: 'code', header: 'Mã hướng dẫn viên', cell: ({ row }) => <div><strong>{row.original.guideCode}</strong><br /><span className="mutedText">{row.original.guideType || '-'}</span></div> }),
         helper.display({ id: 'contact', header: 'Thông tin liên hệ', cell: ({ row }) => <span>{row.original.fullName}<br />{row.original.phone || '-'}{row.original.email ? <><br />{row.original.email}</> : null}</span> }),
         helper.display({ id: 'lang', header: 'Ngôn ngữ / thị trường', cell: ({ row }) => <span>{join(row.original.languages) || '-'}<br />{join(row.original.markets) || '-'}</span> }),
-        helper.display({ id: 'profileRows', header: 'Hồ sơ / lịch', cell: ({ row }) => <span>{row.original._count?.cards ?? 0} thẻ / {row.original._count?.documents ?? 0} giấy tờ<br /><span className="mutedText">{row.original._count?.costServices ?? 0} giá / {row.original._count?.schedules ?? 0} lịch</span></span> }),
-        helper.accessor('status', { header: 'Trạng thái hồ sơ', cell: (info) => <span className={guideStatusClass(info.getValue())}>{guideStatusLabel(info.getValue())}</span> }),
+        helper.display({ id: 'profileRows', header: 'Hồ sơ / lịch', cell: ({ row }) => <div className="guideProfileCell"><span>{row.original._count?.cards ?? 0} thẻ / {row.original._count?.documents ?? 0} giấy tờ</span><span className="mutedText">{row.original._count?.costServices ?? 0} giá / {row.original._count?.schedules ?? 0} lịch</span>{(row.original.documentAlerts ?? []).map((alert) => <span key={alert.label + alert.expiredDate} className={alert.expired ? 'statusPill statusPillError guideDocAlert' : 'statusPill statusPillWarning guideDocAlert'}>{guideDocumentAlertText(alert)}</span>)}</div> }),
+        helper.accessor('status', { header: 'Trạng thái hồ sơ', cell: (info) => <span><span className={guideStatusClass(info.getValue())}>{guideStatusLabel(info.getValue())}</span>{info.row.original.source === 'ONLINE' ? <><br /><span className="mutedText">Đăng ký online</span></> : null}</span> }),
         helper.display({
           id: 'actions',
           header: 'Thao tác',
           cell: ({ row }) => (
-            <button type="button" className="secondaryButton iconTextButton" disabled={!canManageGuides || loadingGuideId === row.original.id} onClick={() => loadGuide(row.original.id)}>
-              {loadingGuideId === row.original.id ? <Loader2 size={15} /> : <Pencil size={15} />} {loadingGuideId === row.original.id ? 'Đang tải' : 'Sửa'}
-            </button>
+            <div className="guideRowActions">
+              <button type="button" className="secondaryButton iconTextButton" disabled={!canManageGuides || loadingGuideId === row.original.id} onClick={() => loadGuide(row.original.id)}>
+                {loadingGuideId === row.original.id ? <Loader2 size={15} /> : <Pencil size={15} />} {loadingGuideId === row.original.id ? 'Đang tải' : 'Sửa'}
+              </button>
+              {canManageGuides && row.original.status === 'PENDING' ? (
+                <GuideApprovalButtons apiBase={browserApiBase()} guideId={row.original.id} guideName={row.original.fullName} onDone={(text) => { void reload(false).then(() => setMessage({ kind: 'success', text })); }} />
+              ) : null}
+            </div>
           ),
         }),
       ];
-    }, [canManageGuides, loadingGuideId]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [canManageGuides, loadingGuideId, query, statusFilter]),
     getCoreRowModel: getCoreRowModel(),
   });
 
@@ -625,6 +637,7 @@ export default function TourGuidesClient({ initialHDVs }: { initialHDVs: GuideSu
           <div className="pageHeaderActions">
             <button type="button" className="secondaryButton iconTextButton" disabled={!canViewGuides || reloading} onClick={() => void reload()}><RefreshCcw size={16} /> {reloading ? 'Đang tải' : 'Tải lại'}</button>
             <button type="button" className="secondaryButton iconTextButton" disabled={!canManageGuides || reloading} onClick={openCreate}><Plus size={16} /> {'Th\u00eam m\u1edbi'}</button>
+            {canManageGuides ? <GuideRegistrationLinkButton apiBase={browserApiBase()} disabled={reloading} /> : null}
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Lọc trạng thái hướng dẫn viên">
               <option value="">Tất cả trạng thái</option>
               {guideStatusOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}

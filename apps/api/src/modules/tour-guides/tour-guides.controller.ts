@@ -7,12 +7,14 @@ import { fileUploadInterceptorOptions } from '../files/files.service';
 import { CreateTourGuideDto, ListTourGuidesQueryDto, UpdateTourGuideDto } from './dto/tour-guide.dto';
 import { GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
 import { TourGuidesService } from './tour-guides.service';
+import { GuideApprovalDto } from './dto/guide-registration.dto';
+import { GuideRegistrationService } from './guide-registration.service';
 
 @ApiTags('tour-guides')
 @RequirePermissions('guide.view')
 @Controller('tour-guides')
 export class TourGuidesController {
-  constructor(private readonly service: TourGuidesService) {}
+  constructor(private readonly service: TourGuidesService, private readonly registration: GuideRegistrationService) {}
 
   @Get()
   list(@Query() query: ListTourGuidesQueryDto, @Req() request?: { user?: RequestUser }) {
@@ -22,6 +24,30 @@ export class TourGuidesController {
   @Get('schedules')
   schedules(@Query() query: GuideScheduleCalendarQueryDto, @Req() request?: { user?: RequestUser }) {
     return this.service.schedules(query, request?.user);
+  }
+
+  @Get('registration-link')
+  @RequirePermissions('guide.manage')
+  registrationLink() {
+    return this.registration.linkStatus();
+  }
+
+  @Post('registration-link')
+  @RequirePermissions('guide.manage')
+  createRegistrationLink(@Req() request?: { user?: RequestUser }) {
+    return this.registration.createLink(request?.user);
+  }
+
+  @Delete('registration-link')
+  @RequirePermissions('guide.manage')
+  revokeRegistrationLink(@Req() request?: { user?: RequestUser }) {
+    return this.registration.revokeLink(request?.user);
+  }
+
+  @Post(':id/approval')
+  @RequirePermissions('guide.manage')
+  approval(@Param('id') id: string, @Body() dto: GuideApprovalDto, @Req() request?: { user?: RequestUser }) {
+    return this.registration.decide(id, dto, request?.user);
   }
 
   @Get(':id')
