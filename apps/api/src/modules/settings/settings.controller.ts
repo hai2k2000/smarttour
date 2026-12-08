@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Put, Req } from '@nestjs/common';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { UpdateCompanySettingDto } from './dto/company-setting.dto';
-import { UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
+import { UpdateFinanceCatalogDto, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
 import { SettingsService } from './settings.service';
 
 type RequestWithUser = { user?: RequestUser };
@@ -39,4 +39,12 @@ export class SettingsController {
   @Get('order-terms/:type')
   @RequirePermissions('order.view')
   orderTermTemplatesFor(@Param('type') type: string) { return this.service.orderTermTemplatesFor(type); }
+
+  /** Names and on/off for finance types and methods; every signed-in user reads it (finance forms, order panels). */
+  @Get('finance-catalog')
+  getFinanceCatalog() { return this.service.getFinanceCatalog(); }
+
+  @Put('finance-catalog')
+  @RequirePermissions('system.config.manage')
+  updateFinanceCatalog(@Body() body: UpdateFinanceCatalogDto, @Req() request: RequestWithUser) { return this.service.updateFinanceCatalog(body, request.user); }
 }

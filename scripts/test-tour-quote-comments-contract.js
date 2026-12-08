@@ -33,3 +33,20 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('Tour quote comments contract passed.');
+
+// Mentioned staff who cannot open the quote get a notice without the comment text.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const service = fs.readFileSync(path.join(__dirname, '..', 'apps/api/src/modules/quotes/quote-comments.service.ts'), 'utf8');
+  const quotes = fs.readFileSync(path.join(__dirname, '..', 'apps/api/src/modules/quotes/quotes.service.ts'), 'utf8');
+  for (const [name, ok] of [
+    ['access is checked per mentioned person', /canViewTourQuote\(quoteId, person\)/.test(service)],
+    ['access check needs quote.view and the data scope', /canViewTourQuote[\s\S]{0,300}quote\.view[\s\S]{0,200}tourQuoteScopeWhere/.test(quotes)],
+    ['people outside get the no-access notice', /outside\.map\(\(row\) => row\.id\), \{[\s\S]{0,200}body: QUOTE_MENTION_NO_ACCESS/.test(service)],
+    ['email to people outside carries no content', /this\.notify\(outside, \{ \.\.\.info, content: null \}\)/.test(service)],
+  ]) {
+    if (!ok) throw new Error(`quote mention privacy: ${name}`);
+  }
+  console.log('quote mention privacy contract ok');
+}

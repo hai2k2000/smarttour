@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { OrderType } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsEnum, IsIn, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { ORDER_CODE_PATTERN_MAX } from '../../orders/order-codes';
 
 class OrderCodePatternDto {
@@ -35,4 +35,15 @@ export class UpdateOrderTermTemplatesDto {
   @ValidateNested({ each: true })
   @Type(() => OrderTermTemplateDto)
   items!: OrderTermTemplateDto[];
+}
+
+export class FinanceCatalogItemDto {
+  @IsString() @MaxLength(20) kind!: string;
+  @IsString() @MaxLength(40) code!: string;
+  @IsOptional() @IsString() @MaxLength(80) label?: string | null;
+  @IsBoolean() active!: boolean;
+}
+
+export class UpdateFinanceCatalogDto {
+  @IsArray() @ArrayMaxSize(60) @ValidateNested({ each: true }) @Type(() => FinanceCatalogItemDto) items!: FinanceCatalogItemDto[];
 }

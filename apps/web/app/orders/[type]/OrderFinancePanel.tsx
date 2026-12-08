@@ -6,6 +6,7 @@ import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { viStatus } from '../../i18n';
 import { usePermissions } from '../../usePermissions';
 import { approverLabel, useFinanceApprovers } from '../../finance/financeApprovers';
+import { useFinanceCatalog } from '../../finance/financeCatalog';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const paymentMethods = ['BANK_TRANSFER', 'CASH', 'CARD', 'QR', 'OFFSET', 'OTHER'];
@@ -131,6 +132,7 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
   const [paymentSaving, setPaymentSaving] = useState(false);
   const receiptApprovers = useFinanceApprovers('receipts', permissionsReady && canCreateReceipts);
   const paymentApprovers = useFinanceApprovers('payments', permissionsReady && canCreatePayments);
+  const financeCatalog = useFinanceCatalog();
 
   const suppliers = useMemo(() => {
     const unique = new Map<string, string>();
@@ -366,7 +368,7 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
             <div className="orderFinanceDraftGrid">
               <label>Tên phiếu<input value={receiptDraft.name} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder={`Thu ${order.systemCode}`} /></label>
               <label>Số tiền<input type="number" min="0.01" step="0.01" value={receiptDraft.amount} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, amount: event.target.value }))} /></label>
-              <label>Phương thức<select value={receiptDraft.paymentMethod} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, paymentMethod: event.target.value }))}>{paymentMethods.map((method) => <option key={method} value={method}>{viStatus(method)}</option>)}</select></label>
+              <label>Phương thức<select value={receiptDraft.paymentMethod} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, paymentMethod: event.target.value }))}>{financeCatalog.options('PAYMENT_METHOD', paymentMethods).map((method) => <option key={method.code} value={method.code}>{method.label}</option>)}</select></label>
               <label>Ngày thu<input type="date" value={receiptDraft.paymentDate} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, paymentDate: event.target.value }))} /></label>
               <label>Người duyệt<select value={receiptDraft.approverId} onChange={(event) => setReceiptDraft((draft) => ({ ...draft, approverId: event.target.value }))}><option value="">Ai có quyền duyệt cũng được</option>{receiptApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label>
             </div>
@@ -384,7 +386,7 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
               <label>Tên phiếu<input value={paymentDraft.name} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, name: event.target.value }))} placeholder={`Chi ${order.systemCode}`} /></label>
               <label>Nhà cung cấp<select value={paymentDraft.supplierId} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, supplierId: event.target.value }))}><option value="">Chọn nhà cung cấp</option>{suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}</select></label>
               <label>Số tiền<input type="number" min="0.01" step="0.01" value={paymentDraft.amount} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, amount: event.target.value }))} /></label>
-              <label>Phương thức<select value={paymentDraft.paymentMethod} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, paymentMethod: event.target.value }))}>{paymentMethods.map((method) => <option key={method} value={method}>{viStatus(method)}</option>)}</select></label>
+              <label>Phương thức<select value={paymentDraft.paymentMethod} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, paymentMethod: event.target.value }))}>{financeCatalog.options('PAYMENT_METHOD', paymentMethods).map((method) => <option key={method.code} value={method.code}>{method.label}</option>)}</select></label>
               <label>Ngày chi<input type="date" value={paymentDraft.paymentDate} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, paymentDate: event.target.value }))} /></label>
               <label>Người duyệt<select value={paymentDraft.approverId} onChange={(event) => setPaymentDraft((draft) => ({ ...draft, approverId: event.target.value }))}><option value="">Ai có quyền duyệt cũng được</option>{paymentApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label>
             </div>

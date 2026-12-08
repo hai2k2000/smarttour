@@ -39,7 +39,9 @@ expect(routeNeeds("@Post('schedules')", 'vehicle.request'), 'requests need vehic
 expect(routeNeeds("@Post()", 'vehicle.manage'), 'adding a vehicle needs vehicle.manage');
 
 const service = read('apps/api/src/modules/vehicles/vehicles.service.ts');
-expect(service.includes('await this.assertVehicleFree({ id, vehicleId: vehicle.id'), 'approval checks clashes and seats');
+expect(service.includes('await this.assertVehicleFree(tx, { id, vehicleId: vehicle.id'), 'approval checks clashes and seats inside the transaction');
+expect(service.includes('FROM "Vehicle" WHERE id = ${candidate.vehicleId} FOR UPDATE'), 'the vehicle row is locked so two approvals cannot both pass');
+expect(service.includes("updateMany({ where: { id, status: 'PENDING' }, data: { status: 'APPROVED' } })"), 'approval re-checks that the request is still pending');
 expect(service.includes("kind: 'vehicle.request'") && service.includes("kind: 'vehicle.approved'"), 'approvers and requesters are notified');
 expect(service.includes('branchDepartmentScopeWhere<Prisma.OrderWhereInput>'), 'linking an order respects data scope');
 
@@ -79,3 +81,20 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('Vehicle management contract passed.');
+
+// Linked order details are masked for viewers whose data scope does not cover the order.
+{
+  const fs = require('fs');
+  const path = require('path');
+  const service = fs.readFileSync(path.join(__dirname, '..', 'apps/api/src/modules/vehicles/vehicles.service.ts'), 'utf8');
+  const controller = fs.readFileSync(path.join(__dirname, '..', 'apps/api/src/modules/vehicles/vehicles.controller.ts'), 'utf8');
+  for (const [name, ok] of [
+    ['hiddenOrderIds scopes orders by branch/department', /hiddenOrderIds[\s\S]*branchDepartmentScopeWhere<Prisma\.OrderWhereInput>\(\{ id: \{ in: ids \}/.test(service)],
+    ['payload drops the order when hidden', /order: orderHidden \? null : row\.order/.test(service)],
+    ['no schedule response skips the mask', !/return schedulePayload\(row\);/.test(service)],
+    ['schedule list passes the viewer', /this\.service\.schedules\(query, request\.user\)/.test(controller)],
+  ]) {
+    if (!ok) throw new Error(`vehicle order masking: ${name}`);
+  }
+  console.log('vehicle order masking contract ok');
+}

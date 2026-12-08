@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
-import { branchDepartmentScopeWhere, RequestUser, userPermissions } from '../auth/data-scope';
+import { branchDepartmentScopeWhere, hasUnrestrictedDataScope, RequestUser, userPermissions } from '../auth/data-scope';
 import { notifyUsers } from '../notifications/notifications.service';
 import {
   ApproveVehicleScheduleDto,
@@ -33,8 +33,13 @@ function dateOrNull(value?: string | null) {
   return value ? new Date(value) : null;
 }
 
-function schedulePayload(row: ScheduleRow) {
-  return { ...row, revenue: Number(row.revenue), cost: Number(row.cost) };
+/**
+ * The fleet is shared by the whole company, so every trip stays visible for clash checks.
+ * The linked order is only shown to people whose data scope covers that order.
+ */
+function schedulePayload(row: ScheduleRow, hiddenOrderIds?: Set<string>) {
+  const orderHidden = Boolean(row.orderId && hiddenOrderIds?.has(row.orderId));
+  return { ...row, orderId: orderHidden ? null : row.orderId, order: orderHidden ? null : row.order, orderHidden, revenue: Number(row.revenue), cost: Number(row.cost) };
 }
 
 @Injectable()
@@ -80,6 +85,10 @@ export class VehiclesService {
       data.plateNumber = plateNumber;
     }
     if (dto.seats !== undefined) data.seats = dto.seats;
+    if (dto.isActive === false) {
+      const upcoming = await this.prisma.vehicleSchedule.count({ where: { vehicleId: id, status: 'APPROVED', endAt: { gt: new Date() } } });
+      if (upcoming) throw new BadRequestException(`Xe còn ${upcoming} chuyến đã duyệt chưa chạy xong. Hủy hoặc đổi xe cho các chuyến đó trước khi ngừng xe.`);
+    }
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     return this.prisma.vehicle.update({ where: { id }, data });
   }
@@ -107,7 +116,7 @@ export class VehiclesService {
 
   // ---------- Schedules ----------
 
-  async schedules(query: ListVehicleSchedulesQueryDto = {}) {
+  async schedules(query: ListVehicleSchedulesQueryDto = {}, user?: RequestUser) {
     const from = query.from ? new Date(query.from) : new Date(Date.now() - 7 * DAY);
     const to = query.to ? new Date(query.to) : new Date(from.getTime() + 35 * DAY);
     const where: Prisma.VehicleScheduleWhereInput = {
@@ -118,8 +127,9 @@ export class VehiclesService {
     };
     const rows = await this.prisma.vehicleSchedule.findMany({ where, include: SCHEDULE_INCLUDE, orderBy: [{ startAt: 'asc' }], take: 1000 });
     const blocking = rows.filter((row) => BLOCKING_STATUSES.includes(row.status));
+    const hidden = await this.hiddenOrderIds(rows, user);
     return rows.map((row) => ({
-      ...schedulePayload(row),
+      ...schedulePayload(row, hidden),
       clashIds: row.vehicleId ? findVehicleClashes(row, blocking).map((clash) => clash.id) : [],
     }));
   }
@@ -159,7 +169,7 @@ export class VehiclesService {
       });
       return created;
     });
-    return schedulePayload(row);
+    return schedulePayload(row, await this.hiddenOrderIds([row], user));
   }
 
   async updateSchedule(id: string, dto: VehicleScheduleBodyDto, user?: RequestUser) {
@@ -182,11 +192,13 @@ export class VehiclesService {
       if (dto.driverPhone !== undefined) data.driverPhone = dto.driverPhone ?? null;
     }
     const vehicleId = (data.vehicleId as string | null | undefined) ?? current.vehicleId;
-    if (BLOCKING_STATUSES.includes(current.status) && vehicleId) {
-      await this.assertVehicleFree({ id, vehicleId, startAt, endAt, passengers: (data.passengers as number | undefined) ?? current.passengers });
-    }
-    const row = await this.prisma.vehicleSchedule.update({ where: { id }, data, include: SCHEDULE_INCLUDE });
-    return schedulePayload(row);
+    const row = await this.prisma.$transaction(async (tx) => {
+      if (BLOCKING_STATUSES.includes(current.status) && vehicleId) {
+        await this.assertVehicleFree(tx, { id, vehicleId, startAt, endAt, passengers: (data.passengers as number | undefined) ?? current.passengers });
+      }
+      return tx.vehicleSchedule.update({ where: { id }, data, include: SCHEDULE_INCLUDE });
+    });
+    return schedulePayload(row, await this.hiddenOrderIds([row], user));
   }
 
   async approve(id: string, dto: ApproveVehicleScheduleDto, user?: RequestUser) {
@@ -194,8 +206,11 @@ export class VehiclesService {
     if (current.status !== 'PENDING') throw new BadRequestException('Chỉ duyệt được chuyến đang chờ duyệt');
     const vehicle = await this.findVehicle(dto.vehicleId);
     if (!vehicle.isActive) throw new BadRequestException(`Xe ${vehicle.plateNumber} đang ngừng hoạt động`);
-    await this.assertVehicleFree({ id, vehicleId: vehicle.id, startAt: current.startAt, endAt: current.endAt, passengers: current.passengers });
     const row = await this.prisma.$transaction(async (tx) => {
+      await this.assertVehicleFree(tx, { id, vehicleId: vehicle.id, startAt: current.startAt, endAt: current.endAt, passengers: current.passengers });
+      // Someone else may have approved, rejected or cancelled it while this request waited for the lock.
+      const claimed = await tx.vehicleSchedule.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'APPROVED' } });
+      if (!claimed.count) throw new ConflictException('Yêu cầu này vừa được người khác xử lý, tải lại trang để xem.');
       const updated = await tx.vehicleSchedule.update({
         where: { id },
         data: {
@@ -221,7 +236,7 @@ export class VehiclesService {
       }
       return updated;
     });
-    return schedulePayload(row);
+    return schedulePayload(row, await this.hiddenOrderIds([row], user));
   }
 
   async reject(id: string, dto: RejectVehicleScheduleDto, user?: RequestUser) {
@@ -229,6 +244,8 @@ export class VehiclesService {
     if (current.status !== 'PENDING') throw new BadRequestException('Chỉ từ chối được chuyến đang chờ duyệt');
     if (!dto.reason) throw new BadRequestException('Nhập lý do từ chối');
     const row = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.vehicleSchedule.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'REJECTED' } });
+      if (!claimed.count) throw new ConflictException('Yêu cầu này vừa được người khác xử lý, tải lại trang để xem.');
       const updated = await tx.vehicleSchedule.update({
         where: { id },
         data: { status: 'REJECTED', rejectReason: dto.reason, approvedById: user?.id ?? null, approvedBy: user?.name ?? null, approvedAt: new Date() },
@@ -244,7 +261,7 @@ export class VehiclesService {
       }
       return updated;
     });
-    return schedulePayload(row);
+    return schedulePayload(row, await this.hiddenOrderIds([row], user));
   }
 
   async cancel(id: string, user?: RequestUser) {
@@ -252,14 +269,14 @@ export class VehiclesService {
     if (!can(user, 'vehicle.manage') && current.requestedById !== user?.id) throw new ForbiddenException('Chỉ người đặt hoặc điều hành xe được hủy chuyến này');
     if (!['PENDING', 'APPROVED'].includes(current.status)) throw new BadRequestException('Chuyến này không hủy được nữa');
     const row = await this.prisma.vehicleSchedule.update({ where: { id }, data: { status: 'CANCELLED' }, include: SCHEDULE_INCLUDE });
-    return schedulePayload(row);
+    return schedulePayload(row, await this.hiddenOrderIds([row], user));
   }
 
-  async complete(id: string) {
+  async complete(id: string, user?: RequestUser) {
     const current = await this.findSchedule(id);
     if (current.status !== 'APPROVED') throw new BadRequestException('Chỉ hoàn thành được chuyến đã duyệt');
     const row = await this.prisma.vehicleSchedule.update({ where: { id }, data: { status: 'COMPLETED' }, include: SCHEDULE_INCLUDE });
-    return schedulePayload(row);
+    return schedulePayload(row, await this.hiddenOrderIds([row], user));
   }
 
   // ---------- Report ----------
@@ -298,12 +315,19 @@ export class VehiclesService {
     if (endAt.getTime() - startAt.getTime() > MAX_TRIP_DAYS * DAY) throw new BadRequestException(`Một chuyến xe tối đa ${MAX_TRIP_DAYS} ngày`);
   }
 
-  private async assertVehicleFree(candidate: { id: string; vehicleId: string; startAt: Date; endAt: Date; passengers: number | null }) {
-    const vehicle = await this.findVehicle(candidate.vehicleId);
+  /**
+   * Seat and clash check. Runs inside the caller's transaction and locks the vehicle row first,
+   * so two approvals for the same car at the same moment cannot both pass.
+   */
+  private async assertVehicleFree(db: Prisma.TransactionClient, candidate: { id: string; vehicleId: string; startAt: Date; endAt: Date; passengers: number | null }) {
+    await db.$queryRaw`SELECT id FROM "Vehicle" WHERE id = ${candidate.vehicleId} FOR UPDATE`;
+    const vehicle = await db.vehicle.findUnique({ where: { id: candidate.vehicleId } });
+    if (!vehicle) throw new NotFoundException('Không tìm thấy xe');
+    if (!vehicle.isActive) throw new BadRequestException(`Xe ${vehicle.plateNumber} đang ngừng hoạt động`);
     if (candidate.passengers && candidate.passengers > vehicle.seats) {
       throw new BadRequestException(`Xe ${vehicle.plateNumber} chỉ có ${vehicle.seats} chỗ, chuyến cần ${candidate.passengers} khách`);
     }
-    const others = await this.prisma.vehicleSchedule.findMany({
+    const others = await db.vehicleSchedule.findMany({
       where: { vehicleId: candidate.vehicleId, id: { not: candidate.id }, status: { in: ['APPROVED', 'COMPLETED'] }, startAt: { lt: candidate.endAt }, endAt: { gt: candidate.startAt } },
       select: { id: true, vehicleId: true, startAt: true, endAt: true, status: true, title: true },
     });
@@ -312,6 +336,18 @@ export class VehiclesService {
       const first = others.find((other) => other.id === clashes[0].id)!;
       throw new ConflictException(`Xe ${vehicle.plateNumber} đã có chuyến "${first.title}" từ ${formatVn(first.startAt)} đến ${formatVn(first.endAt)}`);
     }
+  }
+
+  /** Order ids on these trips that the viewer's branch/department scope does not cover. */
+  private async hiddenOrderIds(rows: Array<{ orderId: string | null }>, user?: RequestUser) {
+    const ids = [...new Set(rows.map((row) => row.orderId).filter((id): id is string => Boolean(id)))];
+    if (!ids.length || !user || hasUnrestrictedDataScope(user)) return new Set<string>();
+    const visible = await this.prisma.order.findMany({
+      where: branchDepartmentScopeWhere<Prisma.OrderWhereInput>({ id: { in: ids }, deletedAt: null }, user),
+      select: { id: true },
+    });
+    const seen = new Set(visible.map((order) => order.id));
+    return new Set(ids.filter((id) => !seen.has(id)));
   }
 
   private async findSchedule(id: string) {

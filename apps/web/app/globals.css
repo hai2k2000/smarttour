@@ -2708,3 +2708,19 @@ label { min-width: 0; }
 .vehicleCalendar th:first-child { width: 170px; }
 .vehicleCalendar .vehicleTripChip { max-width: 100%; }
 .vehiclePage .vehicleStatusChip { white-space: nowrap; }
+.guideReportTable td > span { display: block; color: #64748b; font-size: 12px; }
+.guideReportTable td span span, .guideReportTable td > svg + span { display: inline; }
+.financeCatalogGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.financeCatalogRow { display: grid; grid-template-columns: 20px 1fr; gap: 2px 8px; align-items: center; margin-bottom: 8px; }
+.financeCatalogRow small { grid-column: 2; color: #64748b; font-size: 11px; }
+@media (max-width: 1100px) { .financeCatalogGrid { grid-template-columns: 1fr; } }
+.memberScanBar { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+.memberScanPanel { margin: 8px 0 12px; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+.memberScanPanel header { display: flex; justify-content: space-between; align-items: center; }
+.memberScanPanel p { margin: 6px 0; font-size: 13px; color: #475569; }
+.memberScanInput { display: flex; gap: 12px; align-items: flex-start; }
+.memberScanInput textarea { flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.memberScanVideo { width: 240px; border-radius: 6px; background: #000; }
+.memberScanTable { width: 100%; margin-top: 8px; font-size: 13px; border-collapse: collapse; }
+.memberScanTable th, .memberScanTable td { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+.memberScanTable td span { margin-left: 6px; color: #64748b; font-size: 11px; }

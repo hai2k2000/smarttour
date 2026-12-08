@@ -33,8 +33,8 @@ export class VehiclesController {
   }
 
   @Get('schedules')
-  schedules(@Query() query: ListVehicleSchedulesQueryDto) {
-    return this.service.schedules(query);
+  schedules(@Query() query: ListVehicleSchedulesQueryDto, @Req() request: Request) {
+    return this.service.schedules(query, request.user);
   }
 
   @Post('schedules')
@@ -74,8 +74,8 @@ export class VehiclesController {
 
   @Post('schedules/:id/complete')
   @RequirePermissions('vehicle.manage')
-  complete(@Param('id') id: string) {
-    return this.service.complete(id);
+  complete(@Param('id') id: string, @Req() request: Request) {
+    return this.service.complete(id, request.user);
   }
 
   @Patch(':id')

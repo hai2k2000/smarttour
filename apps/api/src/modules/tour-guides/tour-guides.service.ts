@@ -5,7 +5,8 @@ import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataSco
 import { FilesService } from '../files/files.service';
 import { normalizeListSearch } from '../list-search';
 import { CreateTourGuideDto, DEFAULT_TOUR_GUIDES_TAKE, ListTourGuidesQueryDto, MAX_TOUR_GUIDES_TAKE, UpdateTourGuideDto } from './dto/tour-guide.dto';
-import { GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
+import { GuideReportQueryDto, GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
+import { guideActivityReport } from './guide-report';
 import { findScheduleConflicts } from './guide-schedule-conflicts';
 
 const GUIDE_STATUSES = ['ACTIVE', 'INACTIVE', 'PENDING'] as const;
@@ -83,6 +84,39 @@ export class TourGuidesService {
     const rows = await this.prisma.guideProfile.findMany({ where: this.guideScopeWhere({ deletedAt: null, ...(query.search ? { OR: [{ fullName: { contains: query.search, mode: 'insensitive' } }, { guideCode: { contains: query.search, mode: 'insensitive' } }, { phone: { contains: query.search, mode: 'insensitive' } }] } : {}), ...(query.marketGroup || query.status ? { schedules: { some: scheduleWhere } } : {}) }, user), orderBy: { fullName: 'asc' }, take: 200, include: { schedules: { where: scheduleWhere, orderBy: { startDate: 'asc' }, select: { id: true, title: true, startDate: true, endDate: true, status: true, note: true, order: { select: { id: true, type: true, systemCode: true, name: true, marketGroup: true } }, tour: { select: { id: true, tourCode: true, name: true } } } } } });
     const guides = rows.map((guide) => ({ id: guide.id, guideCode: guide.guideCode, fullName: guide.fullName, phone: guide.phone, schedules: guide.schedules.map((schedule) => ({ ...schedule, tour: schedule.tour ? { id: schedule.tour.id, code: schedule.tour.tourCode, name: schedule.tour.name } : null })) }));
     return { from: from.toISOString(), to: to.toISOString(), guides, conflicts: guides.flatMap((guide) => findScheduleConflicts(guide.schedules).map((conflict) => ({ guideId: guide.id, ...conflict }))) };
+  }
+
+  /** Activity per guide in a period (max 400 days). Guides and schedules follow the same data scope as the calendar. */
+  async report(query: GuideReportQueryDto, user?: RequestUser) {
+    const from = new Date(query.from);
+    const to = new Date(query.to);
+    if (!(to > from)) throw new BadRequestException('Khoảng ngày không hợp lệ');
+    if (to.getTime() - from.getTime() > 400 * 86400000) throw new BadRequestException('Báo cáo tối đa 400 ngày');
+    const scheduleWhere: Prisma.GuideScheduleWhereInput = { AND: [this.guideScheduleScopeWhere(user)], startDate: { lt: to }, endDate: { gt: from } };
+    const guides = await this.prisma.guideProfile.findMany({
+      where: this.guideScopeWhere({ deletedAt: null, status: 'ACTIVE' }, user),
+      select: {
+        id: true,
+        guideCode: true,
+        fullName: true,
+        phone: true,
+        languages: true,
+        schedules: {
+          where: scheduleWhere,
+          select: { guideId: true, startDate: true, endDate: true, status: true, orderId: true, order: { select: { adultQty: true, childQty: true, infantQty: true } } },
+        },
+      },
+      orderBy: { fullName: 'asc' },
+      take: 1000,
+    });
+    const schedules = guides.flatMap((guide) =>
+      guide.schedules.map((row) => ({ ...row, pax: row.order ? row.order.adultQty + row.order.childQty + row.order.infantQty : 0 })),
+    );
+    const orderIds = [...new Set(schedules.map((row) => row.orderId).filter((id): id is string => Boolean(id)))];
+    const feedbacks = orderIds.length
+      ? await this.prisma.orderFeedback.findMany({ where: { orderId: { in: orderIds }, score: { not: null } }, select: { orderId: true, score: true } })
+      : [];
+    return { from: from.toISOString(), to: to.toISOString(), ...guideActivityReport(guides, schedules, feedbacks, from, to) };
   }
 
   async detail(id: string, user?: RequestUser) {

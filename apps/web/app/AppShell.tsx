@@ -161,6 +161,7 @@ const groups = [
     icon: Users,
     items: [
       { label: 'Danh sách hướng dẫn viên', href: '/tour-guides', icon: Users },
+      { label: 'Báo cáo hướng dẫn viên', href: '/tour-guides/report', icon: BarChart3 },
       { label: 'Nhà cung cấp hướng dẫn viên', href: '/suppliers/guides', icon: Warehouse },
     ],
   },
@@ -202,6 +203,7 @@ const groups = [
       { label: 'Phiếu thu chờ', href: '/finance?tab=pending', icon: ReceiptText },
       { label: 'Phiếu thu', href: '/finance?tab=receipts', icon: ReceiptText },
       { label: 'Phiếu chi', href: '/finance?tab=payments', icon: HandCoins },
+      { label: 'Hoàn tiền khách', href: '/finance?tab=refunds', icon: HandCoins },
       { label: 'Hóa đơn VAT', href: '/finance?tab=invoices', icon: FileText },
       { label: 'Dòng tiền', href: '/finance?tab=cashflow', icon: BarChart3 },
       { label: 'Công nợ', href: '/finance?tab=debt', icon: WalletCards },
@@ -234,6 +236,8 @@ const groups = [
     items: [
       { label: 'Dự án tour mẫu', href: '/tour-programs', icon: BookOpen },
       { label: 'Công việc điều hành', href: '/operations', icon: ClipboardCheck },
+      // Internal tasks/projects live in DiDi Work (separate app); link instead of duplicating it here.
+      { label: 'DiDi Work (việc nội bộ)', href: 'https://admin.diditravel.net', icon: BriefcaseBusiness },
     ],
   },
   {
