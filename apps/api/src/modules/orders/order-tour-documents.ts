@@ -84,7 +84,8 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
         orderBy: { sortOrder: 'asc' },
       },
       financePayments: {
-        where: { deletedAt: null, approvalStatus: FinanceApprovalStatus.APPROVED },
+        // Reversal rows of cancelled payments are APPROVED too; skip them so a cancelled payment nets to zero.
+        where: { deletedAt: null, approvalStatus: FinanceApprovalStatus.APPROVED, reversalOfId: null },
         select: { supplierId: true, paymentAmount: true },
       },
     } satisfies Prisma.OrderSelect,

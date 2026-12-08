@@ -37,6 +37,11 @@ for (const forbidden of ['/approve', '/reject', '/cancel']) {
 }
 requireText(css, '.orderFinancePanel', 'Orders finance panel styles are missing');
 requireText(css, '.orderFinanceHistoryGrid', 'Orders finance history grid styles are missing');
+requireText(panel, 'function supplierBalances(', 'Order finance panel must compute per-supplier payable');
+requireText(panel, 'if (!payment.supplierId || payment.reversalOfId) continue;', 'Supplier payable must skip reversal rows of cancelled payments');
+requireText(panel, "row.remaining <= 0} onClick={() => openPaymentDraft(row.id)}", 'Each supplier row must open a payment draft for that supplier');
+requireText(panel, 'draftAmount > balance.remaining', 'Payment draft must not exceed the supplier remaining payable');
+requireText(css, '.orderSupplierBalances', 'Supplier balance table styles are missing');
 
 if (failures.length) {
   console.error('FAIL_ORDERS_FINANCE_CLIENT_CONTRACT');

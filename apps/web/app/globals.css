@@ -733,6 +733,8 @@ td svg { vertical-align: -2px; color: var(--dn-muted); }
 .orderFinanceLink { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 9px 11px; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: 800; }
 .orderFinanceTableWrap { max-width: 100%; overflow-x: auto; }
 .orderFinanceTable { width: 100%; border-collapse: collapse; min-width: 620px; }
+.orderSupplierBalances { margin-bottom: 12px; }
+.orderSupplierBalances caption { text-align: left; font-weight: 700; padding: 6px 0; }
 .orderFinanceTable th, .orderFinanceTable td { padding: 8px; border-bottom: 1px solid var(--dn-border); text-align: left; vertical-align: top; }
 .orderFinanceTable th { background: var(--dn-surface-soft); color: #276c72; font-size: 12px; white-space: nowrap; }
 .orderFinanceTable td { color: var(--dn-text); font-size: 13px; }
