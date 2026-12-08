@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceApprovalStatus, OrderHoldGroupStatus, OrderStatus, OrderType, Prisma } from '@prisma/client';
 import { nextOrderCode } from './order-codes';
+import { orderBucketWhere, orderListSummary } from './order-list-buckets';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
@@ -111,8 +112,23 @@ export class OrdersService {
   }
 
   list(typePath: string, queryOrSearch?: string | ListOrdersQueryDto, user?: RequestUser) {
-    const type = this.resolveType(typePath);
     const query = typeof queryOrSearch === 'string' ? { search: queryOrSearch } : (queryOrSearch ?? {});
+    const where = this.listWhere(typePath, query, user);
+    return this.prisma.order.findMany({
+      where: { AND: [where, orderBucketWhere((query as ListOrdersQueryDto).bucket)] },
+      select: this.listSelect(),
+      orderBy: [{ updatedAt: 'desc' }, { systemCode: 'asc' }],
+      take: this.listTake(query.take),
+    });
+  }
+
+  /** Tab counts for the list (same type, search and data scope; ignores the selected tab). */
+  listSummary(typePath: string, query: ListOrdersQueryDto = {}, user?: RequestUser) {
+    return orderListSummary(this.prisma, this.listWhere(typePath, query, user));
+  }
+
+  private listWhere(typePath: string, query: Pick<ListOrdersQueryDto, 'search' | 'visaStatus' | 'ticketStatus'>, user?: RequestUser): Prisma.OrderWhereInput {
+    const type = this.resolveType(typePath);
     const searchText = normalizeListSearch(query.search);
     const where: Prisma.OrderWhereInput = {
       type,
@@ -131,12 +147,7 @@ export class OrdersService {
           }
         : {}),
     };
-    return this.prisma.order.findMany({
-      where: branchDepartmentScopeWhere(where, user),
-      select: this.listSelect(),
-      orderBy: [{ updatedAt: 'desc' }, { systemCode: 'asc' }],
-      take: this.listTake(query.take),
-    });
+    return branchDepartmentScopeWhere(where, user);
   }
 
   hotelServiceOptions() {

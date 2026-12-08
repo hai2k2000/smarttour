@@ -15,6 +15,7 @@ import OrderDocumentActions from './OrderDocumentActions';
 import OrderTourDocumentActions from './OrderTourDocumentActions';
 import OrderBulkDepartures from './OrderBulkDepartures';
 import OrderInvoiceRequests, { type InvoiceRequestOrder } from './OrderInvoiceRequests';
+import OrderListTabs, { type OrderListBucket, type OrderListSummary } from './OrderListTabs';
 import HotelBookingApproval, { HOTEL_STAGE_LABELS, pickBookingApproval, type BookingApprovalInfo } from './HotelBookingApproval';
 import OrderFinancePanel, { type OrderFinanceOrder } from './OrderFinancePanel';
 import OrderHoldGroupsPanel, { HoldGroupOptionsContext, HoldGroupSelect, type HoldGroupOrder } from './OrderHoldGroupsPanel';
@@ -446,6 +447,8 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const [activeStep, setActiveStep] = useState(0);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [bucket, setBucket] = useState<OrderListBucket>('');
+  const [summary, setSummary] = useState<OrderListSummary | null>(null);
   const isFlightOrder = type === 'flight-orders';
   const [message, setMessage] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -553,6 +556,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     reset(makeDefaultValues());
   }, [permissionsReady, canViewOrders, reset]);
   useEffect(() => { if (permissionsReady && canViewOrders && (isVisaOrder || isFlightOrder)) void reload(query); }, [statusFilter]);
+  useEffect(() => { if (permissionsReady && canViewOrders) void reload(query); }, [bucket, permissionsReady, canViewOrders]);
     async function reload(search = '') {
     if (!permissionsReady || !canViewOrders) {
       setOrders([]);
@@ -564,9 +568,15 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     if (search.trim()) params.set('search', search.trim());
     if (isVisaOrder && statusFilter) params.set('visaStatus', statusFilter);
     if (isFlightOrder && statusFilter) params.set('ticketStatus', statusFilter);
+    const summaryQuery = params.toString();
+    if (bucket) params.set('bucket', bucket);
     const suffix = `?${params.toString()}`;
-    const response = await authFetch(`${browserApiBase()}/api/orders/${type}${suffix}`, { cache: 'no-store', headers: authHeaders() });
+    const [response, summaryResponse] = await Promise.all([
+      authFetch(`${browserApiBase()}/api/orders/${type}${suffix}`, { cache: 'no-store', headers: authHeaders() }),
+      authFetch(`${browserApiBase()}/api/orders/${type}/summary?${summaryQuery}`, { cache: 'no-store', headers: authHeaders() }).catch(() => null),
+    ]);
     if (response.ok) setOrders(await response.json());
+    if (summaryResponse?.ok) setSummary(await summaryResponse.json());
   }
   async function loadOrder(id: string) {
     if (!permissionsReady || !canViewOrders) {
@@ -785,7 +795,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
         </section>
         {isHotelBooking && editingId ? <HotelBookingApproval apiBase={browserApiBase()} typePath={type} orderId={editingId} info={bookingApproval} canApprove={can('order.booking.approve')} onChanged={(updated, note) => { setBookingApproval(pickBookingApproval(updated)); setMessage(note); }} /> : null}<div className="hotelFormActions"><button type="button" className="secondaryButton" disabled={activeStep === 0} onClick={() => setActiveStep((step) => Math.max(0, step - 1))}>Trước</button><button type="button" className="secondaryButton" disabled={activeStep >= lastStep} onClick={() => setActiveStep((step) => Math.min(lastStep, step + 1))}>Tiếp</button><button type="submit" disabled={!canEdit}><Save size={17}/> Lưu</button><OrderDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><OrderTourDocumentActions type={type} orderId={editingId} disabled={isSubmitting} onMessage={setMessage} /><button type="button" className="secondaryButton" disabled={!canUseOrderAction || !canManageOrders} onClick={() => action('copy')}><Copy size={17}/> Sao chép</button>{isFitTour && editingId && canManageOrders ? <OrderBulkDepartures apiBase={browserApiBase()} typePath={type} orderId={editingId} disabled={isSubmitting || !canUseOrderAction} onDone={setMessage} /> : null}<button type="button" className="secondaryButton" disabled={!canSettle} onClick={() => action('settle')}><Lock size={17}/> Chốt quyết toán</button><button type="button" className="secondaryButton" disabled={!canUnlock} onClick={unlockSettlement}><LockOpen size={17}/> Mở khóa</button><button type="button" className="dangerButton" onClick={closeForm}><X size={17}/> Đóng</button></div>
       </form>{isFitTour && holdOrder && editingId ? <OrderHoldGroupsPanel order={holdOrder} typePath={type} onChanged={applyHoldGroupChange} onReload={() => loadOrder(editingId)} /> : null}{financeOrder ? <OrderFinancePanel order={financeOrder} /> : null}{financeOrder ? <OrderInvoiceRequests order={financeOrder as unknown as InvoiceRequestOrder} /> : null}</div></div> : null}
-      <section className="panel listPanel"><div className="sectionHeader orderListHeader"><h2>Danh sách {config.shortTitle}</h2><button type="button" className="secondaryButton iconTextButton" disabled={!canManageOrders} onClick={openCreate}><Plus size={16}/> Thêm mới</button>{(isVisaOrder || isFlightOrder) ? <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Tất cả trạng thái</option>{(isVisaOrder ? ['NEW','RECEIVED','PROCESSING','SUBMITTED','SUPPLEMENT_REQUIRED','AWAITING_RESULT','APPROVED','REJECTED','WITHDRAWN','CANCELLED'] : ['HOLDING','ISSUED','CHANGED','REFUNDED','CANCELLED']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select> : null}<label className="searchBox"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Tìm mã, tên, số điện thoại..." /></label></div><div className="fitTableWrap compactListTableWrap"><table className="fitTable orderListTable compactListTable"><thead>{table.getHeaderGroups().map((group)=><tr key={group.id}>{group.headers.map((header)=><th key={header.id}>{flexRender(header.column.columnDef.header,header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map((row)=><tr key={row.id}>{row.getVisibleCells().map((cell)=><td key={cell.id}>{flexRender(cell.column.columnDef.cell,cell.getContext())}</td>)}</tr>)}{table.getRowModel().rows.length === 0 ? <tr><td colSpan={orderListColumnCount} className="orderListEmptyCell"><div className="tableEmptyState">Không có đơn hàng phù hợp.</div></td></tr> : null}</tbody></table></div></section>
+      <section className="panel listPanel"><div className="sectionHeader orderListHeader"><h2>Danh sách {config.shortTitle}</h2><button type="button" className="secondaryButton iconTextButton" disabled={!canManageOrders} onClick={openCreate}><Plus size={16}/> Thêm mới</button>{(isVisaOrder || isFlightOrder) ? <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Tất cả trạng thái</option>{(isVisaOrder ? ['NEW','RECEIVED','PROCESSING','SUBMITTED','SUPPLEMENT_REQUIRED','AWAITING_RESULT','APPROVED','REJECTED','WITHDRAWN','CANCELLED'] : ['HOLDING','ISSUED','CHANGED','REFUNDED','CANCELLED']).map((status) => <option key={status} value={status}>{viStatus(status)}</option>)}</select> : null}<label className="searchBox"><Search size={16}/><input value={query} onChange={(event)=>setQuery(event.target.value)} placeholder="Tìm mã, tên, số điện thoại..." /></label></div><OrderListTabs value={bucket} summary={summary} onChange={setBucket} /><div className="fitTableWrap compactListTableWrap"><table className="fitTable orderListTable compactListTable"><thead>{table.getHeaderGroups().map((group)=><tr key={group.id}>{group.headers.map((header)=><th key={header.id}>{flexRender(header.column.columnDef.header,header.getContext())}</th>)}</tr>)}</thead><tbody>{table.getRowModel().rows.map((row)=><tr key={row.id}>{row.getVisibleCells().map((cell)=><td key={cell.id}>{flexRender(cell.column.columnDef.cell,cell.getContext())}</td>)}</tr>)}{table.getRowModel().rows.length === 0 ? <tr><td colSpan={orderListColumnCount} className="orderListEmptyCell"><div className="tableEmptyState">Không có đơn hàng phù hợp.</div></td></tr> : null}</tbody></table></div></section>
         </>
       ) : null}
     </div>

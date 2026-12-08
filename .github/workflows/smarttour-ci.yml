@@ -87,6 +87,7 @@ jobs:
           node scripts/test-guide-online-registration-contract.js
           node scripts/test-order-code-config-contract.js
           node scripts/test-order-term-templates-contract.js
+          node scripts/test-order-list-buckets-contract.js
           node scripts/test-action-endpoint-status-contract.js
           node scripts/test-error-response-contract.js
           node scripts/test-logging-correlation-contract.js

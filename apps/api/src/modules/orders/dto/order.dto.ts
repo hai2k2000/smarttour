@@ -3,6 +3,7 @@ import { BookingApprovalStatus, FlightTicketStatus, HotelBookingStage, OrderCost
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
+import { ORDER_LIST_BUCKETS, OrderListBucket } from '../order-list-buckets';
 import { ORDER_EMAIL_DOCUMENT_KINDS, ORDER_EMAIL_MAX_DOCUMENT_CHARS, ORDER_EMAIL_MAX_RECIPIENTS } from '../order-emails';
 
 const ID_MAX = 80;
@@ -32,6 +33,7 @@ export class ListOrdersQueryDto {
   @ApiPropertyOptional({ enum: VisaStatus }) @IsOptional() @IsEnum(VisaStatus) visaStatus?: VisaStatus;
   @ApiPropertyOptional({ enum: SalesChannel }) @IsOptional() @IsEnum(SalesChannel) salesChannel?: SalesChannel;
   @ApiPropertyOptional({ enum: FlightTicketStatus }) @IsOptional() @IsEnum(FlightTicketStatus) ticketStatus?: FlightTicketStatus;
+  @ApiPropertyOptional({ enum: ORDER_LIST_BUCKETS }) @IsOptional() @IsIn(ORDER_LIST_BUCKETS, { message: 'Bộ lọc danh sách đơn không hợp lệ' }) bucket?: OrderListBucket;
 
   take?: number;
 }
