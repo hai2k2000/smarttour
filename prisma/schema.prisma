@@ -789,6 +789,7 @@ model Order {
   operationVouchers OperationVoucher[]
   allotmentLocks    SupplierAllotmentAllocation[]
   guideSchedules    GuideSchedule[]
+  vehicleSchedules  VehicleSchedule[]
   operationForms    OperationForm[]
   paymentInstallments OrderPaymentInstallment[]
   feedbacks          OrderFeedback[]
@@ -3075,4 +3076,68 @@ model UserNotification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt, createdAt])
+}
+
+enum VehicleScheduleStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+/// Company fleet (own or long-term rented cars) for the vehicle schedule.
+model Vehicle {
+  id                 String            @id @default(uuid())
+  plateNumber        String            @unique
+  name               String?
+  vehicleType        String?
+  seats              Int
+  /// OWNED or RENTED
+  ownership          String            @default("OWNED")
+  ownerName          String?
+  driverName         String?
+  driverPhone        String?
+  registrationExpiry DateTime?
+  insuranceExpiry    DateTime?
+  isActive           Boolean           @default(true)
+  note               String?
+  schedules          VehicleSchedule[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([isActive])
+}
+
+/// A car request (PENDING) that an approver assigns to a vehicle (APPROVED) after a clash check.
+model VehicleSchedule {
+  id            String                @id @default(uuid())
+  vehicleId     String?
+  vehicle       Vehicle?              @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  orderId       String?
+  order         Order?                @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  title         String
+  route         String?
+  pickupPlace   String?
+  startAt       DateTime
+  endAt         DateTime
+  passengers    Int?
+  driverName    String?
+  driverPhone   String?
+  revenue       Decimal               @default(0)
+  cost          Decimal               @default(0)
+  status        VehicleScheduleStatus @default(PENDING)
+  requestedById String?
+  requestedBy   String?
+  approvedById  String?
+  approvedBy    String?
+  approvedAt    DateTime?
+  rejectReason  String?
+  note          String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([vehicleId, startAt, endAt])
+  @@index([status, startAt])
+  @@index([orderId])
 }

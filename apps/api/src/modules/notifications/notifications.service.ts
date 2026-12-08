@@ -3,6 +3,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { branchDepartmentScopeWhere, RequestUser, userPermissions } from '../auth/data-scope';
 import { GUIDE_DOCUMENT_ALERT_DAYS } from '../tour-guides/tour-guides.service';
+import { VEHICLE_EXPIRY_ALERT_DAYS } from '../vehicles/vehicle-rules';
 import { groupFlightUrgency, NotificationAlert } from './notification-alerts';
 
 type Db = Prisma.TransactionClient | PrismaClient;
@@ -109,6 +110,17 @@ export class NotificationsService {
         },
       });
       if (count) alerts.push({ key: 'guide-documents', label: `HDV có thẻ / hộ chiếu hết hạn trong ${GUIDE_DOCUMENT_ALERT_DAYS} ngày`, count, href: '/tour-guides', tone: 'info' });
+    }
+    if (has('vehicle.approve')) {
+      const count = await this.prisma.vehicleSchedule.count({ where: { status: 'PENDING' } });
+      if (count) alerts.push({ key: 'vehicle-requests', label: 'Yêu cầu xe chờ duyệt', count, href: '/vehicles?tab=pending', tone: 'warning' });
+    }
+    if (has('vehicle.manage')) {
+      const limit = new Date(now.getTime() + VEHICLE_EXPIRY_ALERT_DAYS * 24 * 60 * 60 * 1000);
+      const count = await this.prisma.vehicle.count({
+        where: { isActive: true, OR: [{ registrationExpiry: { lte: limit } }, { insuranceExpiry: { lte: limit } }] },
+      });
+      if (count) alerts.push({ key: 'vehicle-documents', label: `Xe hết hạn đăng kiểm / bảo hiểm trong ${VEHICLE_EXPIRY_ALERT_DAYS} ngày`, count, href: '/vehicles?tab=fleet', tone: 'info' });
     }
     return alerts;
   }

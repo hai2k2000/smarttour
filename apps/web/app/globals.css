@@ -2671,3 +2671,40 @@ label { min-width: 0; }
 .orderSurveyLink p { margin: 0; }
 .orderSurveyActions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .orderSurveyActions input { flex: 1 1 320px; min-width: 0; }
+
+/* Vehicles (kho xe, lịch điều xe) */
+.vehiclePage .sectionHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.vehiclePage .sectionHeader h2 { margin: 0; }
+.vehicleForm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; padding: 12px; margin-bottom: 14px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+.vehicleForm label { display: grid; gap: 4px; font-size: 13px; }
+.vehicleForm .wide { grid-column: span 2; }
+.vehicleForm .hotelFormActions { grid-column: 1 / -1; justify-content: flex-end; }
+.vehicleApprove { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vehicleApprove select { grid-column: 1 / -1; }
+.vehicleApprove input, .vehicleApprove select { min-width: 0; }
+.vehicleStatusChip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #1e293b; }
+.vehicleTripChip { display: block; padding: 2px 4px; margin-bottom: 2px; border-radius: 4px; font-size: 12px; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.vehicleSubheading { margin: 18px 0 8px; font-size: 15px; }
+.vehicleBar { display: inline-block; width: 70px; height: 6px; margin-right: 6px; border-radius: 3px; background: #e2e8f0; overflow: hidden; vertical-align: middle; }
+.vehicleBar i { display: block; height: 100%; background: #2563eb; }
+.vehicleMonth { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+@media (max-width: 1100px) { .vehicleForm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vehiclePage td > span { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
+.vehiclePage td > span.vehicleTripChip, .vehiclePage td > span.vehicleStatusChip { color: #1e293b; }
+.vehiclePage td > span.vehicleStatusChip { display: inline-block; }
+.vehicleCalendar td > strong { white-space: nowrap; }
+.vehiclePage .fitTable { table-layout: auto; }
+.vehicleActions { display: flex; flex-wrap: wrap; gap: 4px; }
+.vehicleActions button { padding: 4px 8px; font-size: 12px; }
+.vehicleApprove { width: 250px; }
+.vehicleApprove input, .vehicleApprove select, .vehicleApprove button { padding: 5px 7px; font-size: 12px; min-height: 0; }
+.vehicleApprove button { justify-content: center; white-space: nowrap; }
+.vehiclePendingTable td:nth-child(2) { white-space: nowrap; }
+.vehiclePage .fitTable { min-width: 0; width: 100%; }
+.vehiclePage .fitTable.vehicleCalendar { min-width: 1100px; }
+.vehiclePage .fitTable td { min-width: 0; }
+.vehiclePage .fitTable td:last-child { width: auto; min-width: 0; text-align: left; }
+.vehiclePage .fitTable.vehicleCalendar { table-layout: fixed; }
+.vehicleCalendar th:first-child { width: 170px; }
+.vehicleCalendar .vehicleTripChip { max-width: 100%; }
+.vehiclePage .vehicleStatusChip { white-space: nowrap; }

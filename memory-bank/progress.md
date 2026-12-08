@@ -3473,3 +3473,4 @@
 - 2026-12-05 Task 15: commission rules API and contract test added; API lint passed.
 
 - 2026-12-05 KPI contract implementation added; Prisma validate (with local DATABASE_URL placeholder), generate, API lint, KPI contract, and report contracts pass; no database migration run.
+- 2026-12-10 Vehicle management: fleet, car requests with approval and clash/seat checks, 14-day dispatch grid, monthly vehicle report, bell alerts. Contract `scripts/test-vehicle-management-contract.js`.

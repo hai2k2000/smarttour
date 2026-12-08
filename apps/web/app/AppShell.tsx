@@ -169,6 +169,7 @@ const groups = [
     title: 'Quản lý xe',
     icon: Route,
     items: [
+      { label: 'Kho xe và lịch điều xe', href: '/vehicles', icon: Route },
       { label: 'Nhà cung cấp vận chuyển', href: '/suppliers/transport', icon: Route },
       { label: 'Nhà xe tuyến cố định', href: '/suppliers/bus', icon: Route },
       { label: 'Tàu thuyền / đường thủy', href: '/suppliers/water', icon: Landmark },
