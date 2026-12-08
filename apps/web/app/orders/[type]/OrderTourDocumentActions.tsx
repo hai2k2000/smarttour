@@ -1,0 +1,105 @@
+'use client';
+
+import { Download, Printer } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { authFetch, authHeaders } from '../../authFetch';
+import { usePermissions } from '../../usePermissions';
+import type { OrderRouteType } from '../order-config';
+import {
+  downloadOrderTourDocument,
+  ORDER_TOUR_DOCUMENT_KINDS,
+  type OrderTourDocumentKind,
+  type OrderTourDocumentsModel,
+  printOrderTourDocument,
+} from './order-tour-documents';
+
+type Props = {
+  type: OrderRouteType;
+  orderId: string | null;
+  disabled: boolean;
+  onMessage(message: string): void;
+};
+
+function browserApiBase() {
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || '';
+  if (typeof window === 'undefined') return apiBase;
+  if (apiBase.includes('smarttour-api-1')) return `http://${window.location.hostname}:4000`;
+  return apiBase;
+}
+
+async function responseMessage(response: Response) {
+  const data: unknown = await response.json().catch(() => null);
+  const message = data && typeof data === 'object' && 'message' in data ? (data as { message?: unknown }).message : null;
+  if (typeof message === 'string' && message.trim()) return message;
+  if (Array.isArray(message)) return message.filter((item) => typeof item === 'string').join(', ');
+  return response.statusText || `HTTP ${response.status}`;
+}
+
+/** Tour paperwork (lệnh điều tour, quyết toán, danh sách thành viên, bàn giao) for a saved order. */
+export default function OrderTourDocumentActions({ type, orderId, disabled, onMessage }: Props) {
+  const { can, permissionsReady } = usePermissions();
+  const [kind, setKind] = useState<OrderTourDocumentKind>('tour-order');
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+
+  if (!permissionsReady || !orderId || !can('order.view') || !can('order.export')) return null;
+
+  async function fetchModel() {
+    const response = await authFetch(`${browserApiBase()}/api/orders/${type}/${orderId}/tour-documents`, { cache: 'no-store', headers: authHeaders() });
+    if (!response.ok) throw new Error(`Không tải được chứng từ: ${await responseMessage(response)}`);
+    return response.json() as Promise<OrderTourDocumentsModel>;
+  }
+
+  const label = ORDER_TOUR_DOCUMENT_KINDS.find((entry) => entry.kind === kind)?.label ?? 'Chứng từ';
+
+  async function run(mode: 'word' | 'print') {
+    if (disabled || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    let popup: Window | null = null;
+    try {
+      if (mode === 'print') {
+        popup = window.open('', '_blank');
+        if (!popup) {
+          onMessage('Không mở được cửa sổ In / PDF. Cho phép cửa sổ bật lên cho trang này rồi thử lại.');
+          return;
+        }
+        popup.opener = null;
+        popup.document.write('<!doctype html><html lang="vi"><body><p>Đang tải dữ liệu đã lưu...</p></body></html>');
+      }
+      const model = await fetchModel();
+      if (popup) {
+        printOrderTourDocument(popup, model, kind);
+        onMessage(`Đã mở bản In / PDF: ${label}.`);
+      } else {
+        downloadOrderTourDocument(model, kind);
+        onMessage(`Đã tải ${label} (.doc).`);
+      }
+    } catch (error) {
+      try {
+        popup?.close();
+      } catch {
+        // popup may already be closed
+      }
+      onMessage(error instanceof Error && error.message ? error.message : 'Không xuất được chứng từ.');
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  const off = disabled || busy;
+  return (
+    <span className="orderTourDocuments">
+      <select aria-label="Chọn chứng từ tour" value={kind} disabled={off} onChange={(event) => setKind(event.target.value as OrderTourDocumentKind)}>
+        {ORDER_TOUR_DOCUMENT_KINDS.map((entry) => <option key={entry.kind} value={entry.kind}>{entry.label}</option>)}
+      </select>
+      <button type="button" className="secondaryButton" disabled={off} onClick={() => run('word')} title={`Tải ${label} dạng Word`}>
+        <Download size={17} /> Word
+      </button>
+      <button type="button" className="secondaryButton" disabled={off} onClick={() => run('print')} title={`In ${label}`}>
+        <Printer size={17} /> In
+      </button>
+    </span>
+  );
+}

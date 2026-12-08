@@ -28,6 +28,12 @@ export class OrdersController {
     return this.ordersService.document(type, id, request.user);
   }
 
+  @Get(':type/:id/tour-documents')
+  @RequirePermissions('order.view', 'order.export')
+  tourDocuments(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.tourDocuments(type, id, request.user);
+  }
+
   @Get(':type/:id')
   @RequirePermissions('order.view')
   detail(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {

@@ -1,5 +1,7 @@
 # Progress
 
+- Tour documents candidate (2026-12-08): contract `scripts/test-orders-tour-documents-contract.js` renders all 7 layouts (escaping, supplier paid/remaining, margin, short list hides ID numbers). API/web typecheck and web build pass. Not checked against a live database yet. No migration.
+
 - Finance report numbers candidate (2026-12-06): contract `scripts/test-finance-report-numbers-contract.js`; local API check: approve 3M receipt then cancel -> summary paid back to previous value and paid cost unchanged (was +3M), per-order row 0, type=FIT_TOUR filter keeps receipt cashflow, cancelled order drops out of revenue. Route permission audit passes.
 
 - Order/payment flow batch 3 candidate (2026-12-06): contract `scripts/test-order-flow-batch3-contract.js`; local API check: installment PAID -> receipt rejected -> WAITING; re-paid creates a new receipt; approve then cancel -> WAITING and order paid back to 0; draft receipt delete -> WAITING. Multi-order supplier payment and deleted-link filters covered by contract only. No migration.

@@ -10,6 +10,7 @@ import { OrderChildrenSyncService } from './order-children-sync';
 import { OrderCustomerSnapshotService } from './order-customer-snapshot';
 import { assertSeatCapacity, mergeOrderDateInput, mergeOrderTotalsInput, NEW_ORDER_STATUSES, orderStatusForAllotment, ScopedOrderDto, shouldResyncHotelAllotments, toOrderCopyDto, toOrderData, validateOrderDates } from './order-data-mapper';
 import { getHotelBookingOrderDocument } from './order-document';
+import { getOrderTourDocuments } from './order-tour-documents';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
 import { assertHotelOrderSupplierServiceLinks } from './order-supplier-service-links';
@@ -131,6 +132,10 @@ export class OrdersService {
   document(typePath: string, id: string, user?: RequestUser) {
     const type = this.resolveType(typePath);
     return getHotelBookingOrderDocument(this.prisma, type, id, user);
+  }
+
+  tourDocuments(typePath: string, id: string, user?: RequestUser) {
+    return getOrderTourDocuments(this.prisma, this.resolveType(typePath), id, user);
   }
 
   async detail(typePath: string, id: string, user?: RequestUser) {
