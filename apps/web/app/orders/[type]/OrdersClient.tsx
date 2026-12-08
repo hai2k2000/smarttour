@@ -1,4 +1,5 @@
 ﻿'use client';
+import MemberIdScanner from './MemberIdScanner';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
@@ -797,6 +798,13 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
               <Rows title="Phòng đặt / phần chi" name="operationItems" register={register} setValue={setValue} fieldArray={arrays.operationItems} emptyRow={emptyOperation} rows={values.operationItems} hotelSuppliers={hotelSuppliers} hotelServices={hotelServices} orderStartDate={values.startDate} columns={[['supplierId','Khách sạn','supplier'],['serviceId','Loại phòng','hotelService'],['bookingCode','Mã booking'],['serviceDate','Ngày sử dụng','date'],['quantity','Số lượng','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['status','Trạng thái','status'],['note','Ghi chú']]} />
             </> : null}
             {!isHotelBooking && activeStep === 1 ? <Rows title="Lịch trình" name="itineraries" register={register} fieldArray={arrays.itineraries} emptyRow={{ id: '', dayNo: 1, title: '', content: '', period: '', destination: '', meals: '', hotel: '', restaurant: '', services: '', note: '' }} columns={[['dayNo','Ngày','number'],['title','Tiêu đề'],['content','Nội dung','textarea'],['destination','Điểm đến'],['meals','Bữa ăn'],['hotel','Khách sạn'],['restaurant','Nhà hàng'],['note','Ghi chú']]} /> : null}
+            {showMembers ? <MemberIdScanner onAdd={(scanned) => {
+              const current = getValues('members') || [];
+              const blank = current.length === 1 && !hasAnyText(current[0], ['fullName', 'phone', 'email', 'identityNumber']);
+              const rows = scanned.map((member) => ({ ...emptyMember, fullName: member.fullName, identityNumber: member.identityNumber, birthday: member.birthday, gender: member.gender, issuedDate: member.issuedDate, nationality: member.nationality, note: member.note }));
+              if (blank) arrays.members.replace(rows);
+              else arrays.members.append(rows);
+            }} /> : null}
             {showMembers ? <Rows title="Thành viên / hành khách" name="members" register={register} fieldArray={arrays.members} emptyRow={emptyMember} columns={[['fullName','Họ tên'],['gender','Giới tính'],['birthday','Ngày sinh','date'],['phone','Số điện thoại'],['email','Email'],['identityNumber','CCCD / hộ chiếu'],['nationality','Quốc tịch'],['passengerType','Loại khách','passengerType'],...(isFlightOrder ? [['ticketNumber','Số vé'] as RowColumn] : []),...(isFitTour && holdOrder?.holdGroups?.length ? [['holdGroupId','Nhóm','holdGroup'] as RowColumn] : [])]} /> : null}
             {!isHotelBooking && activeStep === 2 ? <>
               <p className="muted orderBudgetHint">Dự trù chỉ để tham khảo khi tính giá, không cộng vào doanh thu, chi phí hay công nợ. Số chính thức nằm ở bước Điều hành dịch vụ.</p>

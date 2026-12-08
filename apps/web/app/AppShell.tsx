@@ -236,6 +236,8 @@ const groups = [
     items: [
       { label: 'Dự án tour mẫu', href: '/tour-programs', icon: BookOpen },
       { label: 'Công việc điều hành', href: '/operations', icon: ClipboardCheck },
+      // Internal tasks/projects live in DiDi Work (separate app); link instead of duplicating it here.
+      { label: 'DiDi Work (việc nội bộ)', href: 'https://admin.diditravel.net', icon: BriefcaseBusiness },
     ],
   },
   {

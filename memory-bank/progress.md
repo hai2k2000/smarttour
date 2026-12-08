@@ -3474,3 +3474,4 @@
 
 - 2026-12-05 KPI contract implementation added; Prisma validate (with local DATABASE_URL placeholder), generate, API lint, KPI contract, and report contracts pass; no database migration run.
 - 2026-12-10 Vehicle management: fleet, car requests with approval and clash/seat checks, 14-day dispatch grid, monthly vehicle report, bell alerts. Contract `scripts/test-vehicle-management-contract.js`.
+- 2026-12-10 CCCD QR / passport MRZ scan into order members; DiDi Work link for internal tasks. Contract `scripts/test-member-id-scan-contract.js`.
