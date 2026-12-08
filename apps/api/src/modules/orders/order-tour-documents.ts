@@ -10,7 +10,8 @@ import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
  * All layouts are rendered on the web side from this one persisted snapshot.
  */
 
-const supplierSelect = { id: true, supplierCode: true, name: true } satisfies Prisma.SupplierSelect;
+// Contact fields let a booking request be emailed to the supplier; no tax, bank or pricing-policy fields.
+const supplierSelect = { id: true, supplierCode: true, name: true, contactPerson: true, phone: true, email: true } satisfies Prisma.SupplierSelect;
 const serviceSelect = { id: true, sku: true, serviceName: true } satisfies Prisma.SupplierServiceSelect;
 
 export async function getOrderTourDocuments(prisma: PrismaService, type: OrderType, id: string, user?: RequestUser) {

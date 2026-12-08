@@ -62,7 +62,7 @@ const model = {
   handoverItems: [{ id: 'h1', itemName: 'Cờ đoàn', quantity: 1, note: null }],
   salesItems: [{ id: 's1', serviceType: 'Tour', description: 'Giá tour', quantity: 3, serviceCount: 1, unitPrice: 3333333, vat: 0, amount: 10000000, note: null }],
   operationItems: [
-    { id: 'c1', serviceType: 'Xe', serviceName: null, bookingCode: 'BK1', serviceDate: '2026-12-11T00:00:00.000Z', quantity: 1, netPrice: 4000000, vat: 0, amount: 4000000, status: 'CONFIRMED', note: null, supplier: { id: 'sup1', supplierCode: 'X1', name: 'Nhà xe 1' } },
+    { id: 'c1', serviceType: 'Xe', serviceName: null, bookingCode: 'BK1', serviceDate: '2026-12-11T00:00:00.000Z', quantity: 1, netPrice: 4000000, vat: 0, amount: 4000000, status: 'CONFIRMED', note: null, supplier: { id: 'sup1', supplierCode: 'X1', name: 'Nhà xe 1', contactPerson: 'Anh Xe', phone: '0988', email: 'xe@example.test' } },
     { id: 'c2', serviceType: 'Khách sạn', serviceName: 'Phòng đôi', bookingCode: null, serviceDate: null, quantity: 2, netPrice: 1500000, vat: 0, amount: 3000000, status: 'WAITING', note: null, supplier: { id: 'sup2', supplierCode: null, name: 'KS X' } },
   ],
   supplierPaid: { sup1: 2000000 },
@@ -71,9 +71,16 @@ const model = {
   members: [{ id: 'm1', fullName: 'Nguyễn Văn A', gender: 'Nam', birthday: '1990-01-02T00:00:00.000Z', phone: '0901', identityNumber: '0123', nationality: 'VN', passengerType: 'ADULT', note: null }],
 };
 
-expect(ORDER_TOUR_DOCUMENT_KINDS.length === 10, 'expected 10 document kinds');
-expect(orderTourDocumentKinds('landtours').length === 8, 'non-FIT orders must not offer hold group documents');
+expect(ORDER_TOUR_DOCUMENT_KINDS.length === 11, 'expected 11 document kinds');
+expect(orderTourDocumentKinds('landtours').length === 9, 'non-FIT orders must not offer hold group documents');
 expect(orderTourDocumentKinds('fit-tours').some((entry) => entry.kind === 'hold-confirmation'), 'FIT orders must offer hold confirmation');
+const booking = orderTourDocumentHtml(model, 'supplier-booking', { supplierId: 'sup1' });
+expect(booking.includes('ĐỀ NGHỊ ĐẶT DỊCH VỤ') && booking.includes('Nhà xe 1') && booking.includes('BK1'), 'supplier booking must show that supplier and its lines');
+expect(!booking.includes('Phòng đôi') && !booking.includes('KS X</strong>'), 'supplier booking for one supplier must not show other suppliers lines');
+expect(!booking.includes('Tổng thu') && !booking.includes('Lợi nhuận') && !booking.includes('10.000.000'), 'supplier booking must not show revenue or profit');
+expect(orderTourDocumentHtml(model, 'supplier-booking').includes('pageBreak'), 'booking without a supplier picks every supplier, one page each');
+expect(orderTourDocumentFileName(model, 'supplier-booking', { supplierId: 'sup1' }).endsWith('-dat-dich-vu-X1.doc'), 'booking file name carries the supplier code');
+expect(read('apps/api/src/modules/orders/order-emails.ts').includes("'supplier-booking',"), 'supplier booking must be emailable');
 const paymentRequest = orderTourDocumentHtml(model, 'payment-request');
 expect(paymentRequest.includes('ĐỀ NGHỊ THANH TOÁN') && paymentRequest.includes('Số tiền đề nghị thanh toán') && paymentRequest.includes('6.000.000'), 'payment request must show the amount due');
 expect(paymentRequest.includes('PT-01') && paymentRequest.includes('Chuyển khoản'), 'payment request must list approved receipts');

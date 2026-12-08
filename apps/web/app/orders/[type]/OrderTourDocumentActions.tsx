@@ -8,6 +8,7 @@ import type { OrderRouteType } from '../order-config';
 import OrderEmailDialog from './OrderEmailDialog';
 import {
   downloadOrderTourDocument,
+  orderSuppliers,
   orderTourDocumentKinds,
   type OrderTourDocumentKind,
   type OrderTourDocumentsModel,
@@ -42,6 +43,8 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
   const [kind, setKind] = useState<OrderTourDocumentKind>('tour-order');
   const [busy, setBusy] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string }> | null>(null);
+  const [supplierId, setSupplierId] = useState('');
   const inFlight = useRef(false);
 
   if (!permissionsReady || !orderId || !can('order.view') || !can('order.export')) return null;
@@ -51,6 +54,21 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
     if (!response.ok) throw new Error(`Không tải được chứng từ: ${await responseMessage(response)}`);
     return response.json() as Promise<OrderTourDocumentsModel>;
   }
+
+  // The supplier booking request is per supplier: load the suppliers on this order when it is picked.
+  async function chooseKind(next: OrderTourDocumentKind) {
+    setKind(next);
+    if (next !== 'supplier-booking' || suppliers) return;
+    try {
+      const list = orderSuppliers(await fetchModel()).map((entry) => ({ id: entry.id, name: entry.name }));
+      setSuppliers(list);
+      setSupplierId(list[0]?.id ?? '');
+      if (!list.length) onMessage('Đơn chưa có dịch vụ gắn nhà cung cấp ở phần Điều hành dịch vụ.');
+    } catch (error) {
+      onMessage(error instanceof Error ? error.message : 'Không tải được danh sách nhà cung cấp của đơn.');
+    }
+  }
+  const options = kind === 'supplier-booking' && supplierId ? { supplierId } : {};
 
   const kinds = orderTourDocumentKinds(type);
   const label = kinds.find((entry) => entry.kind === kind)?.label ?? 'Chứng từ';
@@ -72,10 +90,10 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
       }
       const model = await fetchModel();
       if (popup) {
-        printOrderTourDocument(popup, model, kind);
+        printOrderTourDocument(popup, model, kind, options);
         onMessage(`Đã mở bản In / PDF: ${label}.`);
       } else {
-        downloadOrderTourDocument(model, kind);
+        downloadOrderTourDocument(model, kind, options);
         onMessage(`Đã tải ${label} (.doc).`);
       }
     } catch (error) {
@@ -94,9 +112,14 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
   const off = disabled || busy;
   return (
     <span className="orderTourDocuments">
-      <select aria-label="Chọn chứng từ tour" value={kind} disabled={off} onChange={(event) => setKind(event.target.value as OrderTourDocumentKind)}>
+      <select aria-label="Chọn chứng từ tour" value={kind} disabled={off} onChange={(event) => void chooseKind(event.target.value as OrderTourDocumentKind)}>
         {kinds.map((entry) => <option key={entry.kind} value={entry.kind}>{entry.label}</option>)}
       </select>
+      {kind === 'supplier-booking' && suppliers?.length ? (
+        <select aria-label="Chọn nhà cung cấp" value={supplierId} disabled={off} onChange={(event) => setSupplierId(event.target.value)}>
+          {suppliers.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+        </select>
+      ) : null}
       <button type="button" className="secondaryButton" disabled={off} onClick={() => run('word')} title={`Tải ${label} dạng Word`}>
         <Download size={17} /> Word
       </button>
@@ -106,7 +129,7 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
       <button type="button" className="secondaryButton" disabled={off} onClick={() => setEmailing(true)} title={`Gửi ${label} qua email`}>
         <Mail size={17} /> Email
       </button>
-      {emailing ? <OrderEmailDialog apiBase={browserApiBase()} typePath={type} orderId={orderId} kind={kind} label={label} onClose={() => setEmailing(false)} onSent={onMessage} /> : null}
+      {emailing ? <OrderEmailDialog apiBase={browserApiBase()} typePath={type} orderId={orderId} kind={kind} label={label} supplierId={options.supplierId} onClose={() => setEmailing(false)} onSent={onMessage} /> : null}
     </span>
   );
 }

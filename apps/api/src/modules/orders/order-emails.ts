@@ -9,6 +9,7 @@ import type { SendOrderEmailDto } from './dto/order.dto';
 export const ORDER_EMAIL_DOCUMENT_KINDS = [
   'tour-order',
   'payment-request',
+  'supplier-booking',
   'settlement',
   'settlement-by-supplier',
   'settlement-by-service',

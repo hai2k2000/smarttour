@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import {
+  orderSuppliers,
   orderTourDocumentFileName,
   orderTourDocumentHtml,
   type OrderTourDocumentKind,
@@ -29,6 +30,8 @@ type Props = {
   kind: OrderTourDocumentKind;
   label: string;
   holdGroupId?: string;
+  /** Supplier booking request: which supplier on the order it is for. */
+  supplierId?: string;
   onClose(): void;
   onSent(message: string): void;
 };
@@ -47,7 +50,11 @@ export function splitEmails(value: string) {
 }
 
 /** Recipients suggested for a document: the group contact for a hold confirmation, else the order customer. */
-export function suggestedRecipients(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, holdGroupId?: string) {
+export function suggestedRecipients(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, holdGroupId?: string, supplierId?: string) {
+  if (kind === 'supplier-booking') {
+    const emails = orderSuppliers(model).filter((supplier) => !supplierId || supplier.id === supplierId).map((supplier) => supplier.email).filter((email): email is string => Boolean(email));
+    return Array.from(new Set(emails));
+  }
   if (kind === 'hold-confirmation') {
     const groups = (model.holdGroups ?? []).filter((group) => (holdGroupId ? group.id === holdGroupId : ['HOLDING', 'DEPOSITED', 'CONFIRMED'].includes(group.status)));
     const emails = groups.map((group) => group.contactEmail).filter((email): email is string => Boolean(email));
@@ -59,7 +66,7 @@ export function suggestedRecipients(model: OrderTourDocumentsModel, kind: OrderT
 const dateTime = (value: string) => new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 
 /** Emails one tour document as a Word attachment (rendered from the saved order) and shows the send history. */
-export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, label, holdGroupId, onClose, onSent }: Props) {
+export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, label, holdGroupId, supplierId, onClose, onSent }: Props) {
   const [model, setModel] = useState<OrderTourDocumentsModel | null>(null);
   const [configured, setConfigured] = useState(true);
   const [history, setHistory] = useState<EmailHistoryRow[]>([]);
@@ -87,9 +94,15 @@ export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, lab
         setModel(doc);
         setConfigured(sent.configured);
         setHistory(sent.rows);
-        setTo(suggestedRecipients(doc, kind, holdGroupId).join(', '));
-        setSubject(`${label}${group ? ` nhóm ${group.code}` : ''} - ${doc.order.name} (${doc.order.systemCode})`);
-        setMessage(`Kính gửi Quý khách,\n\nCông ty xin gửi ${label.toLowerCase()} cho tour ${doc.order.name}. Chi tiết trong file đính kèm.\n\nTrân trọng.`);
+        const supplier = supplierId ? orderSuppliers(doc).find((entry) => entry.id === supplierId) : undefined;
+        setTo(suggestedRecipients(doc, kind, holdGroupId, supplierId).join(', '));
+        if (kind === 'supplier-booking') {
+          setSubject(`Đặt dịch vụ - ${doc.order.name} (${doc.order.systemCode})${supplier ? ` - ${supplier.name}` : ''}`);
+          setMessage(`Kính gửi Quý đối tác${supplier ? ` ${supplier.name}` : ''},\n\nCông ty xin đặt các dịch vụ cho tour ${doc.order.name} theo file đính kèm. Nhờ Quý đối tác xác nhận và gửi lại mã booking.\n\nTrân trọng.`);
+        } else {
+          setSubject(`${label}${group ? ` nhóm ${group.code}` : ''} - ${doc.order.name} (${doc.order.systemCode})`);
+          setMessage(`Kính gửi Quý khách,\n\nCông ty xin gửi ${label.toLowerCase()} cho tour ${doc.order.name}. Chi tiết trong file đính kèm.\n\nTrân trọng.`);
+        }
       } catch (caught) {
         if (!cancelled) setError(caught instanceof Error ? caught.message : 'Không tải được chứng từ.');
       } finally {
@@ -99,7 +112,7 @@ export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, lab
     return () => {
       cancelled = true;
     };
-  }, [apiBase, typePath, orderId, kind, label, holdGroupId]);
+  }, [apiBase, typePath, orderId, kind, label, holdGroupId, supplierId]);
 
   async function send() {
     if (!model || busy) return;
@@ -111,7 +124,7 @@ export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, lab
     setBusy(true);
     setError('');
     try {
-      const options = holdGroupId ? { holdGroupId } : {};
+      const options = holdGroupId ? { holdGroupId } : supplierId ? { supplierId } : {};
       const response = await authFetch(`${apiBase}/api/orders/${typePath}/${orderId}/emails`, {
         method: 'POST',
         headers: authJsonHeaders(),

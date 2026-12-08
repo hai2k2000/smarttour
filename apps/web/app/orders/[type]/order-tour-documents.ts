@@ -1,6 +1,6 @@
 import { viStatus } from '../../i18n';
 
-type SupplierLabel = { id: string; supplierCode: string | null; name: string } | null;
+type SupplierLabel = { id: string; supplierCode: string | null; name: string; contactPerson?: string | null; phone?: string | null; email?: string | null } | null;
 
 export type OrderTourDocumentsModel = {
   version: number;
@@ -134,6 +134,7 @@ export type OrderTourHoldGroup = {
 export type OrderTourDocumentKind =
   | 'tour-order'
   | 'payment-request'
+  | 'supplier-booking'
   | 'settlement'
   | 'settlement-by-supplier'
   | 'settlement-by-service'
@@ -146,6 +147,7 @@ export type OrderTourDocumentKind =
 export const ORDER_TOUR_DOCUMENT_KINDS: Array<{ kind: OrderTourDocumentKind; label: string }> = [
   { kind: 'tour-order', label: 'Lệnh điều tour' },
   { kind: 'payment-request', label: 'Đề nghị thanh toán (gửi khách)' },
+  { kind: 'supplier-booking', label: 'Đặt dịch vụ (gửi nhà cung cấp)' },
   { kind: 'settlement', label: 'Quyết toán (mặc định)' },
   { kind: 'settlement-by-supplier', label: 'Quyết toán theo nhà cung cấp' },
   { kind: 'settlement-by-service', label: 'Quyết toán theo dịch vụ' },
@@ -166,6 +168,7 @@ export function orderTourDocumentKinds(type: string) {
 const TITLES: Record<OrderTourDocumentKind, string> = {
   'tour-order': 'LỆNH ĐIỀU TOUR',
   'payment-request': 'ĐỀ NGHỊ THANH TOÁN',
+  'supplier-booking': 'ĐỀ NGHỊ ĐẶT DỊCH VỤ',
   settlement: 'BẢNG QUYẾT TOÁN TOUR',
   'settlement-by-supplier': 'BẢNG QUYẾT TOÁN THEO NHÀ CUNG CẤP',
   'settlement-by-service': 'BẢNG QUYẾT TOÁN THEO DỊCH VỤ',
@@ -179,6 +182,7 @@ const TITLES: Record<OrderTourDocumentKind, string> = {
 const FILE_SUFFIX: Record<OrderTourDocumentKind, string> = {
   'tour-order': 'lenh-dieu-tour',
   'payment-request': 'de-nghi-thanh-toan',
+  'supplier-booking': 'dat-dich-vu',
   settlement: 'quyet-toan',
   'settlement-by-supplier': 'quyet-toan-ncc',
   'settlement-by-service': 'quyet-toan-dich-vu',
@@ -461,6 +465,36 @@ function paymentRequestBody(model: OrderTourDocumentsModel) {
     ${signatures([['Khách hàng', o.customerName], ['Nhân viên bán', o.createdBy]])}`;
 }
 
+/** Suppliers that have service lines on this order, in line order (for the booking request picker). */
+export function orderSuppliers(model: OrderTourDocumentsModel) {
+  const seen = new Map<string, NonNullable<SupplierLabel>>();
+  for (const item of model.operationItems) if (item.supplier && !seen.has(item.supplier.id)) seen.set(item.supplier.id, item.supplier);
+  return [...seen.values()];
+}
+
+/** Booking request to one supplier (đặt dịch vụ): its service lines on this order, the group and who to call. */
+function supplierBookingPage(model: OrderTourDocumentsModel, supplier: NonNullable<SupplierLabel>) {
+  const o = model.order;
+  const c = model.company;
+  const items = model.operationItems.filter((item) => item.supplier?.id === supplier.id);
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  return `<table class="documentBlocks"><tbody><tr>
+      <td><table class="infoTable"><tbody>${info('Kính gửi', supplier.name)}${info('Người liên hệ', supplier.contactPerson)}${info('Điện thoại', supplier.phone)}${info('Email', supplier.email)}</tbody></table></td>
+      <td><table class="infoTable"><tbody>${info('Bên đặt', c?.legalName || c?.name)}${info('Điều hành', o.operatorOwner)}${info('Điện thoại', c?.phone)}${info('Email', c?.email)}</tbody></table></td>
+    </tr></tbody></table>
+    <table class="infoTable"><tbody>${info('Mã đơn / tour', [o.systemCode, o.tourCode].filter(Boolean).join(' / '))}${info('Tên tour', o.name)}${info('Ngày đi - về', `${date(o.startDate)} - ${date(o.endDate)}`)}${info('Số khách', pax(model))}${info('Hướng dẫn viên', model.guides.map((guide) => [guide.guideName, guide.phone].filter(Boolean).join(' ')).filter(Boolean).join(', '))}</tbody></table>
+    <h2>Dịch vụ đề nghị đặt</h2>
+    ${table(['Dịch vụ', 'Ngày sử dụng', 'Số lượng', 'Đơn giá', 'VAT %', 'Thành tiền', 'Mã booking', 'Ghi chú'], items.map((item) => [`<strong>${cell(item.serviceName ?? item.serviceType)}</strong>${item.serviceName && item.serviceType ? `<br><span class="muted">${cell(item.serviceType)}</span>` : ''}`, cell(date(item.serviceDate)), num(qty(item.quantity)), num(money(item.netPrice)), num(qty(item.vat)), num(money(item.amount)), cell(item.bookingCode), cell(item.note)]), ['Tổng cộng', '', '', '', '', num(money(total)), '', ''])}
+    <p>Đề nghị Quý đối tác xác nhận dịch vụ và gửi lại mã booking qua email hoặc điện thoại của bên đặt.</p>
+    ${signatures([['Nhà cung cấp xác nhận', supplier.contactPerson ?? null], ['Điều hành', o.operatorOwner]])}`;
+}
+
+function supplierBookingBody(model: OrderTourDocumentsModel, supplierId?: string) {
+  const suppliers = orderSuppliers(model).filter((supplier) => !supplierId || supplier.id === supplierId);
+  if (!suppliers.length) return `${header(model)}<p class="muted">Đơn chưa có dịch vụ gắn nhà cung cấp.</p>`;
+  return suppliers.map((supplier, index) => `${index ? '<div class="pageBreak"></div>' : ''}${supplierBookingPage(model, supplier)}`).join('');
+}
+
 function holdConfirmationBody(model: OrderTourDocumentsModel, groupId?: string) {
   const groups = activeHoldGroups(model, groupId);
   if (!groups.length) return `${header(model)}<p class="muted">Chưa có nhóm giữ chỗ còn hiệu lực.</p>`;
@@ -519,12 +553,13 @@ const CSS = `
   @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 `;
 
-export type OrderTourDocumentOptions = { holdGroupId?: string };
+export type OrderTourDocumentOptions = { holdGroupId?: string; supplierId?: string };
 
 export function orderTourDocumentHtml(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, options: OrderTourDocumentOptions = {}) {
   let body: string;
   if (kind === 'tour-order') body = tourOrderBody(model);
   else if (kind === 'payment-request') body = paymentRequestBody(model);
+  else if (kind === 'supplier-booking') body = supplierBookingBody(model, options.supplierId);
   else if (kind === 'hold-confirmation') body = holdConfirmationBody(model, options.holdGroupId);
   else if (kind === 'members-by-group') body = membersByGroupBody(model);
   else if (kind === 'members' || kind === 'members-short') body = membersBody(model, kind === 'members-short');
@@ -547,7 +582,9 @@ export function orderTourDocumentFileName(model: OrderTourDocumentsModel, kind: 
     .replace(/[^a-zA-Z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const group = options.holdGroupId ? model.holdGroups?.find((entry) => entry.id === options.holdGroupId)?.code : null;
-  const groupSuffix = group ? `-${group.replace(/[^a-zA-Z0-9_-]+/g, '-')}` : '';
+  const supplier = options.supplierId ? orderSuppliers(model).find((entry) => entry.id === options.supplierId) : null;
+  const supplierTag = supplier ? (supplier.supplierCode || supplier.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') : '';
+  const groupSuffix = group ? `-${group.replace(/[^a-zA-Z0-9_-]+/g, '-')}` : supplierTag ? `-${supplierTag}` : '';
   return `${base || 'don-hang'}-${FILE_SUFFIX[kind]}${groupSuffix}.doc`;
 }
 
