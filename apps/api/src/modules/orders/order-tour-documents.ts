@@ -113,6 +113,11 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
         },
         orderBy: { code: 'asc' },
       },
+      financeReceipts: {
+        // Approved customer receipts, for the payment request (đề nghị thanh toán). Reversals are skipped like payments below.
+        where: { receipt: { deletedAt: null, approvalStatus: FinanceApprovalStatus.APPROVED, reversalOfId: null } },
+        select: { amount: true, receipt: { select: { receiptCode: true, paymentDate: true, transferDate: true, documentDate: true, paymentMethod: true } } },
+      },
       financePayments: {
         // Reversal rows of cancelled payments are APPROVED too; skip them so a cancelled payment nets to zero.
         where: { deletedAt: null, approvalStatus: FinanceApprovalStatus.APPROVED, reversalOfId: null },
@@ -122,6 +127,10 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
   });
 
   if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
+  const company = await prisma.companySetting.findUnique({
+    where: { id: 'default' },
+    select: { name: true, legalName: true, address: true, phone: true, email: true, website: true, taxCode: true, bankAccount: true },
+  });
 
   const paidBySupplier = new Map<string, number>();
   for (const payment of order.financePayments) {
@@ -204,6 +213,15 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
     })),
     operationItems,
     supplierPaid: Object.fromEntries(paidBySupplier),
+    company: company ?? null,
+    receipts: order.financeReceipts
+      .map((line) => ({
+        code: line.receipt.receiptCode,
+        date: iso(line.receipt.paymentDate ?? line.receipt.transferDate ?? line.receipt.documentDate),
+        method: line.receipt.paymentMethod,
+        amount: number(line.amount),
+      }))
+      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')),
     members: order.members.map((row) => ({
       id: row.id,
       fullName: row.fullName,

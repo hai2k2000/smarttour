@@ -8,6 +8,7 @@ import type { SendOrderEmailDto } from './dto/order.dto';
 /** Order paperwork that can be emailed; the web renders the document and sends it as a Word attachment. */
 export const ORDER_EMAIL_DOCUMENT_KINDS = [
   'tour-order',
+  'payment-request',
   'settlement',
   'settlement-by-supplier',
   'settlement-by-service',

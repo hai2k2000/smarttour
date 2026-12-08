@@ -23,8 +23,11 @@ expect(controller.slice(route, route + 200).includes("@RequirePermissions('order
 expect(helper.includes('branchDepartmentScopeWhere'), 'lookup must keep branch/department data scope');
 expect(helper.includes('deletedAt: null'), 'lookup must skip soft-deleted orders');
 expect(helper.includes('approvalStatus: FinanceApprovalStatus.APPROVED'), 'supplier paid totals must only count approved payments');
+// Supplier rows only carry id/code/name; the company block (our own tax code, bank account) is fine for customer documents.
+const supplierSelectLine = helper.split('\n').find((line) => line.startsWith('const supplierSelect')) || '';
+const helperWithoutCompany = helper.replace(/const company = await prisma\.companySetting[\s\S]*?\}\);/, '');
 for (const field of ['taxCode', 'bankAccountNumber', 'bankAccountName', 'pricePolicy', 'debtNote']) {
-  expect(!helper.includes(field), `helper must not expose supplier field ${field}`);
+  expect(!supplierSelectLine.includes(field) && !helperWithoutCompany.includes(field), `helper must not expose supplier field ${field}`);
 }
 expect(client.includes('<OrderTourDocumentActions'), 'OrdersClient must render tour document actions');
 expect(actions.includes("can('order.view')") && actions.includes("can('order.export')"), 'actions must check order.view and order.export');
@@ -63,12 +66,20 @@ const model = {
     { id: 'c2', serviceType: 'Khách sạn', serviceName: 'Phòng đôi', bookingCode: null, serviceDate: null, quantity: 2, netPrice: 1500000, vat: 0, amount: 3000000, status: 'WAITING', note: null, supplier: { id: 'sup2', supplierCode: null, name: 'KS X' } },
   ],
   supplierPaid: { sup1: 2000000 },
+  company: { name: 'DiDi', legalName: 'Công ty DiDi', address: 'Hà Nội', phone: '0982', email: 'a@b.vn', website: null, taxCode: '0101', bankAccount: '123 - VCB' },
+  receipts: [{ code: 'PT-01', date: '2026-12-01T00:00:00.000Z', method: 'BANK_TRANSFER', amount: 4000000 }],
   members: [{ id: 'm1', fullName: 'Nguyễn Văn A', gender: 'Nam', birthday: '1990-01-02T00:00:00.000Z', phone: '0901', identityNumber: '0123', nationality: 'VN', passengerType: 'ADULT', note: null }],
 };
 
-expect(ORDER_TOUR_DOCUMENT_KINDS.length === 9, 'expected 9 document kinds');
-expect(orderTourDocumentKinds('landtours').length === 7, 'non-FIT orders must not offer hold group documents');
+expect(ORDER_TOUR_DOCUMENT_KINDS.length === 10, 'expected 10 document kinds');
+expect(orderTourDocumentKinds('landtours').length === 8, 'non-FIT orders must not offer hold group documents');
 expect(orderTourDocumentKinds('fit-tours').some((entry) => entry.kind === 'hold-confirmation'), 'FIT orders must offer hold confirmation');
+const paymentRequest = orderTourDocumentHtml(model, 'payment-request');
+expect(paymentRequest.includes('ĐỀ NGHỊ THANH TOÁN') && paymentRequest.includes('Số tiền đề nghị thanh toán') && paymentRequest.includes('6.000.000'), 'payment request must show the amount due');
+expect(paymentRequest.includes('PT-01') && paymentRequest.includes('Chuyển khoản'), 'payment request must list approved receipts');
+expect(paymentRequest.includes('123 - VCB') && paymentRequest.includes('S2-1226/DTB 01 Khách A'), 'payment request must show bank account and transfer note');
+expect(!paymentRequest.includes('Tổng chi') && !paymentRequest.includes('Lợi nhuận'), 'payment request goes to the customer: no cost or profit');
+expect(read('apps/api/src/modules/orders/order-emails.ts').includes("'payment-request',"), 'payment request must be emailable');
 for (const { kind } of ORDER_TOUR_DOCUMENT_KINDS) {
   const html = orderTourDocumentHtml(model, kind);
   expect(!html.includes('<script>'), `${kind}: order name must be escaped`);

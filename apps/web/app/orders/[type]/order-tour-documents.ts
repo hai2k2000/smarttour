@@ -99,6 +99,10 @@ export type OrderTourDocumentsModel = {
   }>;
   /** FIT orders only: seat hold groups (nhóm giữ chỗ). */
   holdGroups?: OrderTourHoldGroup[];
+  /** Company info from settings, for documents sent to the customer. */
+  company?: { name: string | null; legalName: string | null; address: string | null; phone: string | null; email: string | null; website: string | null; taxCode: string | null; bankAccount: string | null } | null;
+  /** Approved customer receipts for this order. */
+  receipts?: Array<{ code: string; date: string | null; method: string; amount: number }>;
 };
 
 export type OrderTourHoldGroup = {
@@ -129,6 +133,7 @@ export type OrderTourHoldGroup = {
 
 export type OrderTourDocumentKind =
   | 'tour-order'
+  | 'payment-request'
   | 'settlement'
   | 'settlement-by-supplier'
   | 'settlement-by-service'
@@ -140,6 +145,7 @@ export type OrderTourDocumentKind =
 
 export const ORDER_TOUR_DOCUMENT_KINDS: Array<{ kind: OrderTourDocumentKind; label: string }> = [
   { kind: 'tour-order', label: 'Lệnh điều tour' },
+  { kind: 'payment-request', label: 'Đề nghị thanh toán (gửi khách)' },
   { kind: 'settlement', label: 'Quyết toán (mặc định)' },
   { kind: 'settlement-by-supplier', label: 'Quyết toán theo nhà cung cấp' },
   { kind: 'settlement-by-service', label: 'Quyết toán theo dịch vụ' },
@@ -159,6 +165,7 @@ export function orderTourDocumentKinds(type: string) {
 
 const TITLES: Record<OrderTourDocumentKind, string> = {
   'tour-order': 'LỆNH ĐIỀU TOUR',
+  'payment-request': 'ĐỀ NGHỊ THANH TOÁN',
   settlement: 'BẢNG QUYẾT TOÁN TOUR',
   'settlement-by-supplier': 'BẢNG QUYẾT TOÁN THEO NHÀ CUNG CẤP',
   'settlement-by-service': 'BẢNG QUYẾT TOÁN THEO DỊCH VỤ',
@@ -171,6 +178,7 @@ const TITLES: Record<OrderTourDocumentKind, string> = {
 
 const FILE_SUFFIX: Record<OrderTourDocumentKind, string> = {
   'tour-order': 'lenh-dieu-tour',
+  'payment-request': 'de-nghi-thanh-toan',
   settlement: 'quyet-toan',
   'settlement-by-supplier': 'quyet-toan-ncc',
   'settlement-by-service': 'quyet-toan-dich-vu',
@@ -423,6 +431,36 @@ function holdConfirmationPage(model: OrderTourDocumentsModel, group: OrderTourHo
     ${signatures([['Khách hàng / đại lý', group.contactName], ['Nhân viên bán', group.salesOwner ?? o.createdBy]])}`;
 }
 
+const PAYMENT_METHODS: Record<string, string> = { CASH: 'Tiền mặt', BANK_TRANSFER: 'Chuyển khoản', CARD: 'Thẻ', QR: 'QR', OFFSET: 'Cấn trừ', OTHER: 'Khác' };
+
+/** Payment request to the customer (đề nghị thanh toán): what the order costs, what was paid, what is due and where to pay. */
+function paymentRequestBody(model: OrderTourDocumentsModel) {
+  const o = model.order;
+  const s = model.summary;
+  const c = model.company;
+  const companyBlock = c && (c.legalName || c.name)
+    ? `<table class="infoTable"><tbody>${info('Đơn vị', c.legalName || c.name)}${info('Địa chỉ', c.address)}${info('Điện thoại', c.phone)}${info('Email', c.email)}${info('Mã số thuế', c.taxCode)}</tbody></table>`
+    : '';
+  const receipts = model.receipts ?? [];
+  const history = receipts.length
+    ? `<h2>Các lần đã thanh toán</h2>${table(['Phiếu thu', 'Ngày', 'Hình thức', 'Số tiền'], receipts.map((row) => [cell(row.code), cell(date(row.date)), cell(PAYMENT_METHODS[row.method] ?? row.method), num(money(row.amount))]), ['Tổng đã thanh toán', '', '', num(money(s.paidAmount))])}`
+    : '';
+  const transferNote = [o.systemCode, o.customerName].filter(Boolean).join(' ');
+  return `${companyBlock}
+    <p>Kính gửi: <strong>${cell(o.customerName || o.agencyName || 'Quý khách')}</strong>${o.agencyName && o.customerName ? ` (${cell(o.agencyName)})` : ''}</p>
+    <p>Chúng tôi xin gửi đề nghị thanh toán cho dịch vụ dưới đây.</p>
+    ${header(model)}
+    <h2>Chi tiết dịch vụ</h2>
+    ${revenueTable(model)}
+    <h2>Số tiền đề nghị thanh toán</h2>
+    <table class="infoTable totals"><tbody>${info(`Tổng giá trị (${o.currency})`, money(s.totalRevenue))}${info('Đã thanh toán', money(s.paidAmount))}${info('Số tiền đề nghị thanh toán', money(s.remainingRevenue))}${o.startDate ? info('Hạn thanh toán', `Trước ngày khởi hành ${date(o.startDate)}`) : ''}</tbody></table>
+    ${history}
+    <h2>Thông tin chuyển khoản</h2>
+    <table class="infoTable"><tbody>${info('Tài khoản', c?.bankAccount || 'Theo thông tin nhân viên bán gửi')}${info('Đơn vị thụ hưởng', c?.legalName || c?.name)}${info('Nội dung chuyển khoản', transferNote)}</tbody></table>
+    <p class="muted">Quý khách vui lòng ghi đúng nội dung chuyển khoản để chúng tôi đối soát nhanh. Mọi thắc mắc xin liên hệ nhân viên phụ trách${c?.phone ? ` hoặc số ${cell(c.phone)}` : ''}.</p>
+    ${signatures([['Khách hàng', o.customerName], ['Nhân viên bán', o.createdBy]])}`;
+}
+
 function holdConfirmationBody(model: OrderTourDocumentsModel, groupId?: string) {
   const groups = activeHoldGroups(model, groupId);
   if (!groups.length) return `${header(model)}<p class="muted">Chưa có nhóm giữ chỗ còn hiệu lực.</p>`;
@@ -486,6 +524,7 @@ export type OrderTourDocumentOptions = { holdGroupId?: string };
 export function orderTourDocumentHtml(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, options: OrderTourDocumentOptions = {}) {
   let body: string;
   if (kind === 'tour-order') body = tourOrderBody(model);
+  else if (kind === 'payment-request') body = paymentRequestBody(model);
   else if (kind === 'hold-confirmation') body = holdConfirmationBody(model, options.holdGroupId);
   else if (kind === 'members-by-group') body = membersByGroupBody(model);
   else if (kind === 'members' || kind === 'members-short') body = membersBody(model, kind === 'members-short');

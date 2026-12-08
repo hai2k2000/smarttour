@@ -1,5 +1,6 @@
 # Progress
 
+- Customer payment request document (2026-12-09): rendered from a real local order (company block, 30,000,000 due, bank account, transfer note). Tour documents contract renders it and checks no cost/profit leaks; supplier-field check narrowed to the supplier select.
 - Order list status tabs (2026-12-09): local LandTour list showed 11/11/0/0/0/2/2 and the Chưa thu hết tab narrowed the table to 2 rows. Contract `scripts/test-order-list-buckets-contract.js` in CI.
 - Default terms per order type (2026-12-09): saved VN/EN LandTour terms in settings, new LandTour order opened with both rows filled (Playwright). Contract `scripts/test-order-term-templates-contract.js` in CI.
 - Configurable order codes (2026-12-09): local API run (bad patterns refused, LANDTOUR_{DD}_{MM}_{YYYY} gives -2/-3 on repeat, 4 parallel creates got 0001..0004 with no clash, manual code kept, default FIT pattern from departure date) and a form save with a blank code. Contract `scripts/test-order-code-config-contract.js` in CI; required-fields contract no longer expects the code input to be required.
