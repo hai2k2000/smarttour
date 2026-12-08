@@ -1,5 +1,6 @@
 # Progress
 
+- Finance approver (2026-12-08): local Postgres check with 3 test users (named approver only, `*` override, no approver = any approver, invalid approver 400, approverId=me filter, partial PUT keeps amounts). Contract `scripts/test-finance-approver-contract.js` in CI. Migration not yet applied on prod.
 - Tour quote -> order (2026-12-08): local Postgres check (draft 400, bad type 400, convert idempotent, revenue = selling x guests, estimate = quote cost, edit blocked after convert). Contract `scripts/test-tour-quote-convert-contract.js` in CI. Migration not yet applied on prod.
 - Order form TourKit alignment (2026-12-08): verified against a local Postgres (customer link, budget excluded from totalCost, guide schedule create/move/remove with manual slot kept, supplier/service mismatch 400, inactive supplier only on new rows, copy keeps budget). API/web typecheck, web build, orders contracts pass. Migration not yet applied on prod.
 - Tour documents candidate (2026-12-08): contract `scripts/test-orders-tour-documents-contract.js` renders all 7 layouts (escaping, supplier paid/remaining, margin, short list hides ID numbers). API/web typecheck and web build pass. Not checked against a live database yet. No migration.

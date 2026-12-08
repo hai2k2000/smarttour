@@ -93,6 +93,12 @@ export class FinanceQueryDto {
   @IsString()
   assignedStaff?: string;
 
+  @ApiPropertyOptional({ description: 'Approver user id, or "me" for vouchers waiting on the signed-in user' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  approverId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

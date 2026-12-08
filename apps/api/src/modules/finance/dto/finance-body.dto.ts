@@ -34,6 +34,12 @@ class FinanceBodyDto {
   @MaxLength(180)
   follower?: string;
 
+  /** User id of the person who must approve this voucher; empty string clears it. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  approverId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

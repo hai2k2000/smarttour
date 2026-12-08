@@ -9,6 +9,10 @@ type ImportFile = { originalname: string; mimetype: string; size: number; buffer
 export class FinanceReceiptService {
   constructor(private readonly finance: FinanceService) {}
 
+  approvers() {
+    return this.finance.listApprovers('receipt');
+  }
+
   list(query: Record<string, string>, user?: RequestUser) {
     return this.finance.listReceipts(query, user);
   }

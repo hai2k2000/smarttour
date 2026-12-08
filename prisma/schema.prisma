@@ -349,6 +349,8 @@ model User {
   lastLoginAt  DateTime?
   roles        UserRole[]
   sessions     UserSession[]
+  receiptsToApprove FinanceReceipt[] @relation("FinanceReceiptApprover")
+  paymentsToApprove FinancePayment[] @relation("FinancePaymentApprover")
   auditLogs    AuditLog[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -920,6 +922,9 @@ model FinanceReceipt {
   branch            String?
   department        String?
   assignedStaff     String?
+  /// Person who must approve this receipt (TourKit "Người duyệt"). Null: anyone with finance.receipt.approve.
+  approverId        String?
+  approver          User?                  @relation("FinanceReceiptApprover", fields: [approverId], references: [id], onDelete: SetNull)
   approvedBy        String?
   approvedAt        DateTime?
   rejectedBy        String?
@@ -945,6 +950,7 @@ model FinanceReceipt {
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
 
+  @@index([approverId, approvalStatus])
   @@index([approvalStatus])
   @@index([paymentDate])
   @@index([payerPhone])
@@ -1011,6 +1017,9 @@ model FinancePayment {
   branch             String?
   department         String?
   assignedStaff      String?
+  /// Person who must approve this payment (TourKit "Người duyệt"). Null: anyone with finance.payment.approve.
+  approverId         String?
+  approver           User?                  @relation("FinancePaymentApprover", fields: [approverId], references: [id], onDelete: SetNull)
   approvedBy         String?
   approvedAt         DateTime?
   rejectedBy         String?
@@ -1033,6 +1042,7 @@ model FinancePayment {
   createdAt          DateTime               @default(now())
   updatedAt          DateTime               @updatedAt
 
+  @@index([approverId, approvalStatus])
   @@index([approvalStatus])
   @@index([paymentDate])
   @@index([supplierId])
