@@ -370,11 +370,18 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged, onRel
           branch: order.branch || undefined,
           department: order.department || undefined,
           orders: [{ orderId: order.id, orderCode: order.systemCode, tourCode: order.tourCode || undefined, tourName: order.name || undefined, amount, holdGroupId: group.id }],
+          source: 'ORDER',
         }),
       });
       if (!response.ok) throw new Error(await apiError(response));
+      const created = await response.json().catch(() => ({}));
       setReceiptFor(null);
-      setNotice(`Đã tạo phiếu thu nháp cho nhóm ${group.code}. Khi phiếu được duyệt, nhóm tự chuyển sang Đã cọc hoặc Xác nhận.`);
+      if (created?.approvalStatus === 'APPROVED') {
+        setNotice(`Đã tạo và tự động duyệt phiếu thu cho nhóm ${group.code}.`);
+        await onReload?.();
+      } else {
+        setNotice(`Đã tạo phiếu thu nháp cho nhóm ${group.code}. Khi phiếu được duyệt, nhóm tự chuyển sang Đã cọc hoặc Xác nhận.`);
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Không tạo được phiếu thu.');
     } finally {

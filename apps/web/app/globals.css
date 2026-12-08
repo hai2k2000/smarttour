@@ -2630,3 +2630,7 @@ label { min-width: 0; }
 .groupFlightDue-overdue { background: #fee2e2; color: #991b1b; }
 @media (max-width: 900px) { .groupFlightSteps { grid-template-columns: 1fr; } }
 .compactListTableWrap > table.compactListTable td > span.groupFlightDue { display: inline-block; white-space: normal; overflow: visible; line-height: 1.35; }
+.settingsCheckbox { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; cursor: pointer; }
+.settingsCheckbox input { width: auto; margin-top: 3px; }
+.settingsCheckbox span { display: grid; gap: 4px; font-weight: 600; }
+.settingsCheckbox small { font-weight: 400; color: #64748b; }

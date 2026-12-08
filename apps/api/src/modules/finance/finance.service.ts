@@ -1,5 +1,5 @@
 import { assertReceiptHoldGroups, syncHoldGroupPayments } from '../orders/order-hold-groups';
-import { assertFinanceApprover, FinanceApproverKind, listFinanceApprovers, resolveFinanceApprover, withApproverQuery } from './finance-approver';
+import { assertFinanceApprover, FinanceApproverKind, listFinanceApprovers, resolveFinanceApprover, shouldAutoApproveOrderReceipt, withApproverQuery } from './finance-approver';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceApprovalStatus, FinanceCashflowEntryType, FinanceInvoiceStatus, OrderCostStatus, OrderPaymentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -192,6 +192,8 @@ export class FinanceService {
   }
 
   async createReceipt(dto: AnyRecord, user?: RequestUser) {
+    // The order screen marks receipts it creates; only those can be auto-approved (TourKit: tự động duyệt phiếu sinh từ đơn).
+    const fromOrder = dto?.source === 'ORDER';
     dto = applyWriteDataScope(this.financeWriteInput(dto), user);
     const actor = this.actor(user);
     return this.prisma.$transaction(async (tx) => {
@@ -204,6 +206,9 @@ export class FinanceService {
       const approverId = await resolveFinanceApprover(tx, 'receipt', dto.approverId);
       const receipt = await tx.financeReceipt.create({ data: { ...this.receiptData({ ...dto, receiptCode, tourId }), approverId, approvalStatus: 'DRAFT', createdBy: actor, orders: { create: orders } }, include: { orders: true } });
       await this.audit(tx, 'CREATE', 'FinanceReceipt', receipt.id, dto, user);
+      if (await shouldAutoApproveOrderReceipt(tx, { fromOrder, approverId, orders })) {
+        return this.approveReceiptWithin(tx, receipt.id, `${actor} (tự động duyệt)`, user, 'Tự động duyệt phiếu thu sinh từ đơn hàng', true);
+      }
       return receipt;
     });
   }
@@ -246,32 +251,35 @@ export class FinanceService {
 
   async approveReceipt(id: string, dto: AnyRecord, user?: RequestUser) {
     const actor = this.actor(user);
-    return this.prisma.$transaction(async (tx) => {
-      await lockFinanceReceipt(tx, id);
-      const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), include: { orders: true } });
-      if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
-      assertCanApproveFinanceEntity(current, 'Phiếu thu');
-      assertFinanceApprover(current, user, 'Phiếu thu');
-      this.assertReceiptOrderAllocation(this.decimal(current.receiptAmount), current.orders);
-      await assertReceiptOrderLinks(tx, { customerId: current.customerId, orders: current.orders }, user);
-      const receipt = await tx.financeReceipt.update({
-        where: { id },
-        data: { approvalStatus: 'APPROVED', approvedBy: actor, approvedAt: new Date(), lockedAt: new Date() },
-        include: { orders: true },
-      });
-      const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: receipt.tourId, receiptId: id, orders: receipt.orders }, user), 'Phiếu thu');
-      if (tourId && receipt.tourId !== tourId) await tx.financeReceipt.update({ where: { id }, data: { tourId } });
-      const postedReceipt = { ...receipt, tourId };
-      const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
-      await upsertReceiptCashflow(tx, postedReceipt, customerId);
-      await upsertReceiptCustomerLedger(tx, postedReceipt, customerId, actor);
-      for (const line of receipt.orders) {
-        if (line.orderId) await applyOrderReceipt(tx, line.orderId, Number(line.amount));
-      }
-      await syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'approve');
-      await this.audit(tx, 'APPROVE', 'FinanceReceipt', id, { actor, note: this.text(dto.note) }, user);
-      return receipt;
+    return this.prisma.$transaction((tx) => this.approveReceiptWithin(tx, id, actor, user, this.text(dto.note)));
+  }
+
+  /** Post an approved receipt: cashflow, customer ledger, order paid amounts and hold groups. `auto` skips the named-approver check. */
+  private async approveReceiptWithin(tx: Prisma.TransactionClient, id: string, actor: string, user: RequestUser | undefined, note: string | undefined, auto = false) {
+    await lockFinanceReceipt(tx, id);
+    const current = await tx.financeReceipt.findFirst({ where: branchDepartmentScopeWhere({ id, deletedAt: null }, user), include: { orders: true } });
+    if (!current) throw new NotFoundException('Không tìm thấy phiếu thu');
+    assertCanApproveFinanceEntity(current, 'Phiếu thu');
+    if (!auto) assertFinanceApprover(current, user, 'Phiếu thu');
+    this.assertReceiptOrderAllocation(this.decimal(current.receiptAmount), current.orders);
+    await assertReceiptOrderLinks(tx, { customerId: current.customerId, orders: current.orders }, user);
+    const receipt = await tx.financeReceipt.update({
+      where: { id },
+      data: { approvalStatus: 'APPROVED', approvedBy: actor, approvedAt: new Date(), lockedAt: new Date() },
+      include: { orders: true },
     });
+    const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: receipt.tourId, receiptId: id, orders: receipt.orders }, user), 'Phiếu thu');
+    if (tourId && receipt.tourId !== tourId) await tx.financeReceipt.update({ where: { id }, data: { tourId } });
+    const postedReceipt = { ...receipt, tourId };
+    const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
+    await upsertReceiptCashflow(tx, postedReceipt, customerId);
+    await upsertReceiptCustomerLedger(tx, postedReceipt, customerId, actor);
+    for (const line of receipt.orders) {
+      if (line.orderId) await applyOrderReceipt(tx, line.orderId, Number(line.amount));
+    }
+    await syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'approve');
+    await this.audit(tx, 'APPROVE', 'FinanceReceipt', id, { actor, note, auto }, user);
+    return receipt;
   }
 
   async rejectReceipt(id: string, dto: AnyRecord, user?: RequestUser) {

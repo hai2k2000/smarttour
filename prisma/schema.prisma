@@ -1990,6 +1990,8 @@ model CompanySetting {
   logoUrl             String?
   /// Secret part of the public guide sign-up link (/dang-ky-hdv/<token>); null = link turned off.
   guideRegistrationToken String? @unique
+  /// TourKit "tự động duyệt": receipts created from an order screen are approved at once (unless an approver is named).
+  autoApproveOrderReceipts Boolean @default(false)
   updatedBy           String?
   updatedAt           DateTime @updatedAt
 }

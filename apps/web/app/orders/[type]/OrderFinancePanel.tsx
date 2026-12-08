@@ -233,14 +233,17 @@ export default function OrderFinancePanel({ order }: { order: OrderFinanceOrder 
       branch: order.branch || undefined,
       department: order.department || undefined,
       orders: [{ orderId: order.id, orderCode: order.systemCode, tourCode: order.tourCode, tourName: order.name, amount: draftAmount }],
+      // Lets the company's auto-approve setting apply to receipts made here.
+      source: 'ORDER',
     };
     setReceiptSaving(true);
     try {
       const response = await authFetch(`${API_URL}/api/finance/receipts`, { method: 'POST', headers: authJsonHeaders(), body: JSON.stringify(payload) });
       if (!response.ok) throw new Error(await responseMessage(response));
+      const created = await response.json().catch(() => ({}));
       setReceiptDraftOpen(false);
       setReceiptDraft(emptyReceiptDraft);
-      setReceiptNotice('Đã tạo phiếu thu nháp trong Finance.');
+      setReceiptNotice(created?.approvalStatus === 'APPROVED' ? 'Đã tạo phiếu thu và tự động duyệt theo cấu hình công ty.' : 'Đã tạo phiếu thu nháp trong Finance.');
       await loadReceipts();
     } catch (error) {
       setReceiptDraftError(error instanceof Error ? error.message : 'Không tạo được phiếu thu nháp.');

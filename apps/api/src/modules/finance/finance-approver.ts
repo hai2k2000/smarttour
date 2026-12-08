@@ -54,3 +54,17 @@ export function withApproverQuery(query: Record<string, string>, user?: RequestU
   if (query.approverId !== 'me') return query;
   return { ...query, approverId: user?.id ?? '__none__' };
 }
+
+/**
+ * TourKit "tự động duyệt": when the company turns it on, a receipt created from an order screen is approved at once,
+ * unless the user named an approver (then that person still approves) or the receipt is not fully tied to orders.
+ */
+export async function shouldAutoApproveOrderReceipt(
+  db: Db,
+  receipt: { fromOrder: boolean; approverId: string | null; orders: Array<{ orderId?: string | null }> },
+) {
+  if (!receipt.fromOrder || receipt.approverId || !receipt.orders.length) return false;
+  if (receipt.orders.some((line) => !line.orderId)) return false;
+  const company = await db.companySetting.findUnique({ where: { id: 'default' }, select: { autoApproveOrderReceipts: true } });
+  return Boolean(company?.autoApproveOrderReceipts);
+}

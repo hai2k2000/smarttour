@@ -160,6 +160,11 @@ export class FinanceReceiptBodyDto extends FinanceDocumentFieldsDto {
   @Allow()
   receiptAmount?: unknown;
 
+  /** 'ORDER' when the receipt is made on an order screen; lets the company's auto-approve setting apply. */
+  @IsOptional()
+  @IsIn(['ORDER'])
+  source?: 'ORDER';
+
   @IsOptional()
   @IsArray()
   @Allow()

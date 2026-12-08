@@ -43,6 +43,7 @@ const emptyCompany = Object.fromEntries(fieldGroups.flatMap((group) => group.fie
 export default function CompanySettingsClient() {
   const [company, setCompany] = useState<Company>(emptyCompany);
   const [updatedAt, setUpdatedAt] = useState('');
+  const [autoApproveOrderReceipts, setAutoApproveOrderReceipts] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -61,6 +62,7 @@ export default function CompanySettingsClient() {
   function applyCompany(data: Record<string, unknown>) {
     setCompany(Object.fromEntries(Object.keys(emptyCompany).map((key) => [key, typeof data[key] === 'string' ? data[key] : ''])) as Company);
     setUpdatedAt(typeof data.updatedAt === 'string' ? data.updatedAt : '');
+    setAutoApproveOrderReceipts(data.autoApproveOrderReceipts === true);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -68,7 +70,7 @@ export default function CompanySettingsClient() {
     setBusy(true);
     setMessage('Đang lưu...');
     try {
-      const response = await authFetch('/api/settings/company', { method: 'PUT', headers: authJsonHeaders(), body: JSON.stringify(company) });
+      const response = await authFetch('/api/settings/company', { method: 'PUT', headers: authJsonHeaders(), body: JSON.stringify({ ...company, autoApproveOrderReceipts }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(apiMessage(data));
       applyCompany(data);
@@ -100,6 +102,13 @@ export default function CompanySettingsClient() {
           </div>
         </section>
       ))}
+      <section className="panel">
+        <div className="sectionHeader"><h2>Duyệt phiếu thu</h2></div>
+        <label className="settingsCheckbox">
+          <input type="checkbox" checked={autoApproveOrderReceipts} disabled={loading} onChange={(event) => setAutoApproveOrderReceipts(event.target.checked)} />
+          <span>Tự động duyệt phiếu thu tạo từ đơn hàng<small>Phiếu thu lập trong đơn (kể cả theo nhóm giữ chỗ) được duyệt ngay và cộng vào số đã thu. Phiếu có chọn người duyệt vẫn chờ người đó duyệt.</small></span>
+        </label>
+      </section>
       <div className="hotelFormActions orderActions">
         <button type="submit" disabled={busy || loading}>{busy ? 'Đang lưu...' : 'Lưu cấu hình'}</button>
         {updatedAt ? <span>Cập nhật lần cuối: {new Date(updatedAt).toLocaleString('vi-VN')}</span> : null}
