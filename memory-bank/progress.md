@@ -1,5 +1,6 @@
 # Progress
 
+- FIT hold groups step 2 (2026-12-08): local Postgres check (foreign group 400, draft receipt no change, approve 2M -> DEPOSITED, approve rest -> CONFIRMED, cancel reverses back to DEPOSITED then HOLDING, departure customer does not block group receipts) and UI screenshot. Migration not yet applied on prod.
 - FIT hold groups step 1 (2026-12-08): local Postgres check (overbook 400, deposit moves held->sold, form cannot override seats, foreign member group 400, lazy expiry frees seats, re-hold needs new time, cancel frees seats and revenue, non-FIT rejected) and UI screenshot. Contract `scripts/test-order-hold-groups-contract.js` in CI. Migration not yet applied on prod.
 - Finance approver (2026-12-08): local Postgres check with 3 test users (named approver only, `*` override, no approver = any approver, invalid approver 400, approverId=me filter, partial PUT keeps amounts). Contract `scripts/test-finance-approver-contract.js` in CI. Migration not yet applied on prod.
 - Tour quote -> order (2026-12-08): local Postgres check (draft 400, bad type 400, convert idempotent, revenue = selling x guests, estimate = quote cost, edit blocked after convert). Contract `scripts/test-tour-quote-convert-contract.js` in CI. Migration not yet applied on prod.

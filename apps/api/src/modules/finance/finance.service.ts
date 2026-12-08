@@ -1,3 +1,4 @@
+import { assertReceiptHoldGroups, syncHoldGroupPayments } from '../orders/order-hold-groups';
 import { assertFinanceApprover, FinanceApproverKind, listFinanceApprovers, resolveFinanceApprover, withApproverQuery } from './finance-approver';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { FinanceApprovalStatus, FinanceCashflowEntryType, FinanceInvoiceStatus, OrderCostStatus, OrderPaymentStatus, Prisma } from '@prisma/client';
@@ -198,6 +199,7 @@ export class FinanceService {
       const orders = this.receiptOrders(dto);
       this.assertReceiptOrderAllocation(this.decimal(dto.receiptAmount), orders);
       await assertReceiptOrderLinks(tx, { customerId: this.text(dto.customerId), orders }, user);
+      await assertReceiptHoldGroups(tx, orders);
       const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId), tourCode: this.text(dto.tourCode), orders }, user), 'Phiếu thu');
       const approverId = await resolveFinanceApprover(tx, 'receipt', dto.approverId);
       const receipt = await tx.financeReceipt.create({ data: { ...this.receiptData({ ...dto, receiptCode, tourId }), approverId, approvalStatus: 'DRAFT', createdBy: actor, orders: { create: orders } }, include: { orders: true } });
@@ -217,6 +219,7 @@ export class FinanceService {
       const orders = hasOrders ? this.receiptOrders(dto) : current.orders;
       this.assertReceiptOrderAllocation(this.decimal(dto.receiptAmount ?? current.receiptAmount), orders);
       await assertReceiptOrderLinks(tx, { customerId: this.text(dto.customerId) || current.customerId, orders }, user);
+      await assertReceiptHoldGroups(tx, orders);
       const tourId = this.requireFinanceTourId(await resolveTourId(tx, { tourId: this.text(dto.tourId) || current.tourId, tourCode: this.text(dto.tourCode), orders }, user) || current.tourId, 'Phiếu thu');
       const data: AnyRecord = this.receiptData({ ...current, ...dto, receiptCode: this.text(dto.receiptCode) || current.receiptCode, tourId });
       if (Object.prototype.hasOwnProperty.call(dto, 'approverId')) data.approverId = await resolveFinanceApprover(tx, 'receipt', dto.approverId);
@@ -265,6 +268,7 @@ export class FinanceService {
       for (const line of receipt.orders) {
         if (line.orderId) await applyOrderReceipt(tx, line.orderId, Number(line.amount));
       }
+      await syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'approve');
       await this.audit(tx, 'APPROVE', 'FinanceReceipt', id, { actor, note: this.text(dto.note) }, user);
       return receipt;
     });
@@ -322,6 +326,7 @@ export class FinanceService {
             tourCode: line.tourCode,
             tourName: line.tourName,
             amount: line.amount,
+            holdGroupId: line.holdGroupId,
           })),
         });
       }
@@ -331,6 +336,7 @@ export class FinanceService {
       const customerId = await resolveReceiptCustomer(tx, postedReceipt, user);
       await createReceiptReversalCashflow(tx, postedReceipt, reversal.id, customerId, actor, reason);
       await createReceiptReversalCustomerLedger(tx, postedReceipt, reversal.id, customerId, reversalCode, reason, actor);
+      await syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'cancel');
       for (const line of receipt.orders) {
         if (line.orderId) await applyOrderReceipt(tx, line.orderId, -Number(line.amount));
       }
@@ -1013,6 +1019,7 @@ export class FinanceService {
       tourCode: this.text(row.tourCode),
       tourName: this.text(row.tourName),
       amount: this.decimal(row.amount),
+      holdGroupId: this.text(row.holdGroupId),
     }));
   }
 

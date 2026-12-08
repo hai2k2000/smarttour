@@ -36,6 +36,14 @@ expect(service.includes("assertMemberGroups(scopedDto.members, current.holdGroup
 expect(client.includes('<OrderHoldGroupsPanel order={holdOrder}'), 'FIT order form must render the hold groups panel');
 expect(panel.includes('/hold-groups'), 'panel must call the hold group API');
 
+const finance = read('apps/api/src/modules/finance/finance.service.ts');
+expect(fs.existsSync(path.join(root, 'prisma/migrations/20261208180000_hold_group_receipts/migration.sql')), 'hold group receipt migration must exist');
+expect(finance.includes("syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'approve')"), 'approving a receipt must update its hold groups');
+expect(finance.includes("syncHoldGroupPayments(tx, receipt.orders.map((line) => line.holdGroupId), 'cancel')"), 'cancelling a receipt must step hold groups back');
+expect((finance.match(/assertReceiptHoldGroups\(tx, orders\)/g) || []).length === 2, 'receipt create/update must validate hold groups');
+expect(helper.includes("receipt: { approvalStatus: 'APPROVED', reversalOfId: null, deletedAt: null }"), 'group paid must count approved receipts only, without reversal rows');
+expect(panel.includes('holdGroupId: group.id') && panel.includes('/api/finance/receipts'), 'panel must create receipts tagged with the group');
+
 // Math on the pure helpers.
 const compiled = ts.transpileModule(helper, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const mod = { exports: {} };

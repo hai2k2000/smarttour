@@ -985,10 +985,14 @@ model FinanceReceiptOrder {
   tourCode  String?
   tourName  String?
   amount    Decimal        @default(0)
+  /// FIT hold group this money is for (same order). Approving the receipt moves the group to deposited/confirmed.
+  holdGroupId String?
+  holdGroup   OrderHoldGroup? @relation(fields: [holdGroupId], references: [id], onDelete: SetNull)
   createdAt DateTime       @default(now())
 
   @@index([receiptId])
   @@index([orderId])
+  @@index([holdGroupId])
   @@index([tourCode])
 }
 
@@ -1423,6 +1427,8 @@ model OrderHoldGroup {
   /// adult/child/infant x price + surcharge - discount.
   amount          Decimal              @default(0)
   depositRequired Decimal              @default(0)
+  /// Sum of approved receipt lines for this group (kept by finance approve/cancel).
+  paidAmount      Decimal              @default(0)
   holdUntil       DateTime?
   depositDeadline DateTime?
   status          OrderHoldGroupStatus @default(HOLDING)
@@ -1432,6 +1438,7 @@ model OrderHoldGroup {
   cancelReason    String?
   createdBy       String?
   members         OrderMember[]
+  receiptLines    FinanceReceiptOrder[]
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 

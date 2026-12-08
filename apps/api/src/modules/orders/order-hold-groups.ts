@@ -266,3 +266,52 @@ export function assertMemberGroups(members: { holdGroupId?: string | null }[] | 
     if (id && !allowed.has(id)) throw new BadRequestException('Thành viên gắn với nhóm giữ chỗ không thuộc đơn này');
   }
 }
+
+/**
+ * Keep hold groups in step with finance: paidAmount = approved receipt lines for the group (reversal rows
+ * of cancelled receipts excluded). On approve a HOLDING group with its deposit paid becomes DEPOSITED and a
+ * fully paid group becomes CONFIRMED; on cancel the group steps back when the money no longer covers it.
+ */
+export async function syncHoldGroupPayments(tx: Prisma.TransactionClient, groupIds: (string | null | undefined)[], mode: 'approve' | 'cancel') {
+  const ids = Array.from(new Set(groupIds.filter((id): id is string => Boolean(id))));
+  if (!ids.length) return;
+  const orderIds = new Set<string>();
+  for (const id of ids) {
+    const group = await tx.orderHoldGroup.findUnique({ where: { id } });
+    if (!group) continue;
+    const paidRows = await tx.financeReceiptOrder.aggregate({
+      where: { holdGroupId: id, receipt: { approvalStatus: 'APPROVED', reversalOfId: null, deletedAt: null } },
+      _sum: { amount: true },
+    });
+    const paid = num(paidRows._sum.amount);
+    const amount = num(group.amount);
+    const depositTarget = Math.max(num(group.depositRequired), 0.01);
+    let status = group.status;
+    if (mode === 'approve') {
+      if (status === 'HOLDING' && paid >= depositTarget) status = 'DEPOSITED';
+      if (status === 'DEPOSITED' && amount > 0 && paid >= amount) status = 'CONFIRMED';
+    } else {
+      if (status === 'CONFIRMED' && paid < amount) status = 'DEPOSITED';
+      if (status === 'DEPOSITED' && paid < depositTarget) status = 'HOLDING';
+    }
+    await tx.orderHoldGroup.update({ where: { id }, data: { paidAmount: paid, status } });
+    if (status !== group.status) {
+      await tx.orderLog.create({ data: { orderId: group.orderId, action: 'HOLD_GROUP_STATUS', oldValue: { groupId: id, status: group.status }, newValue: { groupId: id, status, paid, source: `receipt-${mode}` } } });
+    }
+    orderIds.add(group.orderId);
+  }
+  for (const orderId of orderIds) await recalcOrderFromHoldGroups(tx, orderId);
+}
+
+/** Receipt lines that name a hold group must point at a live group of that same order. */
+export async function assertReceiptHoldGroups(tx: Prisma.TransactionClient, lines: { orderId?: string | null; holdGroupId?: string | null }[]) {
+  const withGroup = lines.filter((line) => line.holdGroupId);
+  if (!withGroup.length) return;
+  const groups = await tx.orderHoldGroup.findMany({ where: { id: { in: withGroup.map((line) => String(line.holdGroupId)) } }, select: { id: true, orderId: true, status: true } });
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  for (const line of withGroup) {
+    const group = byId.get(String(line.holdGroupId));
+    if (!group || group.orderId !== line.orderId) throw new BadRequestException('Nhóm giữ chỗ của dòng phiếu thu không thuộc đơn hàng đã chọn');
+    if (group.status === 'CANCELLED') throw new BadRequestException('Nhóm giữ chỗ đã hủy, không thể thu tiền cho nhóm này');
+  }
+}

@@ -5,6 +5,7 @@ import type { UseFormRegisterReturn } from 'react-hook-form';
 import { authFetch, authJsonHeaders } from '../../authFetch';
 import { usePermissions } from '../../usePermissions';
 import { CustomerPicker, type CustomerOption } from './OrderPickers';
+import { approverLabel, useFinanceApprovers } from '../../finance/financeApprovers';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -27,6 +28,7 @@ export type HoldGroup = {
   discount: string | number;
   amount: string | number;
   depositRequired: string | number;
+  paidAmount?: string | number;
   holdUntil?: string | null;
   depositDeadline?: string | null;
   status: 'HOLDING' | 'DEPOSITED' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
@@ -38,6 +40,10 @@ export type HoldGroupOrder = {
   id: string;
   type: string;
   systemCode: string;
+  tourCode?: string | null;
+  name?: string | null;
+  branch?: string | null;
+  department?: string | null;
   seatTotal?: number | null;
   seatHeld?: number | null;
   seatSold?: number | null;
@@ -138,6 +144,9 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
   const canManage = can('order.manage');
   const canCreateCustomer = can('customer.manage');
   const [draft, setDraft] = useState<Draft | null>(null);
+  const canCreateReceipt = can('finance.receipt.create');
+  const receiptApprovers = useFinanceApprovers('receipts', canCreateReceipt);
+  const [receiptFor, setReceiptFor] = useState<{ group: HoldGroup; amount: string; paymentMethod: string; paymentDate: string; approverId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -207,6 +216,57 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
     void send(`/${group.id}/status`, 'POST', { status }, `Nhóm ${group.code}: ${statusLabels[status]}.`);
   }
 
+  function openReceipt(group: HoldGroup) {
+    const paid = num(group.paidAmount);
+    const deposit = num(group.depositRequired);
+    // Suggest the deposit while the group is only holding, otherwise what is left to collect.
+    const suggested = group.status === 'HOLDING' && deposit > paid ? deposit - paid : Math.max(0, num(group.amount) - paid);
+    setError('');
+    setNotice('');
+    setReceiptFor({ group, amount: suggested > 0 ? String(suggested) : '', paymentMethod: 'BANK_TRANSFER', paymentDate: new Date().toISOString().slice(0, 10), approverId: '' });
+  }
+
+  async function createReceipt() {
+    if (!receiptFor) return;
+    const { group } = receiptFor;
+    const amount = num(receiptFor.amount);
+    const remaining = Math.max(0, num(group.amount) - num(group.paidAmount));
+    if (amount <= 0) { setError('Số tiền thu phải lớn hơn 0.'); return; }
+    if (amount > remaining + 0.005) { setError(`Số tiền thu vượt số còn thu của nhóm (${money(remaining)}).`); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const response = await authFetch(`${API_URL}/api/finance/receipts`, {
+        method: 'POST',
+        headers: authJsonHeaders(),
+        body: JSON.stringify({
+          receiptName: `Thu ${order.systemCode} - nhóm ${group.code} ${group.contactName}`,
+          receiptType: group.status === 'HOLDING' ? 'DEPOSIT' : 'TOUR_PAYMENT',
+          paymentMethod: receiptFor.paymentMethod,
+          paymentDate: receiptFor.paymentDate || undefined,
+          customerId: group.customerId || undefined,
+          payerName: group.contactName,
+          payerPhone: group.contactPhone || undefined,
+          payerEmail: group.contactEmail || undefined,
+          totalAmount: num(group.amount),
+          paidBefore: num(group.paidAmount),
+          receiptAmount: amount,
+          approverId: receiptFor.approverId || undefined,
+          branch: order.branch || undefined,
+          department: order.department || undefined,
+          orders: [{ orderId: order.id, orderCode: order.systemCode, tourCode: order.tourCode || undefined, tourName: order.name || undefined, amount, holdGroupId: group.id }],
+        }),
+      });
+      if (!response.ok) throw new Error(await apiError(response));
+      setReceiptFor(null);
+      setNotice(`Đã tạo phiếu thu nháp cho nhóm ${group.code}. Khi phiếu được duyệt, nhóm tự chuyển sang Đã cọc hoặc Xác nhận.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không tạo được phiếu thu.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function pickCustomer(customer: CustomerOption | null) {
     setDraft((current) => current && (customer
       ? { ...current, customerId: customer.id, contactName: customer.fullName, contactPhone: customer.phone || current.contactPhone, contactEmail: customer.email || current.contactEmail }
@@ -238,7 +298,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
       {groups.length ? (
         <div className="orderFinanceTableWrap">
           <table className="orderFinanceTable">
-            <thead><tr><th>Nhóm</th><th>Đại diện</th><th>Khách (NL/TE/EB)</th><th>Thành tiền</th><th>Hạn giữ</th><th>Trạng thái</th><th /></tr></thead>
+            <thead><tr><th>Nhóm</th><th>Đại diện</th><th>Khách (NL/TE/EB)</th><th>Thành tiền</th><th>Đã thu</th><th>Hạn giữ</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
               {groups.map((group) => (
                 <tr key={group.id} className={group.status === 'CANCELLED' || group.status === 'EXPIRED' ? 'orderHoldGroupInactive' : undefined}>
@@ -246,10 +306,12 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
                   <td>{group.contactName}<span>{group.contactPhone || group.customer?.phone || ''}</span></td>
                   <td>{pax(group)} ({group.adultQty}/{group.childQty}/{group.infantQty})</td>
                   <td>{money(group.amount)}{num(group.depositRequired) > 0 ? <span>Cọc {money(group.depositRequired)}</span> : null}</td>
+                  <td>{money(group.paidAmount)}{num(group.amount) - num(group.paidAmount) > 0 && !['CANCELLED', 'EXPIRED'].includes(group.status) ? <span>Còn {money(num(group.amount) - num(group.paidAmount))}</span> : null}</td>
                   <td>{group.status === 'HOLDING' ? shortDate(group.holdUntil) : '-'}</td>
                   <td><span className={`statusPill status-${group.status.toLowerCase()}`}>{statusLabels[group.status]}</span></td>
                   <td className="orderHoldGroupActions">
                     {canManage && !['CANCELLED', 'EXPIRED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => { setError(''); setDraft(draftFromGroup(group)); }}>Sửa</button> : null}
+                    {canCreateReceipt && !['CANCELLED', 'EXPIRED'].includes(group.status) && num(group.amount) > num(group.paidAmount) ? <button type="button" disabled={busy} onClick={() => openReceipt(group)}>Thu tiền</button> : null}
                     {canManage && group.status === 'HOLDING' ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'DEPOSITED')}>Đã cọc</button> : null}
                     {canManage && ['HOLDING', 'DEPOSITED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'CONFIRMED')}>Xác nhận</button> : null}
                     {canManage && group.status === 'EXPIRED' ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'HOLDING')}>Giữ lại</button> : null}
@@ -261,6 +323,23 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
           </table>
         </div>
       ) : <div className="orderFinanceHistoryState">Chưa có nhóm giữ chỗ. Thêm nhóm khi khách hoặc đại lý đặt chỗ vào tour này.</div>}
+
+      {receiptFor ? (
+        <div className="modalOverlay orderFinanceDraftOverlay" role="dialog" aria-modal="true" aria-label="Thu tiền nhóm giữ chỗ">
+          <div className="modalPanel orderFinanceDraftModal">
+            <header><div><h2>Thu tiền nhóm {receiptFor.group.code}</h2><span>{receiptFor.group.contactName} · thành tiền {money(receiptFor.group.amount)} · đã thu {money(receiptFor.group.paidAmount)}</span></div><button type="button" className="secondaryButton" onClick={() => setReceiptFor(null)}>Đóng</button></header>
+            <div className="orderFinanceDraftGrid">
+              <label>Số tiền<input type="number" min="0" value={receiptFor.amount} onChange={(event) => setReceiptFor((current) => current && { ...current, amount: event.target.value })} /></label>
+              <label>Phương thức<select value={receiptFor.paymentMethod} onChange={(event) => setReceiptFor((current) => current && { ...current, paymentMethod: event.target.value })}><option value="BANK_TRANSFER">Chuyển khoản</option><option value="CASH">Tiền mặt</option><option value="CARD">Thẻ</option><option value="QR">QR</option><option value="OTHER">Khác</option></select></label>
+              <label>Ngày thu<input type="date" value={receiptFor.paymentDate} onChange={(event) => setReceiptFor((current) => current && { ...current, paymentDate: event.target.value })} /></label>
+              <label>Người duyệt<select value={receiptFor.approverId} onChange={(event) => setReceiptFor((current) => current && { ...current, approverId: event.target.value })}><option value="">Ai có quyền duyệt cũng được</option>{receiptApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label>
+            </div>
+            <p className="orderHoldGroupTotal">Phiếu được tạo ở trạng thái nháp. Khi kế toán duyệt, nhóm tự chuyển sang Đã cọc (đủ tiền cọc) hoặc Xác nhận (đủ tiền).</p>
+            {error ? <p className="orderFinanceError" role="alert">{error}</p> : null}
+            <div className="modalActions"><button type="button" className="secondaryButton" onClick={() => setReceiptFor(null)}>Bỏ qua</button><button type="button" disabled={busy} onClick={createReceipt}>{busy ? 'Đang tạo...' : 'Tạo phiếu thu nháp'}</button></div>
+          </div>
+        </div>
+      ) : null}
 
       {draft ? (
         <div className="modalOverlay orderFinanceDraftOverlay" role="dialog" aria-modal="true" aria-label="Nhóm giữ chỗ">
