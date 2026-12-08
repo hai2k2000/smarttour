@@ -1,5 +1,6 @@
 # Progress
 
+- FIT transfer / cancel with refund (2026-12-08): local check (pending receipt 400, too few seats 400, same order 400, transfer moves 2 members + 2M paid, receipt line follows, cancelling the receipt afterwards hits the target) and UI screenshots. Hold group contract extended. No migration.
 - Email order documents (2026-12-08): checked against a local SMTP sink (dedupe to/cc, safe attachment name, reply-to sender, 400 on bad kind/email/empty to, 404 on wrong type, history list) and UI screenshot. Contract `scripts/test-order-emails-contract.js` in CI. Prod needs migration + SMTP env.
 - FIT hold groups step 3 (2026-12-08): expiry sweep checked on local Postgres (stale group expired and seatHeld 6 -> 3 without opening the order); group confirmation and member-by-group documents checked in the browser. Contracts `test-order-hold-groups-contract.js` and `test-orders-tour-documents-contract.js` extended. No new migration.
 - FIT hold groups step 2 (2026-12-08): local Postgres check (foreign group 400, draft receipt no change, approve 2M -> DEPOSITED, approve rest -> CONFIRMED, cancel reverses back to DEPOSITED then HOLDING, departure customer does not block group receipts) and UI screenshot. Migration not yet applied on prod.

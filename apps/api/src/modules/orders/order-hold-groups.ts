@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { OrderHoldGroupStatus, Prisma } from '@prisma/client';
 import { calculateOrderTotals } from './order-calculator';
 import { toOperationItemDto, toSalesItemDto } from './order-data-mapper';
+import { applyOrderReceipt } from '../finance/finance-order-links';
 
 /**
  * FIT departure hold groups (TourKit "nhóm giữ chỗ"): each customer or agency group holds or buys seats
@@ -314,4 +315,43 @@ export async function assertReceiptHoldGroups(tx: Prisma.TransactionClient, line
     if (!group || group.orderId !== line.orderId) throw new BadRequestException('Nhóm giữ chỗ của dòng phiếu thu không thuộc đơn hàng đã chọn');
     if (group.status === 'CANCELLED') throw new BadRequestException('Nhóm giữ chỗ đã hủy, không thể thu tiền cho nhóm này');
   }
+}
+
+type TransferTarget = OrderRef & { systemCode: string; tourCode: string | null; name: string };
+
+/**
+ * Move a live hold group, with its members and receipt lines, to another FIT departure (TourKit "chuyển tour").
+ * Approved money follows the group: the source order's paid amount drops and the target's rises. Groups with
+ * receipts still waiting for approval cannot move. Fails (whole transaction) if the target lacks seats.
+ */
+export async function transferHoldGroup({ tx, order, actor }: Ctx, groupId: string, target: TransferTarget) {
+  assertFitOrder(order);
+  if (target.type !== 'FIT_TOUR') throw new BadRequestException('Chỉ chuyển được sang tour FIT khác');
+  if (target.id === order.id) throw new BadRequestException('Chọn một tour khác để chuyển nhóm');
+  await expireHoldGroups(tx, order.id);
+  const group = await tx.orderHoldGroup.findFirst({ where: { id: groupId, orderId: order.id } });
+  if (!group) throw new NotFoundException('Không tìm thấy nhóm giữ chỗ');
+  if (!ACTIVE_STATUSES.includes(group.status)) throw new BadRequestException('Chỉ chuyển được nhóm đang giữ chỗ, đã cọc hoặc đã xác nhận');
+  const pending = await tx.financeReceiptOrder.count({
+    where: { holdGroupId: groupId, receipt: { deletedAt: null, approvalStatus: { in: ['DRAFT', 'PENDING'] } } },
+  });
+  if (pending) throw new BadRequestException('Nhóm còn phiếu thu chưa duyệt; duyệt hoặc hủy phiếu đó trước khi chuyển tour');
+
+  const clash = await tx.orderHoldGroup.findFirst({ where: { orderId: target.id, code: group.code }, select: { id: true } });
+  const code = clash ? await nextGroupCode(tx, target.id) : group.code;
+  const paid = num(group.paidAmount);
+  if (paid > 0) await applyOrderReceipt(tx, order.id, -paid);
+  await tx.orderHoldGroup.update({ where: { id: groupId }, data: { orderId: target.id, code } });
+  const moved = await tx.orderMember.updateMany({ where: { orderId: order.id, holdGroupId: groupId }, data: { orderId: target.id } });
+  await tx.financeReceiptOrder.updateMany({
+    where: { holdGroupId: groupId },
+    data: { orderId: target.id, orderCode: target.systemCode, tourCode: target.tourCode, tourName: target.name },
+  });
+  await recalcOrderFromHoldGroups(tx, order.id);
+  await recalcOrderFromHoldGroups(tx, target.id);
+  if (paid > 0) await applyOrderReceipt(tx, target.id, paid);
+  const detail = { groupId, fromOrderId: order.id, toOrderId: target.id, fromCode: group.code, toCode: code, members: moved.count, paid, actor };
+  await tx.orderLog.create({ data: { orderId: order.id, action: 'HOLD_GROUP_TRANSFER_OUT', newValue: detail } });
+  await tx.orderLog.create({ data: { orderId: target.id, action: 'HOLD_GROUP_TRANSFER_IN', newValue: detail } });
+  return { code, members: moved.count, paid };
 }

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
-import { CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, OrderHoldGroupTransferDto, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
 @ApiTags('orders')
@@ -112,6 +112,13 @@ export class OrdersController {
   @RequirePermissions('order.manage')
   holdGroupStatus(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupStatusDto, @Req() request: { user?: RequestUser }) {
     return this.ordersService.changeHoldGroupStatus(type, id, groupId, dto.status, dto.reason, dto.holdUntil, request.user);
+  }
+
+  @Post(':type/:id/hold-groups/:groupId/transfer')
+  @HttpCode(200)
+  @RequirePermissions('order.manage')
+  transferHoldGroup(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupTransferDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.transferHoldGroup(type, id, groupId, dto.targetOrderId, request.user);
   }
 
   @Post(':type/:id/copy')

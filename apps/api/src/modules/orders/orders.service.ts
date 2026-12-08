@@ -17,7 +17,7 @@ import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
 import { assertHotelOrderSupplierServiceLinks } from './order-supplier-service-links';
 import { listOrderGuideOptions, syncOrderGuideSchedules } from './order-guide-schedule-sync';
-import { assertMemberGroups, changeHoldGroupStatus, createHoldGroup, expireHoldGroups, holdGroupRevenue, HoldGroupInput, recalcOrderFromHoldGroups, rehold, summarizeHoldGroups, updateHoldGroup } from './order-hold-groups';
+import { assertMemberGroups, changeHoldGroupStatus, createHoldGroup, expireHoldGroups, holdGroupRevenue, HoldGroupInput, recalcOrderFromHoldGroups, rehold, summarizeHoldGroups, transferHoldGroup, updateHoldGroup } from './order-hold-groups';
 import { assertOrderSupplierServiceLinks, listOrderCustomerOptions, listOrderServiceOptions } from './order-service-links';
 import { ensureOrderTour, syncOrderTour } from './order-tour-sync';
 
@@ -78,6 +78,9 @@ export class OrdersService {
       customerEmail: true,
       startDate: true,
       endDate: true,
+      seatTotal: true,
+      seatHeld: true,
+      seatSold: true,
       totalRevenue: true,
       paidAmount: true,
       remainingRevenue: true,
@@ -351,6 +354,26 @@ export class OrdersService {
     return this.withHoldGroupOrder(typePath, id, user, (ctx) => (
       status === 'HOLDING' && holdUntil ? rehold(ctx, groupId, holdUntil) : changeHoldGroupStatus(ctx, groupId, status, reason)
     ));
+  }
+
+  /** Moves a hold group to another FIT departure; both orders are locked in id order to avoid deadlocks. */
+  transferHoldGroup(typePath: string, id: string, groupId: string, targetOrderId: string, user?: RequestUser) {
+    return this.prisma.$transaction(async (tx) => {
+      for (const orderId of [id, targetOrderId].sort()) {
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+      }
+      const order = await this.lockOrderForWrite(tx, typePath, id, user);
+      this.lifecycle.assertEditable(order);
+      const target = await this.lockOrderForWrite(tx, typePath, targetOrderId, user);
+      this.lifecycle.assertEditable(target);
+      const result = await transferHoldGroup(
+        { tx, order, actor: user?.username || user?.email || user?.id || 'system', customerWhere: (where) => branchDepartmentScopeWhere<Prisma.CustomerWhereInput>(where, user) },
+        groupId,
+        target,
+      );
+      const updated = await tx.order.findUniqueOrThrow({ where: { id }, include: this.editInclude() });
+      return { ...updated, transfer: { ...result, targetOrderId: target.id, targetSystemCode: target.systemCode } };
+    });
   }
 
   async remove(typePath: string, id: string, user?: RequestUser) {

@@ -245,6 +245,10 @@ export class OrderHoldGroupStatusDto {
   @ApiPropertyOptional({ description: 'New hold time when re-holding an expired group' }) @IsOptional() @IsDateString() holdUntil?: string;
 }
 
+export class OrderHoldGroupTransferDto {
+  @ApiProperty({ description: 'FIT order (departure) the group moves to' }) @IsString() @MinLength(1) @MaxLength(64) targetOrderId!: string;
+}
+
 export class SendOrderEmailDto {
   @ApiProperty({ enum: ORDER_EMAIL_DOCUMENT_KINDS })
   @IsIn(ORDER_EMAIL_DOCUMENT_KINDS, { message: 'Loại chứng từ không hợp lệ' })

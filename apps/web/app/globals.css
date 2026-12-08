@@ -2549,6 +2549,8 @@ label { min-width: 0; }
 .orderHoldGroupModal { max-width: 760px; }
 .orderHoldGroupNote { display: grid; gap: 4px; }
 .orderHoldGroupTotal { margin: 0; }
+.orderFinanceDraftGrid .orderHoldGroupCheck { display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 8px; align-self: end; padding-bottom: 10px; text-align: left; }
+.orderFinanceDraftGrid .orderHoldGroupCheck input { width: auto !important; min-height: 0; flex: 0 0 auto; }
 .orderEmailModal { width: min(720px, calc(100vw - 32px)); }
 .orderEmailForm { display: grid; gap: 10px; margin: 12px 0; }
 .orderEmailForm label { display: grid; gap: 4px; font-weight: 600; }

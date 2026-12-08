@@ -142,7 +142,9 @@ async function apiError(response: Response) {
  * FIT departure hold groups (TourKit "nhóm giữ chỗ"). Seats held/sold and group revenue are computed by the API;
  * after each change the parent receives the refreshed order.
  */
-export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { order: HoldGroupOrder; typePath: string; onChanged(order: HoldGroupOrder & Record<string, unknown>): void }) {
+type TransferOption = { id: string; systemCode: string; name?: string | null; startDate?: string | null; seatTotal?: number | null; seatHeld?: number | null; seatSold?: number | null; status?: string | null };
+
+export default function OrderHoldGroupsPanel({ order, typePath, onChanged, onReload }: { order: HoldGroupOrder; typePath: string; onChanged(order: HoldGroupOrder & Record<string, unknown>): void; onReload?(): void | Promise<void> }) {
   const { can } = usePermissions();
   const canManage = can('order.manage');
   const canCreateCustomer = can('customer.manage');
@@ -153,6 +155,10 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
   const [receiptFor, setReceiptFor] = useState<{ group: HoldGroup; amount: string; paymentMethod: string; paymentDate: string; approverId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [emailGroup, setEmailGroup] = useState<HoldGroup | null>(null);
+  const [transferFor, setTransferFor] = useState<{ group: HoldGroup; targetId: string; options: TransferOption[] | null } | null>(null);
+  const [cancelFor, setCancelFor] = useState<{ group: HoldGroup; reason: string; refund: boolean; amount: string; approverId: string } | null>(null);
+  const canCreatePayment = can('finance.payment.create');
+  const paymentApprovers = useFinanceApprovers('payments', canCreatePayment && Boolean(cancelFor));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const groups = order.holdGroups || [];
@@ -185,6 +191,84 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
         // popup may already be closed
       }
       setError(caught instanceof Error && caught.message ? `Không tải được xác nhận giữ chỗ: ${caught.message}` : 'Không tải được xác nhận giữ chỗ.');
+    }
+  }
+
+  async function openTransfer(group: HoldGroup) {
+    setError('');
+    setNotice('');
+    setTransferFor({ group, targetId: '', options: null });
+    try {
+      const response = await authFetch(`${API_URL}/api/orders/${typePath}?take=200`, { cache: 'no-store', headers: authHeaders() });
+      if (!response.ok) throw new Error(await apiError(response));
+      const data = (await response.json()) as TransferOption[] | { rows?: TransferOption[]; items?: TransferOption[] };
+      const rows = Array.isArray(data) ? data : data.rows || data.items || [];
+      const options = rows.filter((row) => row.id !== order.id && !['CANCELLED', 'COMPLETED', 'SETTLED'].includes(String(row.status || '')));
+      setTransferFor((current) => current && current.group.id === group.id ? { ...current, options } : current);
+    } catch (caught) {
+      setTransferFor(null);
+      setError(caught instanceof Error ? `Không tải được danh sách tour: ${caught.message}` : 'Không tải được danh sách tour.');
+    }
+  }
+
+  async function submitTransfer() {
+    if (!transferFor?.targetId || busy) return;
+    const { group, targetId } = transferFor;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await authFetch(`${API_URL}/api/orders/${typePath}/${order.id}/hold-groups/${group.id}/transfer`, { method: 'POST', headers: authJsonHeaders(), body: JSON.stringify({ targetOrderId: targetId }) });
+      if (!response.ok) throw new Error(await apiError(response));
+      const result = (await response.json()) as HoldGroupOrder & { transfer?: { code: string; members: number; paid: number; targetSystemCode: string } };
+      setTransferFor(null);
+      onChanged(result as HoldGroupOrder & Record<string, unknown>);
+      const moved = result.transfer;
+      setNotice(moved ? `Đã chuyển nhóm ${group.code} sang ${moved.targetSystemCode} (mã nhóm ${moved.code}, ${moved.members} thành viên${moved.paid ? `, ${money(moved.paid)} đã thu đi theo nhóm` : ''}).` : `Đã chuyển nhóm ${group.code}.`);
+      await onReload?.();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Không chuyển được nhóm.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCancel() {
+    if (!cancelFor || busy) return;
+    const { group, reason, refund, approverId } = cancelFor;
+    const refundAmount = Number(cancelFor.amount);
+    if (refund && (!Number.isFinite(refundAmount) || refundAmount <= 0 || refundAmount > num(group.paidAmount) + 0.005)) {
+      setError(`Số tiền hoàn phải lớn hơn 0 và không quá số đã thu (${money(group.paidAmount)}).`);
+      return;
+    }
+    const cancelled = await send(`/${group.id}/status`, 'POST', { status: 'CANCELLED', reason: reason.trim() || undefined }, `Đã hủy nhóm ${group.code}, trả ${pax(group)} chỗ.`);
+    if (!cancelled) return;
+    setCancelFor(null);
+    if (!refund) return;
+    try {
+      const response = await authFetch(`${API_URL}/api/finance/payments`, {
+        method: 'POST',
+        headers: authJsonHeaders(),
+        body: JSON.stringify({
+          voucherName: `Hoàn tiền nhóm ${group.code} - ${order.systemCode}`,
+          voucherType: 'CUSTOMER_REFUND',
+          paymentMethod: 'BANK_TRANSFER',
+          orderId: order.id,
+          tourCode: order.tourCode || undefined,
+          receiverName: group.contactName,
+          receiverPhone: group.contactPhone || group.customer?.phone || undefined,
+          receiverEmail: group.contactEmail || undefined,
+          reason: reason.trim() ? `Hủy nhóm ${group.code}: ${reason.trim()}` : `Hủy nhóm ${group.code}`,
+          totalAmount: refundAmount,
+          paymentAmount: refundAmount,
+          approverId: approverId || undefined,
+          branch: order.branch || undefined,
+          department: order.department || undefined,
+        }),
+      });
+      if (!response.ok) throw new Error(await apiError(response));
+      setNotice(`Đã hủy nhóm ${group.code} và tạo phiếu chi hoàn tiền nháp ${money(refundAmount)} trong Tài chính.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? `Đã hủy nhóm nhưng chưa tạo được phiếu hoàn tiền: ${caught.message}` : 'Đã hủy nhóm nhưng chưa tạo được phiếu hoàn tiền.');
     }
   }
 
@@ -232,9 +316,9 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
 
   function setStatus(group: HoldGroup, status: HoldGroup['status']) {
     if (status === 'CANCELLED') {
-      const reason = window.prompt(`Lý do hủy nhóm ${group.code}?`, '');
-      if (reason === null) return;
-      void send(`/${group.id}/status`, 'POST', { status, reason }, `Đã hủy nhóm ${group.code}, trả ${pax(group)} chỗ.`);
+      const paid = num(group.paidAmount);
+      setError('');
+      setCancelFor({ group, reason: '', refund: paid > 0 && canCreatePayment, amount: paid > 0 ? String(paid) : '', approverId: '' });
       return;
     }
     if (status === 'HOLDING') {
@@ -348,6 +432,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
                     {canManage && group.status === 'HOLDING' ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'DEPOSITED')}>Đã cọc</button> : null}
                     {canManage && ['HOLDING', 'DEPOSITED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'CONFIRMED')}>Xác nhận</button> : null}
                     {canManage && group.status === 'EXPIRED' ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'HOLDING')}>Giữ lại</button> : null}
+                    {canManage && ['HOLDING', 'DEPOSITED', 'CONFIRMED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => void openTransfer(group)}>Chuyển tour</button> : null}
                     {canManage && !['CANCELLED', 'EXPIRED'].includes(group.status) ? <button type="button" className="dangerButton" disabled={busy} onClick={() => setStatus(group, 'CANCELLED')}>Hủy</button> : null}
                   </td>
                 </tr>
@@ -358,6 +443,49 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
       ) : <div className="orderFinanceHistoryState">Chưa có nhóm giữ chỗ. Thêm nhóm khi khách hoặc đại lý đặt chỗ vào tour này.</div>}
 
       {emailGroup ? <OrderEmailDialog apiBase={API_URL} typePath={typePath} orderId={order.id} kind="hold-confirmation" label="Xác nhận giữ chỗ" holdGroupId={emailGroup.id} onClose={() => setEmailGroup(null)} onSent={setNotice} /> : null}
+
+      {transferFor ? (
+        <div className="modalOverlay orderFinanceDraftOverlay" role="dialog" aria-modal="true" aria-label="Chuyển nhóm sang tour khác">
+          <div className="modalPanel orderFinanceDraftModal">
+            <header><div><h2>Chuyển nhóm {transferFor.group.code} sang tour khác</h2><span>{transferFor.group.contactName} · {pax(transferFor.group)} khách · đã thu {money(transferFor.group.paidAmount)}</span></div><button type="button" className="secondaryButton" onClick={() => setTransferFor(null)}>Đóng</button></header>
+            {transferFor.options === null ? <p className="orderHoldGroupTotal">Đang tải danh sách tour...</p> : (
+              <div className="orderFinanceDraftGrid">
+                <label>Tour nhận nhóm<select value={transferFor.targetId} onChange={(event) => setTransferFor((current) => current && { ...current, targetId: event.target.value })}>
+                  <option value="">Chọn tour FIT</option>
+                  {transferFor.options.map((option) => {
+                    const left = num(option.seatTotal) > 0 ? num(option.seatTotal) - num(option.seatHeld) - num(option.seatSold) : null;
+                    return <option key={option.id} value={option.id}>{option.systemCode} · {option.name || ''}{option.startDate ? ` · ${new Date(option.startDate).toLocaleDateString('vi-VN')}` : ''}{left != null ? ` · còn ${left} chỗ` : ''}</option>;
+                  })}
+                </select></label>
+              </div>
+            )}
+            <p className="orderHoldGroupTotal">Thành viên của nhóm và các phiếu thu đã duyệt đi theo nhóm sang tour mới. Nhóm còn phiếu thu chưa duyệt thì phải duyệt hoặc hủy phiếu trước.</p>
+            {error ? <p className="orderFinanceError" role="alert">{error}</p> : null}
+            <div className="modalActions"><button type="button" className="secondaryButton" onClick={() => setTransferFor(null)}>Bỏ qua</button><button type="button" disabled={busy || !transferFor.targetId} onClick={submitTransfer}>{busy ? 'Đang chuyển...' : 'Chuyển nhóm'}</button></div>
+          </div>
+        </div>
+      ) : null}
+
+      {cancelFor ? (
+        <div className="modalOverlay orderFinanceDraftOverlay" role="dialog" aria-modal="true" aria-label="Hủy nhóm giữ chỗ">
+          <div className="modalPanel orderFinanceDraftModal">
+            <header><div><h2>Hủy nhóm {cancelFor.group.code}</h2><span>{cancelFor.group.contactName} · trả {pax(cancelFor.group)} chỗ · đã thu {money(cancelFor.group.paidAmount)}</span></div><button type="button" className="secondaryButton" onClick={() => setCancelFor(null)}>Đóng</button></header>
+            <div className="orderFinanceDraftGrid">
+              <label>Lý do hủy<input type="text" value={cancelFor.reason} onChange={(event) => setCancelFor((current) => current && { ...current, reason: event.target.value })} /></label>
+              {num(cancelFor.group.paidAmount) > 0 && canCreatePayment ? (
+                <>
+                  <label className="orderHoldGroupCheck"><input type="checkbox" checked={cancelFor.refund} onChange={(event) => setCancelFor((current) => current && { ...current, refund: event.target.checked })} /> Tạo phiếu chi hoàn tiền nháp</label>
+                  {cancelFor.refund ? <label>Số tiền hoàn<input type="number" min="0" value={cancelFor.amount} onChange={(event) => setCancelFor((current) => current && { ...current, amount: event.target.value })} /></label> : null}
+                  {cancelFor.refund ? <label>Người duyệt<select value={cancelFor.approverId} onChange={(event) => setCancelFor((current) => current && { ...current, approverId: event.target.value })}><option value="">Ai có quyền duyệt cũng được</option>{paymentApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label> : null}
+                </>
+              ) : null}
+            </div>
+            {num(cancelFor.group.paidAmount) > 0 ? <p className="orderHoldGroupTotal">Phiếu hoàn tiền là phiếu chi loại "Hoàn tiền khách hàng" ở trạng thái nháp, gắn với đơn này; kế toán duyệt rồi mới chi.</p> : null}
+            {error ? <p className="orderFinanceError" role="alert">{error}</p> : null}
+            <div className="modalActions"><button type="button" className="secondaryButton" onClick={() => setCancelFor(null)}>Bỏ qua</button><button type="button" className="dangerButton" disabled={busy} onClick={submitCancel}>{busy ? 'Đang hủy...' : 'Hủy nhóm'}</button></div>
+          </div>
+        </div>
+      ) : null}
 
       {receiptFor ? (
         <div className="modalOverlay orderFinanceDraftOverlay" role="dialog" aria-modal="true" aria-label="Thu tiền nhóm giữ chỗ">

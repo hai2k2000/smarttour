@@ -76,6 +76,17 @@ expect(holdGroupExpiryIntervalMs(undefined) === 300000 && holdGroupExpiryInterva
 expect(tourDocs.includes('holdGroups: {') && tourDocs.includes('holdGroupId: row.holdGroupId'), 'tour documents must carry hold groups and member groups');
 expect(panel.includes("printOrderTourDocument(popup, model, 'hold-confirmation', { holdGroupId: group.id })"), 'panel must print one group confirmation');
 
+// Transfer to another departure and cancel with refund.
+const transferAt = controller.indexOf("@Post(':type/:id/hold-groups/:groupId/transfer')");
+expect(transferAt >= 0 && controller.slice(transferAt, transferAt + 200).includes("@RequirePermissions('order.manage')"), 'hold group transfer must require order.manage');
+expect(helper.includes('export async function transferHoldGroup') && helper.includes("approvalStatus: { in: ['DRAFT', 'PENDING'] }"), 'transfer must refuse groups with receipts waiting for approval');
+expect(helper.includes('applyOrderReceipt(tx, order.id, -paid)') && helper.includes('applyOrderReceipt(tx, target.id, paid)'), 'approved money must follow the group');
+expect(helper.includes('tx.orderMember.updateMany') && helper.includes('tx.financeReceiptOrder.updateMany'), 'members and receipt lines must move with the group');
+expect(helper.indexOf('recalcOrderFromHoldGroups(tx, target.id)') < helper.indexOf('applyOrderReceipt(tx, target.id, paid)'), 'target revenue must include the group before its money is added');
+expect(service.includes('[id, targetOrderId].sort()') && service.includes('this.lifecycle.assertEditable(target)'), 'transfer must lock both orders in a stable order and respect settlement locks');
+expect(panel.includes("voucherType: 'CUSTOMER_REFUND'") && panel.includes('refundAmount > num(group.paidAmount)'), 'cancel must offer a capped refund draft');
+expect(!panel.includes('window.prompt(`Lý do hủy'), 'cancel must use the dialog, not a browser prompt');
+
 if (failures.length) {
   console.error('Order hold groups contract failed:\n- ' + failures.join('\n- '));
   process.exit(1);
