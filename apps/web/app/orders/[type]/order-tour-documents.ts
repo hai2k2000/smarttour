@@ -94,7 +94,36 @@ export type OrderTourDocumentsModel = {
     nationality: string | null;
     passengerType: string | null;
     note: string | null;
+    holdGroupId?: string | null;
   }>;
+  /** FIT orders only: seat hold groups (nhóm giữ chỗ). */
+  holdGroups?: OrderTourHoldGroup[];
+};
+
+export type OrderTourHoldGroup = {
+  id: string;
+  code: string;
+  customerName: string | null;
+  agencyName: string | null;
+  contactName: string;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  adultQty: number;
+  childQty: number;
+  infantQty: number;
+  adultPrice: number;
+  childPrice: number;
+  infantPrice: number;
+  surcharge: number;
+  discount: number;
+  amount: number;
+  depositRequired: number;
+  paidAmount: number;
+  holdUntil: string | null;
+  depositDeadline: string | null;
+  status: 'HOLDING' | 'DEPOSITED' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
+  salesOwner: string | null;
+  note: string | null;
 };
 
 export type OrderTourDocumentKind =
@@ -104,7 +133,9 @@ export type OrderTourDocumentKind =
   | 'settlement-by-service'
   | 'members'
   | 'members-short'
-  | 'handover';
+  | 'handover'
+  | 'hold-confirmation'
+  | 'members-by-group';
 
 export const ORDER_TOUR_DOCUMENT_KINDS: Array<{ kind: OrderTourDocumentKind; label: string }> = [
   { kind: 'tour-order', label: 'Lệnh điều tour' },
@@ -114,7 +145,16 @@ export const ORDER_TOUR_DOCUMENT_KINDS: Array<{ kind: OrderTourDocumentKind; lab
   { kind: 'members', label: 'Danh sách thành viên (đầy đủ)' },
   { kind: 'members-short', label: 'Danh sách thành viên (rút gọn)' },
   { kind: 'handover', label: 'Biên bản bàn giao dụng cụ' },
+  { kind: 'hold-confirmation', label: 'Xác nhận giữ chỗ (các nhóm)' },
+  { kind: 'members-by-group', label: 'Danh sách khách theo nhóm' },
 ];
+
+const FIT_ONLY_KINDS: OrderTourDocumentKind[] = ['hold-confirmation', 'members-by-group'];
+
+/** Document kinds offered for an order type: hold group papers only exist on FIT tour orders. */
+export function orderTourDocumentKinds(type: string) {
+  return type === 'fit-tours' || type === 'FIT_TOUR' ? ORDER_TOUR_DOCUMENT_KINDS : ORDER_TOUR_DOCUMENT_KINDS.filter((entry) => !FIT_ONLY_KINDS.includes(entry.kind));
+}
 
 const TITLES: Record<OrderTourDocumentKind, string> = {
   'tour-order': 'LỆNH ĐIỀU TOUR',
@@ -124,6 +164,8 @@ const TITLES: Record<OrderTourDocumentKind, string> = {
   members: 'DANH SÁCH THÀNH VIÊN ĐOÀN',
   'members-short': 'DANH SÁCH THÀNH VIÊN ĐOÀN',
   handover: 'BIÊN BẢN BÀN GIAO DỤNG CỤ',
+  'hold-confirmation': 'XÁC NHẬN GIỮ CHỖ',
+  'members-by-group': 'DANH SÁCH KHÁCH THEO NHÓM',
 };
 
 const FILE_SUFFIX: Record<OrderTourDocumentKind, string> = {
@@ -134,6 +176,8 @@ const FILE_SUFFIX: Record<OrderTourDocumentKind, string> = {
   members: 'ds-thanh-vien',
   'members-short': 'ds-thanh-vien-rut-gon',
   handover: 'ban-giao',
+  'hold-confirmation': 'xac-nhan-giu-cho',
+  'members-by-group': 'ds-khach-theo-nhom',
 };
 
 export function escapeHtml(value: unknown) {
@@ -326,6 +370,77 @@ function membersBody(model: OrderTourDocumentsModel, short: boolean) {
   return `${header(model)}<h2>Danh sách (${model.members.length} khách)</h2>${table(headers, rows)}`;
 }
 
+const HOLD_STATUS: Record<OrderTourHoldGroup['status'], string> = {
+  HOLDING: 'Giữ chỗ',
+  DEPOSITED: 'Đã cọc',
+  CONFIRMED: 'Xác nhận',
+  CANCELLED: 'Đã hủy',
+  EXPIRED: 'Hết hạn',
+};
+
+function dateTime(value?: string | null) {
+  if (!value) return '-';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function activeHoldGroups(model: OrderTourDocumentsModel, groupId?: string) {
+  const groups = model.holdGroups ?? [];
+  if (groupId) return groups.filter((group) => group.id === groupId);
+  return groups.filter((group) => group.status === 'HOLDING' || group.status === 'DEPOSITED' || group.status === 'CONFIRMED');
+}
+
+function holdGroupPax(group: OrderTourHoldGroup) {
+  return `${group.adultQty} NL / ${group.childQty} TE / ${group.infantQty} EB`;
+}
+
+function holdConfirmationPage(model: OrderTourDocumentsModel, group: OrderTourHoldGroup) {
+  const o = model.order;
+  const lines: string[][] = [];
+  const priceLine = (label: string, quantity: number, price: number) => {
+    if (quantity > 0) lines.push([cell(label), num(qty(quantity)), num(money(price)), num(money(quantity * price))]);
+  };
+  priceLine('Người lớn', group.adultQty, group.adultPrice);
+  priceLine('Trẻ em', group.childQty, group.childPrice);
+  priceLine('Em bé', group.infantQty, group.infantPrice);
+  if (group.surcharge) lines.push([cell('Phụ thu'), '', '', num(money(group.surcharge))]);
+  if (group.discount) lines.push([cell('Giảm giá'), '', '', num(`-${money(group.discount)}`)]);
+  const remaining = Math.max(group.amount - group.paidAmount, 0);
+  const depositOwed = Math.max(group.depositRequired - group.paidAmount, 0);
+  const members = model.members.filter((member) => member.holdGroupId === group.id);
+  return `<table class="documentBlocks"><tbody><tr>
+      <td><table class="infoTable"><tbody>${info('Mã nhóm', group.code)}${info('Khách hàng', group.customerName ?? group.contactName)}${info('Đại lý', group.agencyName)}${info('Người liên hệ', group.contactName)}${info('Điện thoại', group.contactPhone)}${info('Email', group.contactEmail)}</tbody></table></td>
+      <td><table class="infoTable"><tbody>${info('Tour', o.name)}${info('Mã tour', o.tourCode)}${info('Hành trình', o.route)}${info('Ngày đi', date(o.startDate))}${info('Ngày về', date(o.endDate))}${info('Trạng thái', HOLD_STATUS[group.status])}</tbody></table></td>
+    </tr></tbody></table>
+    <h2>Số chỗ và giá (${escapeHtml(holdGroupPax(group))})</h2>
+    ${table(['Hạng mục', 'Số lượng', 'Đơn giá', 'Thành tiền'], lines, [escapeHtml('Tổng cộng'), '', '', num(money(group.amount))])}
+    <h2>Thanh toán</h2>
+    <table class="infoTable totals"><tbody>${info('Tiền cọc yêu cầu', money(group.depositRequired))}${info('Đã thanh toán', money(group.paidAmount))}${info('Còn phải cọc', money(depositOwed))}${info('Còn phải thanh toán', money(remaining))}${info('Hạn giữ chỗ', dateTime(group.holdUntil))}${info('Hạn đặt cọc', dateTime(group.depositDeadline))}</tbody></table>
+    ${members.length ? `<h2>Danh sách khách (${members.length})</h2>${table(['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Loại khách'], members.map((member, index) => [num(String(index + 1)), cell(member.fullName), cell(member.gender), cell(date(member.birthday)), cell(member.passengerType)]))}` : ''}
+    ${group.note ? `<div class="note"><strong>Ghi chú</strong><p>${multiline(group.note)}</p></div>` : ''}
+    <p class="muted">Chỗ chỉ được giữ đến hạn giữ chỗ nêu trên. Quá hạn mà chưa đặt cọc, hệ thống tự trả chỗ.</p>
+    ${signatures([['Khách hàng / đại lý', group.contactName], ['Nhân viên bán', group.salesOwner ?? o.createdBy]])}`;
+}
+
+function holdConfirmationBody(model: OrderTourDocumentsModel, groupId?: string) {
+  const groups = activeHoldGroups(model, groupId);
+  if (!groups.length) return `${header(model)}<p class="muted">Chưa có nhóm giữ chỗ còn hiệu lực.</p>`;
+  return groups.map((group, index) => `${index ? '<div class="pageBreak"></div>' : ''}${holdConfirmationPage(model, group)}`).join('');
+}
+
+function membersByGroupBody(model: OrderTourDocumentsModel) {
+  const groups = activeHoldGroups(model);
+  const known = new Set(groups.map((group) => group.id));
+  const sections = groups.map((group) => {
+    const members = model.members.filter((member) => member.holdGroupId === group.id);
+    const title = `${group.code} · ${group.contactName}${group.agencyName ? ` (${group.agencyName})` : ''} · ${holdGroupPax(group)} · ${HOLD_STATUS[group.status]}`;
+    return `<h2>${escapeHtml(title)} · ${members.length} khách</h2>${table(['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Loại khách', 'CCCD / hộ chiếu', 'Điện thoại'], members.map((member, index) => [num(String(index + 1)), cell(member.fullName), cell(member.gender), cell(date(member.birthday)), cell(member.passengerType), cell(member.identityNumber), cell(member.phone)]))}`;
+  });
+  const loose = model.members.filter((member) => !member.holdGroupId || !known.has(member.holdGroupId));
+  if (loose.length) sections.push(`<h2>Chưa gắn nhóm · ${loose.length} khách</h2>${table(['STT', 'Họ và tên', 'Giới tính', 'Ngày sinh', 'Loại khách'], loose.map((member, index) => [num(String(index + 1)), cell(member.fullName), cell(member.gender), cell(date(member.birthday)), cell(member.passengerType)]))}`);
+  return `${header(model)}${sections.join('') || '<p class="muted">Chưa có nhóm giữ chỗ còn hiệu lực.</p>'}`;
+}
+
 function handoverBody(model: OrderTourDocumentsModel) {
   return `${header(model)}
     <h2>Dụng cụ bàn giao</h2>${table(['STT', 'Tên dụng cụ', 'Số lượng', 'Ghi chú', 'Đã nhận lại'], model.handoverItems.map((item, index) => [num(String(index + 1)), cell(item.itemName), num(qty(item.quantity)), cell(item.note), '']))}
@@ -360,13 +475,18 @@ const CSS = `
   .signaturesTable td { border: 0; vertical-align: top; }
   .signatureSpace { height: 58px; }
   .muted { color: #64748b; }
+  .pageBreak { page-break-before: always; break-before: page; height: 0; }
   .generated { margin-top: 18px; font-size: 9px; text-align: right; }
   @media print { body { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 `;
 
-export function orderTourDocumentHtml(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind) {
+export type OrderTourDocumentOptions = { holdGroupId?: string };
+
+export function orderTourDocumentHtml(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, options: OrderTourDocumentOptions = {}) {
   let body: string;
   if (kind === 'tour-order') body = tourOrderBody(model);
+  else if (kind === 'hold-confirmation') body = holdConfirmationBody(model, options.holdGroupId);
+  else if (kind === 'members-by-group') body = membersByGroupBody(model);
   else if (kind === 'members' || kind === 'members-short') body = membersBody(model, kind === 'members-short');
   else if (kind === 'handover') body = handoverBody(model);
   else body = settlementBody(model, kind);
@@ -380,22 +500,24 @@ export function orderTourDocumentHtml(model: OrderTourDocumentsModel, kind: Orde
   </body></html>`;
 }
 
-export function orderTourDocumentFileName(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind) {
+export function orderTourDocumentFileName(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, options: OrderTourDocumentOptions = {}) {
   const base = model.order.systemCode
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-zA-Z0-9_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `${base || 'don-hang'}-${FILE_SUFFIX[kind]}.doc`;
+  const group = options.holdGroupId ? model.holdGroups?.find((entry) => entry.id === options.holdGroupId)?.code : null;
+  const groupSuffix = group ? `-${group.replace(/[^a-zA-Z0-9_-]+/g, '-')}` : '';
+  return `${base || 'don-hang'}-${FILE_SUFFIX[kind]}${groupSuffix}.doc`;
 }
 
-export function downloadOrderTourDocument(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind) {
-  const blob = new Blob(['﻿', orderTourDocumentHtml(model, kind)], { type: 'application/msword;charset=utf-8' });
+export function downloadOrderTourDocument(model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, options: OrderTourDocumentOptions = {}) {
+  const blob = new Blob(['﻿', orderTourDocumentHtml(model, kind, options)], { type: 'application/msword;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   try {
     link.href = url;
-    link.download = orderTourDocumentFileName(model, kind);
+    link.download = orderTourDocumentFileName(model, kind, options);
     document.body.appendChild(link);
     link.click();
   } finally {
@@ -404,10 +526,10 @@ export function downloadOrderTourDocument(model: OrderTourDocumentsModel, kind: 
   }
 }
 
-export function printOrderTourDocument(popup: Window, model: OrderTourDocumentsModel, kind: OrderTourDocumentKind) {
+export function printOrderTourDocument(popup: Window, model: OrderTourDocumentsModel, kind: OrderTourDocumentKind, options: OrderTourDocumentOptions = {}) {
   popup.document.open();
   try {
-    popup.document.write(orderTourDocumentHtml(model, kind));
+    popup.document.write(orderTourDocumentHtml(model, kind, options));
   } finally {
     popup.document.close();
   }

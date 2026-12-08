@@ -7,7 +7,7 @@ import { usePermissions } from '../../usePermissions';
 import type { OrderRouteType } from '../order-config';
 import {
   downloadOrderTourDocument,
-  ORDER_TOUR_DOCUMENT_KINDS,
+  orderTourDocumentKinds,
   type OrderTourDocumentKind,
   type OrderTourDocumentsModel,
   printOrderTourDocument,
@@ -50,7 +50,8 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
     return response.json() as Promise<OrderTourDocumentsModel>;
   }
 
-  const label = ORDER_TOUR_DOCUMENT_KINDS.find((entry) => entry.kind === kind)?.label ?? 'Chứng từ';
+  const kinds = orderTourDocumentKinds(type);
+  const label = kinds.find((entry) => entry.kind === kind)?.label ?? 'Chứng từ';
 
   async function run(mode: 'word' | 'print') {
     if (disabled || inFlight.current) return;
@@ -92,7 +93,7 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
   return (
     <span className="orderTourDocuments">
       <select aria-label="Chọn chứng từ tour" value={kind} disabled={off} onChange={(event) => setKind(event.target.value as OrderTourDocumentKind)}>
-        {ORDER_TOUR_DOCUMENT_KINDS.map((entry) => <option key={entry.kind} value={entry.kind}>{entry.label}</option>)}
+        {kinds.map((entry) => <option key={entry.kind} value={entry.kind}>{entry.label}</option>)}
       </select>
       <button type="button" className="secondaryButton" disabled={off} onClick={() => run('word')} title={`Tải ${label} dạng Word`}>
         <Download size={17} /> Word

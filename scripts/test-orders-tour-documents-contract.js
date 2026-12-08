@@ -42,7 +42,7 @@ vm.runInNewContext(compiled, {
     throw new Error(`unexpected require ${name}`);
   },
 });
-const { orderTourDocumentHtml, orderTourDocumentFileName, ORDER_TOUR_DOCUMENT_KINDS } = mod.exports;
+const { orderTourDocumentHtml, orderTourDocumentFileName, ORDER_TOUR_DOCUMENT_KINDS, orderTourDocumentKinds } = mod.exports;
 
 const model = {
   version: 1,
@@ -66,7 +66,9 @@ const model = {
   members: [{ id: 'm1', fullName: 'Nguyễn Văn A', gender: 'Nam', birthday: '1990-01-02T00:00:00.000Z', phone: '0901', identityNumber: '0123', nationality: 'VN', passengerType: 'ADULT', note: null }],
 };
 
-expect(ORDER_TOUR_DOCUMENT_KINDS.length === 7, 'expected 7 document kinds');
+expect(ORDER_TOUR_DOCUMENT_KINDS.length === 9, 'expected 9 document kinds');
+expect(orderTourDocumentKinds('landtours').length === 7, 'non-FIT orders must not offer hold group documents');
+expect(orderTourDocumentKinds('fit-tours').some((entry) => entry.kind === 'hold-confirmation'), 'FIT orders must offer hold confirmation');
 for (const { kind } of ORDER_TOUR_DOCUMENT_KINDS) {
   const html = orderTourDocumentHtml(model, kind);
   expect(!html.includes('<script>'), `${kind}: order name must be escaped`);
@@ -86,6 +88,31 @@ const short = orderTourDocumentHtml(model, 'members-short');
 expect(short.includes('Nguyễn Văn A') && !short.includes('0123'), 'short member list must hide identity numbers');
 expect(orderTourDocumentHtml(model, 'members').includes('0123'), 'full member list must show identity numbers');
 expect(orderTourDocumentFileName(model, 'tour-order') === 'S2-1226-DTB-01-lenh-dieu-tour.doc', 'file name must be ASCII safe');
+
+const holdGroup = (id, code, status, extra = {}) => ({
+  id, code, customerName: null, agencyName: 'Đại lý <b>', contactName: `Liên hệ ${code}`, contactPhone: '0988', contactEmail: null,
+  adultQty: 2, childQty: 1, infantQty: 0, adultPrice: 2000000, childPrice: 1000000, infantPrice: 0, surcharge: 200000, discount: 0,
+  amount: 5200000, depositRequired: 2000000, paidAmount: 0, holdUntil: '2026-12-09T05:00:00.000Z', depositDeadline: null, status, salesOwner: 'Sale A', note: null, ...extra,
+});
+const fitModel = {
+  ...model,
+  holdGroups: [holdGroup('hg1', 'G01', 'DEPOSITED', { paidAmount: 2000000 }), holdGroup('hg2', 'G02', 'CANCELLED'), holdGroup('hg3', 'G03', 'HOLDING')],
+  members: [
+    { ...model.members[0], holdGroupId: 'hg1' },
+    { id: 'm2', fullName: 'Trần Thị B', gender: 'Nữ', birthday: null, phone: null, identityNumber: '0456', nationality: 'VN', passengerType: 'CHILD', note: null, holdGroupId: null },
+  ],
+};
+const confirmAll = orderTourDocumentHtml(fitModel, 'hold-confirmation');
+expect(confirmAll.includes('G01') && confirmAll.includes('G03') && !confirmAll.includes('Liên hệ G02'), 'hold confirmation must cover active groups only');
+expect(confirmAll.includes('pageBreak'), 'each group confirmation must start on a new page');
+expect(!confirmAll.includes('<b>') && confirmAll.includes('Đại lý &lt;b&gt;'), 'hold confirmation must escape agency name');
+const confirmOne = orderTourDocumentHtml(fitModel, 'hold-confirmation', { holdGroupId: 'hg1' });
+expect(confirmOne.includes('G01') && !confirmOne.includes('Liên hệ G03') && confirmOne.includes('Nguyễn Văn A'), 'single group confirmation must show that group and its members');
+expect(confirmOne.includes((3200000).toLocaleString('vi-VN')), 'confirmation must show the remaining amount');
+expect(orderTourDocumentFileName(fitModel, 'hold-confirmation', { holdGroupId: 'hg1' }) === 'S2-1226-DTB-01-xac-nhan-giu-cho-G01.doc', 'group confirmation file name must carry the group code');
+const byGroup = orderTourDocumentHtml(fitModel, 'members-by-group');
+expect(byGroup.includes('G01') && byGroup.includes('Nguyễn Văn A') && byGroup.includes('Chưa gắn nhóm') && byGroup.includes('Trần Thị B'), 'member list by group must split members by group and list ungrouped ones');
+expect(!byGroup.includes('Liên hệ G02'), 'member list by group must skip cancelled groups');
 
 if (failures.length) {
   console.error('FAIL_ORDERS_TOUR_DOCUMENTS_CONTRACT');

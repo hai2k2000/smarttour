@@ -61,6 +61,21 @@ const summary = summarizeHoldGroups([
 expect(summary.seatHeld === 3 && summary.seatSold === 5, `seats held/sold wrong: ${JSON.stringify(summary)}`);
 expect(summary.revenue === 12000000, `revenue must skip cancelled/expired groups: ${summary.revenue}`);
 
+// Step 3: periodic expiry sweep and group paperwork.
+const expiry = read('apps/api/src/modules/orders/order-hold-group-expiry.ts');
+const ordersModule = read('apps/api/src/modules/orders/orders.module.ts');
+const tourDocs = read('apps/api/src/modules/orders/order-tour-documents.ts');
+expect(ordersModule.includes('OrderHoldGroupExpiryService'), 'orders module must register the hold group expiry sweep');
+expect(expiry.includes("status: 'HOLDING', holdUntil: { lt: now }") && expiry.includes('FOR UPDATE') && expiry.includes('recalcOrderFromHoldGroups(tx, orderId)'), 'expiry sweep must lock each order and recalc seats');
+expect(expiry.includes('unref') && expiry.includes('clearInterval'), 'expiry timer must not keep the process alive and must stop on shutdown');
+const expiryOut = ts.transpileModule(expiry, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, experimentalDecorators: true } }).outputText;
+const expiryMod = { exports: {} };
+vm.runInNewContext(expiryOut, { module: expiryMod, exports: expiryMod.exports, process, require: (name) => (name === '@nestjs/common' ? { Injectable: () => () => undefined, Logger: class {} } : {}) });
+const { holdGroupExpiryIntervalMs } = expiryMod.exports;
+expect(holdGroupExpiryIntervalMs(undefined) === 300000 && holdGroupExpiryIntervalMs('0') === 0 && holdGroupExpiryIntervalMs('1000') === 30000 && holdGroupExpiryIntervalMs('abc') === 300000, 'expiry interval parsing wrong');
+expect(tourDocs.includes('holdGroups: {') && tourDocs.includes('holdGroupId: row.holdGroupId'), 'tour documents must carry hold groups and member groups');
+expect(panel.includes("printOrderTourDocument(popup, model, 'hold-confirmation', { holdGroupId: group.id })"), 'panel must print one group confirmation');
+
 if (failures.length) {
   console.error('Order hold groups contract failed:\n- ' + failures.join('\n- '));
   process.exit(1);

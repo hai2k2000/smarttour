@@ -5,7 +5,8 @@ import { branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 
 /**
  * Data for the tour paperwork printed from one order: tour order (lệnh điều tour),
- * settlement (quyết toán) in three layouts, member lists and the handover sheet.
+ * settlement (quyết toán) in three layouts, member lists and the handover sheet. FIT orders also carry
+ * their hold groups for the booking confirmation (xác nhận giữ chỗ) and the member list per group.
  * All layouts are rendered on the web side from this one persisted snapshot.
  */
 
@@ -80,8 +81,36 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
         orderBy: { sortOrder: 'asc' },
       },
       members: {
-        select: { id: true, fullName: true, gender: true, birthday: true, phone: true, identityNumber: true, nationality: true, passengerType: true, note: true },
+        select: { id: true, fullName: true, gender: true, birthday: true, phone: true, identityNumber: true, nationality: true, passengerType: true, note: true, holdGroupId: true },
         orderBy: { sortOrder: 'asc' },
+      },
+      holdGroups: {
+        select: {
+          id: true,
+          code: true,
+          agencyName: true,
+          contactName: true,
+          contactPhone: true,
+          contactEmail: true,
+          adultQty: true,
+          childQty: true,
+          infantQty: true,
+          adultPrice: true,
+          childPrice: true,
+          infantPrice: true,
+          surcharge: true,
+          discount: true,
+          amount: true,
+          depositRequired: true,
+          paidAmount: true,
+          holdUntil: true,
+          depositDeadline: true,
+          status: true,
+          salesOwner: true,
+          note: true,
+          customer: { select: { fullName: true } },
+        },
+        orderBy: { code: 'asc' },
       },
       financePayments: {
         // Reversal rows of cancelled payments are APPROVED too; skip them so a cancelled payment nets to zero.
@@ -183,6 +212,32 @@ export async function getOrderTourDocuments(prisma: PrismaService, type: OrderTy
       nationality: row.nationality,
       passengerType: row.passengerType,
       note: row.note,
+      holdGroupId: row.holdGroupId,
+    })),
+    holdGroups: order.holdGroups.map((group) => ({
+      id: group.id,
+      code: group.code,
+      customerName: group.customer?.fullName ?? null,
+      agencyName: group.agencyName,
+      contactName: group.contactName,
+      contactPhone: group.contactPhone,
+      contactEmail: group.contactEmail,
+      adultQty: group.adultQty,
+      childQty: group.childQty,
+      infantQty: group.infantQty,
+      adultPrice: number(group.adultPrice),
+      childPrice: number(group.childPrice),
+      infantPrice: number(group.infantPrice),
+      surcharge: number(group.surcharge),
+      discount: number(group.discount),
+      amount: number(group.amount),
+      depositRequired: number(group.depositRequired),
+      paidAmount: number(group.paidAmount),
+      holdUntil: iso(group.holdUntil),
+      depositDeadline: iso(group.depositDeadline),
+      status: group.status,
+      salesOwner: group.salesOwner,
+      note: group.note,
     })),
   };
 }

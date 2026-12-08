@@ -2,10 +2,12 @@
 
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { UseFormRegisterReturn } from 'react-hook-form';
-import { authFetch, authJsonHeaders } from '../../authFetch';
+import { Printer } from 'lucide-react';
+import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { usePermissions } from '../../usePermissions';
 import { CustomerPicker, type CustomerOption } from './OrderPickers';
 import { approverLabel, useFinanceApprovers } from '../../finance/financeApprovers';
+import { printOrderTourDocument, type OrderTourDocumentsModel } from './order-tour-documents';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -145,6 +147,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
   const canCreateCustomer = can('customer.manage');
   const [draft, setDraft] = useState<Draft | null>(null);
   const canCreateReceipt = can('finance.receipt.create');
+  const canPrint = can('order.view') && can('order.export');
   const receiptApprovers = useFinanceApprovers('receipts', canCreateReceipt);
   const [receiptFor, setReceiptFor] = useState<{ group: HoldGroup; amount: string; paymentMethod: string; paymentDate: string; approverId: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -156,6 +159,32 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
   const seatSold = num(order.seatSold);
   const seatsLeft = seatTotal > 0 ? Math.max(0, seatTotal - seatHeld - seatSold) : null;
   const activeRevenue = useMemo(() => groups.filter((group) => ['HOLDING', 'DEPOSITED', 'CONFIRMED'].includes(group.status)).reduce((sum, group) => sum + num(group.amount), 0), [groups]);
+
+  async function printConfirmation(group: HoldGroup) {
+    setError('');
+    setNotice('');
+    const popup = window.open('', '_blank');
+    if (!popup) {
+      setError('Không mở được cửa sổ In / PDF. Cho phép cửa sổ bật lên cho trang này rồi thử lại.');
+      return;
+    }
+    popup.opener = null;
+    popup.document.write('<!doctype html><html lang="vi"><body><p>Đang tải dữ liệu đã lưu...</p></body></html>');
+    try {
+      const response = await authFetch(`${API_URL}/api/orders/${typePath}/${order.id}/tour-documents`, { cache: 'no-store', headers: authHeaders() });
+      if (!response.ok) throw new Error(await apiError(response));
+      const model = (await response.json()) as OrderTourDocumentsModel;
+      printOrderTourDocument(popup, model, 'hold-confirmation', { holdGroupId: group.id });
+      setNotice(`Đã mở xác nhận giữ chỗ nhóm ${group.code}.`);
+    } catch (caught) {
+      try {
+        popup.close();
+      } catch {
+        // popup may already be closed
+      }
+      setError(caught instanceof Error && caught.message ? `Không tải được xác nhận giữ chỗ: ${caught.message}` : 'Không tải được xác nhận giữ chỗ.');
+    }
+  }
 
   async function send(path: string, method: 'POST' | 'PUT', body: unknown, success: string) {
     setBusy(true);
@@ -311,6 +340,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged }: { o
                   <td><span className={`statusPill status-${group.status.toLowerCase()}`}>{statusLabels[group.status]}</span></td>
                   <td className="orderHoldGroupActions">
                     {canManage && !['CANCELLED', 'EXPIRED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => { setError(''); setDraft(draftFromGroup(group)); }}>Sửa</button> : null}
+                    {canPrint && group.status !== 'CANCELLED' ? <button type="button" className="secondaryButton" disabled={busy} title={`In xác nhận giữ chỗ nhóm ${group.code}`} aria-label={`In xác nhận giữ chỗ nhóm ${group.code}`} onClick={() => void printConfirmation(group)}><Printer size={15} /></button> : null}
                     {canCreateReceipt && !['CANCELLED', 'EXPIRED'].includes(group.status) && num(group.amount) > num(group.paidAmount) ? <button type="button" disabled={busy} onClick={() => openReceipt(group)}>Thu tiền</button> : null}
                     {canManage && group.status === 'HOLDING' ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'DEPOSITED')}>Đã cọc</button> : null}
                     {canManage && ['HOLDING', 'DEPOSITED'].includes(group.status) ? <button type="button" className="secondaryButton" disabled={busy} onClick={() => setStatus(group, 'CONFIRMED')}>Xác nhận</button> : null}
