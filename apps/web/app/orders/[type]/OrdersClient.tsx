@@ -451,7 +451,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const [formOpen, setFormOpen] = useState(false);
   const [financeOrder, setFinanceOrder] = useState<OrderFinanceOrder | null>(null);
   const [holdOrder, setHoldOrder] = useState<HoldGroupOrder | null>(null);
-  const { register, control, handleSubmit, reset, setValue, formState: { isSubmitting } } = useForm<OrderForm>({ resolver: zodResolver(orderSchema) as any, defaultValues: makeDefaultValues(), shouldUnregister: false });
+  const { register, control, handleSubmit, reset, setValue, getValues, formState: { isSubmitting } } = useForm<OrderForm>({ resolver: zodResolver(orderSchema) as any, defaultValues: makeDefaultValues(), shouldUnregister: false });
   const values = useWatch({ control });
   const hotelServices = useMemo(() => flattenHotelServiceOptions(hotelSuppliers), [hotelSuppliers]);
   const arrays = {
@@ -681,7 +681,21 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
     setValue('seatSold', safeNumber(updated.seatSold));
   }
   function closeForm() { setBookingApproval({}); setEditingId(null); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setFormOpen(false); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); }
-  function openCreate() { if (!canManageOrders) { setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n t\u1ea1o \u0111\u01a1n h\u00e0ng.'); return; } setEditingId(null); setBookingApproval({}); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setActiveStep(0); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); setFormOpen(true); }
+  function openCreate() { if (!canManageOrders) { setMessage('B\u1ea1n kh\u00f4ng c\u00f3 quy\u1ec1n t\u1ea1o \u0111\u01a1n h\u00e0ng.'); return; } setEditingId(null); setBookingApproval({}); setOriginalStatus(''); setFinanceOrder(null); setHoldOrder(null); setActiveStep(0); setMessage(''); if (isHotelBooking) setHotelSuppliers(initialHotelSuppliers); reset(makeDefaultValues()); setFormOpen(true); void prefillDefaultTerms(); }
+  /** New order: put the default terms of this order type (Cấu hình công ty → Điều khoản mặc định) into the terms rows. */
+  async function prefillDefaultTerms() {
+    try {
+      const response = await authFetch(`${browserApiBase()}/api/settings/order-terms/${type}`, { cache: 'no-store', headers: authHeaders() });
+      if (!response.ok) return;
+      const rows = await response.json();
+      if (!Array.isArray(rows) || !rows.length) return;
+      const current = getValues('terms');
+      if (current.some((row) => hasAnyText(row, ['terms', 'notes']))) return;
+      arrays.terms.replace(rows.map((row: { language?: string; terms?: string; notes?: string }) => ({ id: '', language: row.language || 'VN', terms: row.terms || '', notes: row.notes || '' })));
+    } catch {
+      // Defaults are a convenience; the form still works without them.
+    }
+  }
   return (
     <OrderPickerContext.Provider value={pickerData}>
     <HoldGroupOptionsContext.Provider value={holdOrder?.holdGroups || []}>

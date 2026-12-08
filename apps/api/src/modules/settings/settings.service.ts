@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderType } from '@prisma/client';
 import { DEFAULT_ORDER_CODE_PATTERNS, orderCodePatternError, renderOrderCode } from '../orders/order-codes';
-import { UpdateOrderCodeSettingsDto } from './dto/order-code-setting.dto';
+import { ORDER_TERM_LANGUAGES, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
+import { ORDER_TYPES } from '../orders/orders.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RequestUser } from '../auth/data-scope';
 import { UpdateCompanySettingDto } from './dto/company-setting.dto';
@@ -68,5 +69,36 @@ export class SettingsService {
       }
     });
     return this.getOrderCodes();
+  }
+
+  async getOrderTermTemplates() {
+    const rows = await this.prisma.orderTermTemplate.findMany({ select: { type: true, language: true, terms: true, notes: true } });
+    return (Object.keys(DEFAULT_ORDER_CODE_PATTERNS) as OrderType[]).flatMap((type) =>
+      ORDER_TERM_LANGUAGES.map((language) => {
+        const row = rows.find((item) => item.type === type && item.language === language);
+        return { type, language, terms: row?.terms ?? '', notes: row?.notes ?? '' };
+      }),
+    );
+  }
+
+  /** Terms to prefill on a new order of this type; only languages with content. */
+  async orderTermTemplatesFor(typePath: string) {
+    const type = ORDER_TYPES[typePath];
+    if (!type) throw new NotFoundException('Không tìm thấy loại đơn');
+    const rows = await this.prisma.orderTermTemplate.findMany({ where: { type }, select: { language: true, terms: true, notes: true } });
+    return ORDER_TERM_LANGUAGES.flatMap((language) => rows.filter((row) => row.language === language && (row.terms || row.notes)).map((row) => ({ language, terms: row.terms ?? '', notes: row.notes ?? '' })));
+  }
+
+  async updateOrderTermTemplates(dto: UpdateOrderTermTemplatesDto, user?: RequestUser) {
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of dto.items) {
+        const terms = item.terms.trim() || null;
+        const notes = item.notes.trim() || null;
+        const key = { type_language: { type: item.type, language: item.language } };
+        if (!terms && !notes) await tx.orderTermTemplate.deleteMany({ where: { type: item.type, language: item.language } });
+        else await tx.orderTermTemplate.upsert({ where: key, create: { type: item.type, language: item.language, terms, notes, updatedBy: user?.id ?? null }, update: { terms, notes, updatedBy: user?.id ?? null } });
+      }
+    });
+    return this.getOrderTermTemplates();
   }
 }

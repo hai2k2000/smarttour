@@ -5,7 +5,7 @@ import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 
 type Row = { type: string; pattern: string; defaultPattern: string; isDefault: boolean; example: string };
 
-const TYPE_LABELS: Record<string, string> = {
+export const ORDER_TYPE_LABELS: Record<string, string> = {
   FIT_TOUR: 'Tour FIT (ghép lẻ)',
   GIT_COMBO: 'Tour GIT / Combo',
   LANDTOUR: 'LandTour',
@@ -71,13 +71,13 @@ export default function OrderCodeSettings() {
             <tbody>
               {rows.map((row, index) => (
                 <tr key={row.type}>
-                  <td>{TYPE_LABELS[row.type] ?? row.type}</td>
+                  <td>{ORDER_TYPE_LABELS[row.type] ?? row.type}</td>
                   <td>
                     <input
                       value={row.pattern}
                       maxLength={60}
                       disabled={loading || busy}
-                      aria-label={`Cấu trúc mã ${TYPE_LABELS[row.type] ?? row.type}`}
+                      aria-label={`Cấu trúc mã ${ORDER_TYPE_LABELS[row.type] ?? row.type}`}
                       onChange={(event) => setRows((current) => current.map((item, i) => (i === index ? { ...item, pattern: event.target.value } : item)))}
                     />
                   </td>

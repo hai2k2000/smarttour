@@ -1990,6 +1990,18 @@ model OrderCodeConfig {
   updatedAt DateTime  @updatedAt
 }
 
+/// Default terms and notes put on a new order of this type (TourKit: điều khoản mặc định theo loại đơn).
+model OrderTermTemplate {
+  type      OrderType
+  language  String    @default("VN")
+  terms     String?
+  notes     String?
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+
+  @@id([type, language])
+}
+
 model CustomerTypeConfig {
   id          String     @id @default(uuid())
   code        String     @unique

@@ -2589,3 +2589,9 @@ label { min-width: 0; }
 .orderCodeTable th:nth-child(4) { width: 16%; }
 .orderCodeTable td { vertical-align: middle; }
 .orderCodeTable td:last-child { white-space: nowrap; }
+.orderTermTypePick { display: grid; gap: 4px; max-width: 320px; margin-bottom: 12px; }
+.orderTermGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.orderTermBlock { border: 1px solid var(--border, #dbe7df); border-radius: 8px; padding: 10px 12px 12px; display: grid; gap: 8px; margin: 0; }
+.orderTermBlock legend { font-weight: 600; padding: 0 6px; }
+.orderTermBlock label { display: grid; gap: 4px; }
+@media (max-width: 900px) { .orderTermGrid { grid-template-columns: 1fr; } }

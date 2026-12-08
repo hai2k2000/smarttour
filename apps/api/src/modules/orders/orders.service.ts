@@ -23,7 +23,7 @@ import { assertMemberGroups, changeHoldGroupStatus, createHoldGroup, expireHoldG
 import { assertOrderSupplierServiceLinks, listOrderCustomerOptions, listOrderServiceOptions } from './order-service-links';
 import { ensureOrderTour, syncOrderTour } from './order-tour-sync';
 
-const ORDER_TYPES: Record<string, OrderType> = {
+export const ORDER_TYPES: Record<string, OrderType> = {
   fit: 'FIT_TOUR',
   'fit-tours': 'FIT_TOUR',
   git: 'GIT_COMBO',
