@@ -1,5 +1,6 @@
 # Progress
 
+- Excel export of order documents (2026-12-09): downloaded tour-order, settlement and by-supplier .xlsx from a local LandTour order via Playwright and read them back with openpyxl (numbers numeric, 68.3% margin). Contract `scripts/test-order-excel-export-contract.js` builds the ZIP and checks each layout.
 - Supplier booking email (2026-12-09): picked a supplier on a local LandTour order, emailed through the SMTP sink; the .doc attachment held only that supplier's line (8,000,000). Tour documents contract renders it and checks other suppliers and revenue stay out.
 - Customer payment request document (2026-12-09): rendered from a real local order (company block, 30,000,000 due, bank account, transfer note). Tour documents contract renders it and checks no cost/profit leaks; supplier-field check narrowed to the supplier select.
 - Order list status tabs (2026-12-09): local LandTour list showed 11/11/0/0/0/2/2 and the Chưa thu hết tab narrowed the table to 2 rows. Contract `scripts/test-order-list-buckets-contract.js` in CI.

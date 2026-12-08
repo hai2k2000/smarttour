@@ -1,11 +1,13 @@
 'use client';
 
-import { Download, Mail, Printer } from 'lucide-react';
+import { Download, FileSpreadsheet, Mail, Printer } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { authFetch, authHeaders } from '../../authFetch';
 import { usePermissions } from '../../usePermissions';
 import type { OrderRouteType } from '../order-config';
+import { downloadXlsx } from '../../xlsx-writer';
 import OrderEmailDialog from './OrderEmailDialog';
+import { orderTourDocumentSheets, orderTourSheetFileName } from './order-tour-sheets';
 import {
   downloadOrderTourDocument,
   orderSuppliers,
@@ -73,7 +75,7 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
   const kinds = orderTourDocumentKinds(type);
   const label = kinds.find((entry) => entry.kind === kind)?.label ?? 'Chứng từ';
 
-  async function run(mode: 'word' | 'print') {
+  async function run(mode: 'word' | 'print' | 'excel') {
     if (disabled || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -92,6 +94,14 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
       if (popup) {
         printOrderTourDocument(popup, model, kind, options);
         onMessage(`Đã mở bản In / PDF: ${label}.`);
+      } else if (mode === 'excel') {
+        const sheets = orderTourDocumentSheets(model, kind, options);
+        if (!sheets.length) {
+          onMessage(`${label} chưa có bản Excel.`);
+          return;
+        }
+        downloadXlsx(orderTourSheetFileName(model, kind, options), sheets);
+        onMessage(`Đã tải ${label} (.xlsx).`);
       } else {
         downloadOrderTourDocument(model, kind, options);
         onMessage(`Đã tải ${label} (.doc).`);
@@ -122,6 +132,9 @@ export default function OrderTourDocumentActions({ type, orderId, disabled, onMe
       ) : null}
       <button type="button" className="secondaryButton" disabled={off} onClick={() => run('word')} title={`Tải ${label} dạng Word`}>
         <Download size={17} /> Word
+      </button>
+      <button type="button" className="secondaryButton" disabled={off} onClick={() => run('excel')} title={`Tải ${label} dạng Excel`}>
+        <FileSpreadsheet size={17} /> Excel
       </button>
       <button type="button" className="secondaryButton" disabled={off} onClick={() => run('print')} title={`In ${label}`}>
         <Printer size={17} /> In
