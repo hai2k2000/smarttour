@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderType } from '@prisma/client';
 import { DEFAULT_ORDER_CODE_PATTERNS, orderCodePatternError, renderOrderCode } from '../orders/order-codes';
-import { ORDER_TERM_LANGUAGES, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
+import { ORDER_TERM_LANGUAGES, UpdateFinanceCatalogDto, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
+import { financeCatalogError, mergeFinanceCatalog } from './finance-catalog';
 import { ORDER_TYPES } from '../orders/orders.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RequestUser } from '../auth/data-scope';
@@ -102,5 +103,27 @@ export class SettingsService {
       }
     });
     return this.getOrderTermTemplates();
+  }
+
+  async getFinanceCatalog() {
+    const rows = await this.prisma.financeCatalogItem.findMany({ select: { kind: true, code: true, label: true, active: true } });
+    return mergeFinanceCatalog(rows);
+  }
+
+  async updateFinanceCatalog(dto: UpdateFinanceCatalogDto, user?: RequestUser) {
+    const items = dto.items.map((item) => ({ kind: item.kind, code: item.code, label: item.label?.trim() || null, active: item.active }));
+    const current = await this.getFinanceCatalog();
+    const proposed = current.map((entry) => items.find((item) => item.kind === entry.kind && item.code === entry.code) ?? { kind: entry.kind, code: entry.code, label: entry.label === entry.defaultLabel ? null : entry.label, active: entry.active });
+    const error = financeCatalogError([...proposed, ...items.filter((item) => !current.some((entry) => entry.kind === item.kind && entry.code === item.code))]);
+    if (error) throw new BadRequestException(error);
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of items) {
+        const defaultLabel = current.find((entry) => entry.kind === item.kind && entry.code === item.code)?.defaultLabel;
+        const label = item.label && item.label !== defaultLabel ? item.label : null;
+        if (!label && item.active) await tx.financeCatalogItem.deleteMany({ where: { kind: item.kind, code: item.code } });
+        else await tx.financeCatalogItem.upsert({ where: { kind_code: { kind: item.kind, code: item.code } }, create: { kind: item.kind, code: item.code, label, active: item.active, updatedBy: user?.id ?? null }, update: { label, active: item.active, updatedBy: user?.id ?? null } });
+      }
+    });
+    return this.getFinanceCatalog();
   }
 }

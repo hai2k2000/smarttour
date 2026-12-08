@@ -3141,3 +3141,17 @@ model VehicleSchedule {
   @@index([status, startAt])
   @@index([orderId])
 }
+
+/// TourKit "cấu hình danh mục": company names for receipt types, payment types and payment methods, and which are offered.
+/// Codes stay the built-in enum values; a missing row means the default label and active.
+model FinanceCatalogItem {
+  /// RECEIPT_TYPE | PAYMENT_TYPE | PAYMENT_METHOD
+  kind      String
+  code      String
+  label     String?
+  active    Boolean  @default(true)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+
+  @@id([kind, code])
+}

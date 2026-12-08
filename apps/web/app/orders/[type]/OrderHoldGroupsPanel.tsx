@@ -7,6 +7,7 @@ import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { usePermissions } from '../../usePermissions';
 import { CustomerPicker, type CustomerOption } from './OrderPickers';
 import { approverLabel, useFinanceApprovers } from '../../finance/financeApprovers';
+import { useFinanceCatalog } from '../../finance/financeCatalog';
 import { printOrderTourDocument, type OrderTourDocumentsModel } from './order-tour-documents';
 import OrderEmailDialog from './OrderEmailDialog';
 
@@ -152,6 +153,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged, onRel
   const canCreateReceipt = can('finance.receipt.create');
   const canPrint = can('order.view') && can('order.export');
   const receiptApprovers = useFinanceApprovers('receipts', canCreateReceipt);
+  const financeCatalog = useFinanceCatalog();
   const [receiptFor, setReceiptFor] = useState<{ group: HoldGroup; amount: string; paymentMethod: string; paymentDate: string; approverId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [emailGroup, setEmailGroup] = useState<HoldGroup | null>(null);
@@ -500,7 +502,7 @@ export default function OrderHoldGroupsPanel({ order, typePath, onChanged, onRel
             <header><div><h2>Thu tiền nhóm {receiptFor.group.code}</h2><span>{receiptFor.group.contactName} · thành tiền {money(receiptFor.group.amount)} · đã thu {money(receiptFor.group.paidAmount)}</span></div><button type="button" className="secondaryButton" onClick={() => setReceiptFor(null)}>Đóng</button></header>
             <div className="orderFinanceDraftGrid">
               <label>Số tiền<input type="number" min="0" value={receiptFor.amount} onChange={(event) => setReceiptFor((current) => current && { ...current, amount: event.target.value })} /></label>
-              <label>Phương thức<select value={receiptFor.paymentMethod} onChange={(event) => setReceiptFor((current) => current && { ...current, paymentMethod: event.target.value })}><option value="BANK_TRANSFER">Chuyển khoản</option><option value="CASH">Tiền mặt</option><option value="CARD">Thẻ</option><option value="QR">QR</option><option value="OTHER">Khác</option></select></label>
+              <label>Phương thức<select value={receiptFor.paymentMethod} onChange={(event) => setReceiptFor((current) => current && { ...current, paymentMethod: event.target.value })}>{financeCatalog.options('PAYMENT_METHOD', ['BANK_TRANSFER', 'CASH', 'CARD', 'QR', 'OTHER']).map((method) => <option key={method.code} value={method.code}>{method.label}</option>)}</select></label>
               <label>Ngày thu<input type="date" value={receiptFor.paymentDate} onChange={(event) => setReceiptFor((current) => current && { ...current, paymentDate: event.target.value })} /></label>
               <label>Người duyệt<select value={receiptFor.approverId} onChange={(event) => setReceiptFor((current) => current && { ...current, approverId: event.target.value })}><option value="">Ai có quyền duyệt cũng được</option>{receiptApprovers.map((approver) => <option key={approver.id} value={approver.id}>{approverLabel(approver)}</option>)}</select></label>
             </div>

@@ -4,6 +4,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { FinanceApprovalStatus, FinanceCashflowEntryType, FinanceInvoiceStatus, OrderCostStatus, OrderPaymentStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
+import { FINANCE_CATALOG_DEFAULTS } from '../settings/finance-catalog';
 import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataScope, RequestUser } from '../auth/data-scope';
 import { FilesService } from '../files/files.service';
 import { containsSearch, normalizeListSearch } from '../list-search';
@@ -196,6 +197,7 @@ export class FinanceService {
     const fromOrder = dto?.source === 'ORDER';
     dto = applyWriteDataScope(this.financeWriteInput(dto), user);
     const actor = this.actor(user);
+    await this.assertCatalogActive([['RECEIPT_TYPE', dto.receiptType], ['PAYMENT_METHOD', dto.paymentMethod]]);
     return this.prisma.$transaction(async (tx) => {
       const receiptCode = this.text(dto.receiptCode) || await this.nextCode(tx, 'FINANCE_RECEIPT', 'PT', this.date(dto.paymentDate), this.text(dto.branch));
       const orders = this.receiptOrders(dto);
@@ -434,6 +436,7 @@ export class FinanceService {
   async createPayment(dto: AnyRecord, user?: RequestUser) {
     dto = applyWriteDataScope(this.financeWriteInput(dto), user);
     const actor = this.actor(user);
+    await this.assertCatalogActive([['PAYMENT_TYPE', dto.voucherType], ['PAYMENT_METHOD', dto.paymentMethod]]);
     return this.prisma.$transaction(async (tx) => {
       const voucherCode = this.text(dto.voucherCode) || await this.nextCode(tx, 'FINANCE_PAYMENT', 'PC', this.date(dto.paymentDate), this.text(dto.branch));
       await assertPaymentLinks(tx, { supplierId: this.text(dto.supplierId), orderId: this.text(dto.orderId), operationVoucherId: this.text(dto.operationVoucherId) }, user);
@@ -1589,6 +1592,17 @@ export class FinanceService {
     }
     if (Number.isNaN(date.getTime())) throw new BadRequestException(`${label} không hợp lệ`);
     return date;
+  }
+
+  /** New vouchers may not use a type or method the company switched off in Cấu hình danh mục (existing ones keep theirs). */
+  private async assertCatalogActive(pairs: Array<[string, unknown]>) {
+    const wanted = pairs.map(([kind, value]) => ({ kind, code: this.text(value) })).filter((pair): pair is { kind: string; code: string } => Boolean(pair.code));
+    if (!wanted.length) return;
+    const off = await this.prisma.financeCatalogItem.findMany({ where: { active: false, OR: wanted }, select: { kind: true, code: true, label: true } });
+    if (off.length) {
+      const defaults = FINANCE_CATALOG_DEFAULTS[off[0].kind as keyof typeof FINANCE_CATALOG_DEFAULTS] as Record<string, string> | undefined;
+      throw new BadRequestException(`"${off[0].label || defaults?.[off[0].code] || off[0].code}" đã ngừng dùng trong cấu hình danh mục`);
+    }
   }
 
   private enumValue(value: unknown, allowed: string[], fallback: string, label: string) {

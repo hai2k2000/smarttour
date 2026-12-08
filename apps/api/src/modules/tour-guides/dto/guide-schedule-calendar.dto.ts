@@ -11,3 +11,8 @@ export class GuideScheduleCalendarQueryDto {
   @ApiPropertyOptional({ maxLength: 100 }) @EmptyToUndefined() @Trimmed() @IsOptional() @IsString() @MaxLength(100) search?: string;
   @ApiPropertyOptional({ enum: GUIDE_CALENDAR_SCHEDULE_STATUSES }) @EmptyToUndefined() @Trimmed() @IsOptional() @IsIn(GUIDE_CALENDAR_SCHEDULE_STATUSES) status?: string;
 }
+
+export class GuideReportQueryDto {
+  @ApiPropertyOptional() @IsDateString() from!: string;
+  @ApiPropertyOptional() @IsDateString() to!: string;
+}

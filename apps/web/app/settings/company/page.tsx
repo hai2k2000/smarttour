@@ -4,6 +4,7 @@ import { ServerPermissionNotice, hasPermission, type PermissionUser } from '../.
 import CompanySettingsClient from './CompanySettingsClient';
 import OrderCodeSettings from './OrderCodeSettings';
 import OrderTermSettings from './OrderTermSettings';
+import FinanceCatalogSettings from './FinanceCatalogSettings';
 
 export const dynamic = 'force-dynamic';
 const apiBase = serverApiBase();
@@ -25,13 +26,14 @@ export default async function CompanySettingsPage() {
         <div>
           <p className="eyebrow">Cài đặt hệ thống</p>
           <h1>Cấu hình công ty</h1>
-          <p>Thông tin công ty dùng trên chứng từ, trang lịch khởi hành công khai cấu trúc mã đơn và điều khoản mặc định</p>
+          <p>Thông tin công ty dùng trên chứng từ, trang lịch khởi hành công khai cấu trúc mã đơn, điều khoản mặc định và danh mục tài chính</p>
         </div>
       </header>
       <ServerPermissionNotice allowed={canManage} label="cấu hình hệ thống" missingPermissions={['system.config.manage']} />
       {canManage ? <CompanySettingsClient /> : null}
       {canManage ? <OrderCodeSettings /> : null}
       {canManage ? <OrderTermSettings /> : null}
+      {canManage ? <FinanceCatalogSettings /> : null}
     </section>
   );
 }

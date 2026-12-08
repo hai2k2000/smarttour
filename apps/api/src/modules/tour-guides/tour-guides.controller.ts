@@ -5,7 +5,7 @@ import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { fileUploadInterceptorOptions } from '../files/files.service';
 import { CreateTourGuideDto, ListTourGuidesQueryDto, UpdateTourGuideDto } from './dto/tour-guide.dto';
-import { GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
+import { GuideReportQueryDto, GuideScheduleCalendarQueryDto } from './dto/guide-schedule-calendar.dto';
 import { TourGuidesService } from './tour-guides.service';
 import { GuideApprovalDto } from './dto/guide-registration.dto';
 import { GuideRegistrationService } from './guide-registration.service';
@@ -24,6 +24,11 @@ export class TourGuidesController {
   @Get('schedules')
   schedules(@Query() query: GuideScheduleCalendarQueryDto, @Req() request?: { user?: RequestUser }) {
     return this.service.schedules(query, request?.user);
+  }
+
+  @Get('report')
+  report(@Query() query: GuideReportQueryDto, @Req() request?: { user?: RequestUser }) {
+    return this.service.report(query, request?.user);
   }
 
   @Get('registration-link')
