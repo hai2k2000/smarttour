@@ -572,6 +572,8 @@ td svg { vertical-align: -2px; color: var(--dn-muted); }
 .hotelListTable td:last-child { color: inherit; font-weight: inherit; }
 .hotelFormActions { display: flex; justify-content: flex-end; gap: 10px; }
 .hotelFormActions button, .iconTextButton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.quoteOrderLink { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; padding: 0 14px; border-radius: 8px; }
+.quoteConvertType { min-width: 170px; }
 .orderTourDocuments { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; border-left: 1px solid #e2e8f0; }
 .orderTourDocuments select { min-width: 210px; }
 .searchBox { max-width: 360px; display: grid; grid-template-columns: 18px 1fr; align-items: center; gap: 8px; margin-left: auto; }

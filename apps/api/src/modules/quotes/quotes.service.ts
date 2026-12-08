@@ -5,7 +5,9 @@ import { applyWriteDataScope, branchDepartmentScopeWhere, hasUnrestrictedDataSco
 import { containsSearch, normalizeListSearch } from '../list-search';
 import { DEFAULT_QUOTES_TAKE, ListQuotesQueryDto } from './dto/list-quotes-query.dto';
 import { CreateQuoteComboDto, UpdateQuoteComboDto } from './dto/quote-combo.dto';
-import { CreateQuoteTourDto, QuoteApprovalDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
+import { ConvertTourQuoteDto, CreateQuoteTourDto, QuoteApprovalDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
+import { OrdersService } from '../orders/orders.service';
+import { tourQuoteToOrderDto } from './tour-quote-order';
 
 type TourCostItemInput = NonNullable<CreateQuoteTourDto['costItems']>[number];
 type TourItineraryInput = NonNullable<CreateQuoteTourDto['itineraries']>[number];
@@ -13,7 +15,14 @@ type ComboItemInput = NonNullable<CreateQuoteComboDto['items']>[number];
 
 @Injectable()
 export class QuotesService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly orders: OrdersService;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    orders?: OrdersService,
+  ) {
+    this.orders = orders ?? new OrdersService(prisma);
+  }
 
   listTourQuotes(query: ListQuotesQueryDto = {}, user?: RequestUser) {
     const searchText = normalizeListSearch(query.search);
@@ -46,6 +55,7 @@ export class QuotesService {
       include: {
         costItems: { orderBy: [{ costType: 'asc' }, { sortOrder: 'asc' }] },
         itineraries: { orderBy: [{ sortOrder: 'asc' }, { dayNo: 'asc' }] },
+        convertedOrder: { select: { id: true, type: true, systemCode: true } },
       },
     });
     if (!quote) throw new NotFoundException('Không tìm thấy báo giá tour.');
@@ -149,13 +159,33 @@ export class QuotesService {
     });
   }
 
-  async convertTourQuote(id: string, user?: RequestUser) {
-    return this.prisma.$transaction(async (tx) => {
-      const quote = await this.lockTourQuoteForWrite(tx, id, user);
-      if (quote.status === 'CONVERTED') return quote;
-      this.assertTourQuoteStatus(quote.status, ['APPROVED'], 'convert');
-      return tx.tourQuote.update({ where: { id }, data: { status: 'CONVERTED' }, include: { costItems: true, itineraries: true } });
-    });
+  /** "Tạo đơn hàng": an approved quote becomes a new order (sales lines, estimate, itinerary, customer) in one transaction. */
+  async convertTourQuote(id: string, dto: ConvertTourQuoteDto = {}, user?: RequestUser) {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const quote = await this.lockTourQuoteForWrite(tx, id, user);
+        if (quote.status === 'CONVERTED') return quote;
+        this.assertTourQuoteStatus(quote.status, ['APPROVED'], 'convert');
+        const full = await tx.tourQuote.findUniqueOrThrow({
+          where: { id },
+          include: {
+            costItems: { orderBy: [{ costType: 'asc' }, { sortOrder: 'asc' }] },
+            itineraries: { orderBy: [{ sortOrder: 'asc' }, { dayNo: 'asc' }] },
+          },
+        });
+        const order = await this.orders.createInTransaction(tx, dto.orderType ?? 'landtours', tourQuoteToOrderDto(full), user);
+        return tx.tourQuote.update({
+          where: { id },
+          data: { status: 'CONVERTED', convertedOrderId: order.id },
+          include: { costItems: true, itineraries: true, convertedOrder: { select: { id: true, type: true, systemCode: true } } },
+        });
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Mã đơn hàng chuyển từ báo giá này đã tồn tại.');
+      }
+      throw error;
+    }
   }
 
   listComboQuotes(query: ListQuotesQueryDto = {}, user?: RequestUser) {

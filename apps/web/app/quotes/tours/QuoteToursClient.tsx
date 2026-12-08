@@ -8,6 +8,15 @@ import { FieldArrayWithId, useFieldArray, useForm, UseFieldArrayReturn, UseFormR
 import { z } from 'zod';
 import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import { PermissionNotice, usePermissions } from '../../usePermissions';
+import { orderRouteByType } from '../../orders/order-config';
+
+const convertOrderTypes = [
+  { value: 'landtours', label: 'Đơn LandTour' },
+  { value: 'git-combos', label: 'Đơn GIT / Combo' },
+  { value: 'fit-tours', label: 'Đơn tour FIT' },
+] as const;
+
+type ConvertedOrderLink = { id: string; type: string; systemCode: string };
 
 type QuoteSummary = {
   id: string;
@@ -330,6 +339,9 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
   const [listLoading, setListLoading] = useState(false);
   const [loadingQuoteId, setLoadingQuoteId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<keyof typeof actionLabels | null>(null);
+  const [convertOrderType, setConvertOrderType] = useState<(typeof convertOrderTypes)[number]['value']>('landtours');
+  const [convertedOrder, setConvertedOrder] = useState<ConvertedOrderLink | null>(null);
+  const [editingStatus, setEditingStatus] = useState('');
   const {
     register,
     control,
@@ -478,6 +490,9 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
       const quote = data as Record<string, unknown>;
       if (!Array.isArray(quote.costItems)) throw new Error('API không trả về danh sách chi phí của báo giá tour hợp lệ.');
       if (!Array.isArray(quote.itineraries)) throw new Error('API không trả về lịch trình của báo giá tour hợp lệ.');
+      const linkedOrder = quote.convertedOrder as Partial<ConvertedOrderLink> | null | undefined;
+      setConvertedOrder(linkedOrder?.id && linkedOrder.type ? { id: String(linkedOrder.id), type: String(linkedOrder.type), systemCode: String(linkedOrder.systemCode ?? '') } : null);
+      setEditingStatus(text(quote.status));
       const costRows = quote.costItems.map(normalizeCostItem);
       const itineraryRows = quote.itineraries.map((item, index) => normalizeItinerary(item, index)).filter(hasItineraryContent);
       setEditingId(id);
@@ -574,12 +589,12 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
       const response = await authFetch(`${browserApiBase()}/api/quotes/tours/${currentId}/${path}`, {
         method: 'POST',
         headers: authJsonHeaders(),
-        body: JSON.stringify({ approvedBy: 'Operator' }),
+        body: JSON.stringify(path === 'convert' ? { orderType: convertOrderType } : { approvedBy: 'Operator' }),
       });
       if (!response.ok) throw new Error(await responseError(response, `Không thể ${actionLabels[path]}.`));
       await reload(false);
       await loadQuote(currentId, false);
-      setMessage(`Đã ${actionLabels[path]}.`);
+      setMessage(path === 'convert' ? 'Đã tạo đơn hàng từ báo giá. Mở đơn để điều hành dịch vụ.' : `Đã ${actionLabels[path]}.`);
     } catch (caught) {
       setError(caught instanceof Error ? `${actionLabels[path][0].toUpperCase()}${actionLabels[path].slice(1)} lỗi: ${caught.message}` : `Không thể ${actionLabels[path]}.`);
     } finally {
@@ -589,6 +604,8 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
 
   function closeForm() {
     setEditingId(null);
+    setConvertedOrder(null);
+    setEditingStatus('');
     setFormOpen(false);
     setMessage('');
     setError('');
@@ -707,7 +724,16 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
               <div className="hotelFormActions">
                 <button type="submit" disabled={formBusy || !canManageQuotes}><Save size={17} /> {editingId ? 'Lưu thay đổi' : 'Tạo báo giá'}</button>
                 <button type="button" className="secondaryButton" disabled={!editingId || formBusy || !canApproveQuote} onClick={() => action('approve')}><Check size={17} /> {actionLoading === 'approve' ? 'Đang chốt' : 'Chốt báo giá'}</button>
-                <button type="button" className="secondaryButton" disabled={!editingId || formBusy || !canManageQuotes} onClick={() => action('convert')}><Copy size={17} /> {actionLoading === 'convert' ? 'Đang tạo đơn' : 'Tạo đơn hàng'}</button>
+                {convertedOrder ? (
+                  <a className="secondaryButton quoteOrderLink" href={`/orders/${orderRouteByType[convertedOrder.type] ?? 'landtours'}?open=${encodeURIComponent(convertedOrder.id)}`}><Copy size={17} /> Mở đơn {convertedOrder.systemCode}</a>
+                ) : (
+                  <>
+                    <select aria-label="Loại đơn hàng sẽ tạo" className="quoteConvertType" value={convertOrderType} disabled={!editingId || formBusy || !canManageQuotes || editingStatus !== 'APPROVED'} onChange={(event) => setConvertOrderType(event.target.value as typeof convertOrderType)}>
+                      {convertOrderTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                    <button type="button" className="secondaryButton" disabled={!editingId || formBusy || !canManageQuotes || editingStatus !== 'APPROVED'} title={editingStatus !== 'APPROVED' ? 'Chốt báo giá trước khi tạo đơn hàng' : undefined} onClick={() => action('convert')}><Copy size={17} /> {actionLoading === 'convert' ? 'Đang tạo đơn' : 'Tạo đơn hàng'}</button>
+                  </>
+                )}
                 <button type="button" className="dangerButton" onClick={closeForm}><X size={17} /> Đóng</button>
               </div>
             </form>

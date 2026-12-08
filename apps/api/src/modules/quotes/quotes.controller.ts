@@ -4,7 +4,7 @@ import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { ListQuotesQueryDto } from './dto/list-quotes-query.dto';
 import { CreateQuoteComboDto, UpdateQuoteComboDto } from './dto/quote-combo.dto';
-import { CreateQuoteTourDto, QuoteApprovalDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
+import { ConvertTourQuoteDto, CreateQuoteTourDto, QuoteApprovalDto, UpdateQuoteTourDto } from './dto/quote-tour.dto';
 import { QuotesService } from './quotes.service';
 
 @ApiTags('quotes')
@@ -58,9 +58,9 @@ export class QuotesController {
 
   @Post('tours/:id/convert')
   @HttpCode(200)
-  @RequirePermissions('quote.manage')
-  convertTour(@Param('id') id: string, @Req() request?: { user?: RequestUser }) {
-    return this.quotesService.convertTourQuote(id, request?.user);
+  @RequirePermissions('quote.manage', 'order.manage')
+  convertTour(@Param('id') id: string, @Body() dto: ConvertTourQuoteDto, @Req() request?: { user?: RequestUser }) {
+    return this.quotesService.convertTourQuote(id, dto ?? {}, request?.user);
   }
 
   @Get('combos')

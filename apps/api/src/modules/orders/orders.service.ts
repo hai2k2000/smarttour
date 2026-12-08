@@ -195,31 +195,45 @@ export class OrdersService {
     validateOrderDates(scopedDto);
     assertSeatCapacity(scopedDto);
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
-        await assertHotelOrderSupplierServiceLinks(tx, type, orderDto);
-        await assertOrderSupplierServiceLinks(tx, type, orderDto);
-        // A new order has collected and paid nothing until finance approves receipts/payments.
-        const totals = calculateOrderTotals({ ...orderDto, paidAmount: 0, paidCost: 0 });
-        const order = await tx.order.create({
-          data: {
-            type,
-            ...toOrderData(orderDto),
-            ...(type === 'VISA_ORDER' && orderDto.visaStatus === undefined ? { visaStatus: 'NEW' } : {}),
-            ...(type === 'FLIGHT_ORDER' && orderDto.ticketStatus === undefined ? { ticketStatus: 'HOLDING' } : {}),
-            ...totals,
-          } as Prisma.OrderCreateInput,
-        });
-        await ensureOrderTour(tx, order, user?.id);
-        await this.children.create(tx, order.id, orderDto);
-        if (orderDto.guides?.some((guide) => guide.guideId)) await syncOrderGuideSchedules(tx, order.id);
-        if (type === 'HOTEL_BOOKING') await this.allotments.alignAutoLocksForStatus(tx, order.id, orderDto.status ?? 'UPCOMING', 'CREATE');
-        await tx.orderLog.create({ data: { orderId: order.id, action: 'CREATE', newValue: this.logPayload(orderDto, totals) } });
-        return tx.order.findUniqueOrThrow({ where: { id: order.id }, include: this.editInclude() });
-      });
+      return await this.prisma.$transaction((tx) => this.createWithin(tx, type, scopedDto, user));
     } catch (error) {
       this.handleUniqueCodeError(error);
     }
+  }
+
+  /** Create an order inside a caller's transaction (used by quote conversion). Unique code errors are left to the caller. */
+  async createInTransaction(tx: Prisma.TransactionClient, typePath: string, dto: CreateOrderDto, user?: RequestUser) {
+    const type = this.resolveType(typePath);
+    const scopedDto = applyWriteDataScope(dto as ScopedOrderDto, user) as ScopedOrderDto;
+    if (scopedDto.status != null && !NEW_ORDER_STATUSES.includes(scopedDto.status)) {
+      throw new BadRequestException('Đơn mới chỉ được ở trạng thái Nháp hoặc Sắp chạy');
+    }
+    validateOrderDates(scopedDto);
+    assertSeatCapacity(scopedDto);
+    return this.createWithin(tx, type, scopedDto, user);
+  }
+
+  private async createWithin(tx: Prisma.TransactionClient, type: OrderType, scopedDto: ScopedOrderDto, user?: RequestUser) {
+    const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
+    await assertHotelOrderSupplierServiceLinks(tx, type, orderDto);
+    await assertOrderSupplierServiceLinks(tx, type, orderDto);
+    // A new order has collected and paid nothing until finance approves receipts/payments.
+    const totals = calculateOrderTotals({ ...orderDto, paidAmount: 0, paidCost: 0 });
+    const order = await tx.order.create({
+      data: {
+        type,
+        ...toOrderData(orderDto),
+        ...(type === 'VISA_ORDER' && orderDto.visaStatus === undefined ? { visaStatus: 'NEW' } : {}),
+        ...(type === 'FLIGHT_ORDER' && orderDto.ticketStatus === undefined ? { ticketStatus: 'HOLDING' } : {}),
+        ...totals,
+      } as Prisma.OrderCreateInput,
+    });
+    await ensureOrderTour(tx, order, user?.id);
+    await this.children.create(tx, order.id, orderDto);
+    if (orderDto.guides?.some((guide) => guide.guideId)) await syncOrderGuideSchedules(tx, order.id);
+    if (type === 'HOTEL_BOOKING') await this.allotments.alignAutoLocksForStatus(tx, order.id, orderDto.status ?? 'UPCOMING', 'CREATE');
+    await tx.orderLog.create({ data: { orderId: order.id, action: 'CREATE', newValue: this.logPayload(orderDto, totals) } });
+    return tx.order.findUniqueOrThrow({ where: { id: order.id }, include: this.editInclude() });
   }
 
   async update(typePath: string, id: string, dto: UpdateOrderDto, user?: RequestUser) {

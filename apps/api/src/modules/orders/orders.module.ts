@@ -11,5 +11,6 @@ import { OrdersService } from './orders.service';
   imports: [DatabaseModule],
   controllers: [OrdersController],
   providers: [OrdersService, OrderLifecycleService, OrderChildrenSyncService, OrderAllotmentService, OrderCustomerSnapshotService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

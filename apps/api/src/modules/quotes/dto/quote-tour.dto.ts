@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { QuoteCostType, QuoteStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsArray, IsEmail, IsEnum, IsNumber, IsOptional, IsString, Min, MinLength, ValidateNested } from 'class-validator';
+import { TOUR_QUOTE_ORDER_TYPES, TourQuoteOrderType } from '../tour-quote-order';
+import { IsArray, IsEmail, IsEnum, IsIn, IsNumber, IsOptional, IsString, Min, MinLength, ValidateNested } from 'class-validator';
 
 class QuoteCostItemDto {
   @ApiProperty({ enum: QuoteCostType })
@@ -264,6 +265,13 @@ export class QuoteApprovalDto {
   @IsOptional()
   @IsString()
   approvalNote?: string;
+}
+
+export class ConvertTourQuoteDto {
+  @ApiPropertyOptional({ enum: TOUR_QUOTE_ORDER_TYPES, default: 'landtours' })
+  @IsOptional()
+  @IsIn(TOUR_QUOTE_ORDER_TYPES)
+  orderType?: TourQuoteOrderType;
 }
 
 export class UpdateQuoteStatusDto {

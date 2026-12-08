@@ -471,6 +471,9 @@ model TourQuote {
   status             QuoteStatus      @default(DRAFT)
   approvedBy         String?
   approvalNote       String?
+  /// Order created when this quote was converted ("Tạo đơn hàng").
+  convertedOrderId   String?          @unique
+  convertedOrder     Order?           @relation("TourQuoteConvertedOrder", fields: [convertedOrderId], references: [id], onDelete: SetNull)
   costItems          QuoteCostItem[]
   itineraries        QuoteItinerary[]
   createdBy          String?
@@ -757,6 +760,7 @@ model Order {
   paymentInstallments OrderPaymentInstallment[]
   feedbacks          OrderFeedback[]
   fitTours          FitTour[]
+  sourceTourQuote   TourQuote?            @relation("TourQuoteConvertedOrder")
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
