@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
-import { CreateOrderDto, ListOrdersQueryDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
 @ApiTags('orders')
@@ -81,6 +81,25 @@ export class OrdersController {
   @RequirePermissions('order.status.update')
   updateStatus(@Param('type') type: string, @Param('id') id: string, @Body() dto: UpdateOrderStatusDto, @Req() request: { user?: RequestUser }) {
     return this.ordersService.updateStatus(type, id, dto.status, request.user);
+  }
+
+  @Post(':type/:id/hold-groups')
+  @RequirePermissions('order.manage')
+  createHoldGroup(@Param('type') type: string, @Param('id') id: string, @Body() dto: OrderHoldGroupDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.createHoldGroup(type, id, dto, request.user);
+  }
+
+  @Put(':type/:id/hold-groups/:groupId')
+  @RequirePermissions('order.manage')
+  updateHoldGroup(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.updateHoldGroup(type, id, groupId, dto, request.user);
+  }
+
+  @Post(':type/:id/hold-groups/:groupId/status')
+  @HttpCode(200)
+  @RequirePermissions('order.manage')
+  holdGroupStatus(@Param('type') type: string, @Param('id') id: string, @Param('groupId') groupId: string, @Body() dto: OrderHoldGroupStatusDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.changeHoldGroupStatus(type, id, groupId, dto.status, dto.reason, dto.holdUntil, request.user);
   }
 
   @Post(':type/:id/copy')

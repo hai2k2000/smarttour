@@ -42,8 +42,9 @@ export function calculateCostSummary(totalCost: number, paidCostInput: unknown):
   };
 }
 
-export function calculateOrderTotals(dto: Partial<CreateOrderDto>) {
-  const revenue = calculateRevenue(dto);
+/** extraRevenue: amounts not in salesItems, e.g. FIT hold groups. */
+export function calculateOrderTotals(dto: Partial<CreateOrderDto>, extraRevenue = 0) {
+  const revenue = calculateRevenue(dto) + extraRevenue;
   const cost = calculateCost(dto);
   const payment = calculatePaymentSummary(revenue, dto.paidAmount);
   const costPayment = calculateCostSummary(cost, dto.paidCost);

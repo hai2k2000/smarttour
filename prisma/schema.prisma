@@ -139,6 +139,15 @@ enum QuotationStatus {
   CANCELLED
 }
 
+/// FIT departure hold group lifecycle (TourKit "nhóm giữ chỗ").
+enum OrderHoldGroupStatus {
+  HOLDING
+  DEPOSITED
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
 enum OrderType {
   FIT_TOUR
   GIT_COMBO
@@ -763,6 +772,8 @@ model Order {
   feedbacks          OrderFeedback[]
   fitTours          FitTour[]
   sourceTourQuote   TourQuote?            @relation("TourQuoteConvertedOrder")
+  /// FIT departures: customer/agency groups holding or buying seats. Drive seatHeld, seatSold and part of revenue.
+  holdGroups        OrderHoldGroup[]
   createdAt         DateTime              @default(now())
   updatedAt         DateTime              @updatedAt
 
@@ -1390,10 +1401,52 @@ model OrderOperationItem {
   allotmentLocks SupplierAllotmentAllocation[]
 }
 
+model OrderHoldGroup {
+  id              String               @id @default(uuid())
+  orderId         String
+  order           Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  code            String
+  customerId      String?
+  customer        Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  agencyName      String?
+  contactName     String
+  contactPhone    String?
+  contactEmail    String?
+  adultQty        Int                  @default(0)
+  childQty        Int                  @default(0)
+  infantQty       Int                  @default(0)
+  adultPrice      Decimal              @default(0)
+  childPrice      Decimal              @default(0)
+  infantPrice     Decimal              @default(0)
+  surcharge       Decimal              @default(0)
+  discount        Decimal              @default(0)
+  /// adult/child/infant x price + surcharge - discount.
+  amount          Decimal              @default(0)
+  depositRequired Decimal              @default(0)
+  holdUntil       DateTime?
+  depositDeadline DateTime?
+  status          OrderHoldGroupStatus @default(HOLDING)
+  salesOwner      String?
+  note            String?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  createdBy       String?
+  members         OrderMember[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@unique([orderId, code])
+  @@index([orderId, status])
+  @@index([status, holdUntil])
+  @@index([customerId])
+}
+
 model OrderMember {
   id             String    @id @default(uuid())
   orderId        String
   order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  holdGroupId    String?
+  holdGroup      OrderHoldGroup? @relation(fields: [holdGroupId], references: [id], onDelete: SetNull)
   fullName       String
   gender         String?
   birthday       DateTime?
@@ -1994,6 +2047,7 @@ model Customer {
   opportunities   CustomerOpportunity[]
   files           CustomerFile[]
   orders          Order[]
+  orderHoldGroups OrderHoldGroup[]
   feedbacks       OrderFeedback[]
   bookings        Booking[]
   tourCustomers   TourCustomer[]

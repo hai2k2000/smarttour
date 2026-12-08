@@ -259,7 +259,7 @@ export function shouldResyncHotelAllotments(dto: Partial<CreateOrderDto>) {
   return dto.operationItems !== undefined || dto.startDate !== undefined || dto.status !== undefined;
 }
 
-function toSalesItemDto(item: OrderLineSource) {
+export function toSalesItemDto(item: OrderLineSource) {
   return {
     id: item.id,
     serviceType: item.serviceType ?? undefined,
@@ -274,7 +274,7 @@ function toSalesItemDto(item: OrderLineSource) {
   };
 }
 
-function toOperationItemDto(item: OrderLineSource) {
+export function toOperationItemDto(item: OrderLineSource) {
   return {
     id: item.id,
     serviceType: item.serviceType ?? undefined,

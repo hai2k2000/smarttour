@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FinanceApprovalStatus, OrderStatus, OrderType, Prisma } from '@prisma/client';
+import { FinanceApprovalStatus, OrderHoldGroupStatus, OrderStatus, OrderType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
@@ -15,6 +15,7 @@ import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
 import { assertHotelOrderSupplierServiceLinks } from './order-supplier-service-links';
 import { listOrderGuideOptions, syncOrderGuideSchedules } from './order-guide-schedule-sync';
+import { assertMemberGroups, changeHoldGroupStatus, createHoldGroup, expireHoldGroups, holdGroupRevenue, HoldGroupInput, recalcOrderFromHoldGroups, rehold, summarizeHoldGroups, updateHoldGroup } from './order-hold-groups';
 import { assertOrderSupplierServiceLinks, listOrderCustomerOptions, listOrderServiceOptions } from './order-service-links';
 import { ensureOrderTour, syncOrderTour } from './order-tour-sync';
 
@@ -153,6 +154,7 @@ export class OrdersService {
   }
 
   async detail(typePath: string, id: string, user?: RequestUser) {
+    if (this.resolveType(typePath) === 'FIT_TOUR') await this.refreshExpiredHoldGroups(id);
     const order = await this.prisma.order.findFirst({
       where: branchDepartmentScopeWhere({ id, type: this.resolveType(typePath), deletedAt: null }, user),
       include: this.detailInclude(),
@@ -214,6 +216,7 @@ export class OrdersService {
   }
 
   private async createWithin(tx: Prisma.TransactionClient, type: OrderType, scopedDto: ScopedOrderDto, user?: RequestUser) {
+    assertMemberGroups(scopedDto.members, []);
     const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
     await assertHotelOrderSupplierServiceLinks(tx, type, orderDto);
     await assertOrderSupplierServiceLinks(tx, type, orderDto);
@@ -243,7 +246,17 @@ export class OrdersService {
       return await this.prisma.$transaction(async (tx) => {
         const current = await this.lockOrderForWrite(tx, typePath, id, user);
         this.lifecycle.assertEditable(current);
+        if (current.holdGroups.length && await expireHoldGroups(tx, id)) {
+          current.holdGroups = await tx.orderHoldGroup.findMany({ where: { orderId: id }, include: { customer: { select: { id: true, fullName: true, phone: true } } }, orderBy: { createdAt: 'asc' } });
+        }
         validateOrderDates(mergeOrderDateInput(current, scopedDto));
+        assertMemberGroups(scopedDto.members, current.holdGroups.map((group) => group.id));
+        if (current.holdGroups.length) {
+          // Seats held/sold come from hold groups once a FIT departure has any; the form cannot overwrite them.
+          const seats = summarizeHoldGroups(current.holdGroups);
+          scopedDto.seatHeld = seats.seatHeld;
+          scopedDto.seatSold = seats.seatSold;
+        }
         assertSeatCapacity(current, scopedDto);
         const orderDto = (await this.customerSnapshot.withSnapshot(tx, scopedDto, user)) as ScopedOrderDto;
         await assertHotelOrderSupplierServiceLinks(tx, current.type, orderDto, current);
@@ -252,7 +265,7 @@ export class OrdersService {
         if (hotelNeedsAllotmentResync) await this.allotments.releaseAutoLocks(tx, id, 'UPDATE_RELEASE');
 
         const totalsInput = mergeOrderTotalsInput(current, orderDto);
-        const totals = calculateOrderTotals(totalsInput);
+        const totals = calculateOrderTotals(totalsInput, holdGroupRevenue(current.holdGroups));
         const updatedOrder = await tx.order.update({
           where: { id },
           data: {
@@ -286,6 +299,44 @@ export class OrdersService {
     } catch (error) {
       this.handleUniqueCodeError(error);
     }
+  }
+
+  /** Expire stale HOLDING groups of a FIT departure and free their seats (lazy, on read). */
+  private async refreshExpiredHoldGroups(orderId: string) {
+    const stale = await this.prisma.orderHoldGroup.count({ where: { orderId, status: 'HOLDING', holdUntil: { lt: new Date() } } });
+    if (!stale) return;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+      await recalcOrderFromHoldGroups(tx, orderId);
+    });
+  }
+
+  private async withHoldGroupOrder<T>(typePath: string, id: string, user: RequestUser | undefined, run: (ctx: Parameters<typeof createHoldGroup>[0]) => Promise<T>) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOrderForWrite(tx, typePath, id, user);
+      this.lifecycle.assertEditable(order);
+      await run({
+        tx,
+        order,
+        actor: user?.username || user?.email || user?.id || 'system',
+        customerWhere: (where) => branchDepartmentScopeWhere<Prisma.CustomerWhereInput>(where, user),
+      });
+      return tx.order.findUniqueOrThrow({ where: { id }, include: this.editInclude() });
+    });
+  }
+
+  createHoldGroup(typePath: string, id: string, dto: HoldGroupInput, user?: RequestUser) {
+    return this.withHoldGroupOrder(typePath, id, user, (ctx) => createHoldGroup(ctx, dto));
+  }
+
+  updateHoldGroup(typePath: string, id: string, groupId: string, dto: HoldGroupInput, user?: RequestUser) {
+    return this.withHoldGroupOrder(typePath, id, user, (ctx) => updateHoldGroup(ctx, groupId, dto));
+  }
+
+  changeHoldGroupStatus(typePath: string, id: string, groupId: string, status: OrderHoldGroupStatus, reason: string | undefined, holdUntil: string | undefined, user?: RequestUser) {
+    return this.withHoldGroupOrder(typePath, id, user, (ctx) => (
+      status === 'HOLDING' && holdUntil ? rehold(ctx, groupId, holdUntil) : changeHoldGroupStatus(ctx, groupId, status, reason)
+    ));
   }
 
   async remove(typePath: string, id: string, user?: RequestUser) {
@@ -359,7 +410,8 @@ export class OrdersService {
       operationItems: { include: { supplier: true, service: true, allotmentLocks: true }, orderBy: { sortOrder: 'asc' } },
       budgetItems: { include: { supplier: true, service: true }, orderBy: { sortOrder: 'asc' } },
       allotmentLocks: { include: { allotment: true, service: true, orderOperationItem: true }, orderBy: { createdAt: 'desc' } },
-      members: true,
+      members: { orderBy: { sortOrder: 'asc' } },
+      holdGroups: { include: { customer: { select: { id: true, fullName: true, phone: true } } }, orderBy: { createdAt: 'asc' } },
       itineraries: true,
       handoverItems: true,
       surveyQuestions: true,
@@ -376,7 +428,8 @@ export class OrdersService {
       operationItems: { include: { allotmentLocks: true }, orderBy: { sortOrder: 'asc' } },
       budgetItems: { orderBy: { sortOrder: 'asc' } },
       allotmentLocks: { orderBy: { createdAt: 'desc' } },
-      members: true,
+      members: { orderBy: { sortOrder: 'asc' } },
+      holdGroups: { include: { customer: { select: { id: true, fullName: true, phone: true } } }, orderBy: { createdAt: 'asc' } },
       itineraries: true,
       handoverItems: true,
       surveyQuestions: true,

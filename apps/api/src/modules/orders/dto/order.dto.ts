@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { FlightTicketStatus, OrderCostStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
+import { FlightTicketStatus, OrderCostStatus, OrderHoldGroupStatus, SalesChannel, OrderServiceStatus, OrderStatus, VisaStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import { LIST_SEARCH_MAX_LENGTH } from '../../list-search';
@@ -96,6 +96,7 @@ class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) nationality?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) passengerType?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+  @ApiPropertyOptional({ description: 'FIT hold group of this member (same order only)' }) @IsOptional() @IsString() @MaxLength(ID_MAX) holdGroupId?: string;
 }
 
 class OrderItineraryDto {
@@ -213,4 +214,32 @@ export class UpdateOrderStatusDto {
 export class UnlockOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsString() actor?: string;
   @ApiProperty() @IsString() @MinLength(2) reason!: string;
+}
+
+export class OrderHoldGroupDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(CODE_MAX) code?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) customerId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) agencyName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) contactName?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(PHONE_MAX) contactPhone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(EMAIL_MAX) contactEmail?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) adultQty?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) childQty?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) infantQty?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) adultPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) childPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) infantPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) surcharge?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) discount?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) depositRequired?: number;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() holdUntil?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() depositDeadline?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) salesOwner?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+}
+
+export class OrderHoldGroupStatusDto {
+  @ApiProperty({ enum: OrderHoldGroupStatus }) @IsEnum(OrderHoldGroupStatus) status!: OrderHoldGroupStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
+  @ApiPropertyOptional({ description: 'New hold time when re-holding an expired group' }) @IsOptional() @IsDateString() holdUntil?: string;
 }
