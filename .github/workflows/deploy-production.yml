@@ -47,8 +47,10 @@ jobs:
           [[ "$REPO_DIR" =~ ^[A-Za-z0-9._/-]+$ ]]
           [[ "$REPO_DIR" != *..* ]]
           [[ "$REPO_DIR" != *//* ]]
-          [[ "$SITE_URL" =~ ^https://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$ ]]
-          [[ "$API_URL" =~ ^https://[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$ ]]
+          # The pattern lives in a variable: written inline, bash reads & and ( ) as shell syntax and the step fails.
+          url_pattern='^https://[A-Za-z0-9._~:/?#@!$&()*+,;=%-]+$'
+          [[ "$SITE_URL" =~ $url_pattern ]]
+          [[ "$API_URL" =~ $url_pattern ]]
 
       - name: Configure SSH
         env:

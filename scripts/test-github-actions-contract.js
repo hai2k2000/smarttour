@@ -87,8 +87,10 @@ for (const validation of [
   '[[ "$BRANCH" != *..* ]]',
   '[[ "$REPO_DIR" == /* ]]',
   '[[ "$REPO_DIR" =~ ^[A-Za-z0-9._/-]+$ ]]',
-  '[[ "$SITE_URL" =~ ^https://[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]+$ ]]',
-  '[[ "$API_URL" =~ ^https://[A-Za-z0-9._~:/?#\\[\\]@!$&()*+,;=%-]+$ ]]',
+  // The URL pattern must sit in a variable: inline, bash parses & and ( ) as shell syntax (production run 48215264129 failed on it).
+  "url_pattern='^https://[A-Za-z0-9._~:/?#@!$&()*+,;=%-]+$'",
+  '[[ "$SITE_URL" =~ $url_pattern ]]',
+  '[[ "$API_URL" =~ $url_pattern ]]',
 ]) {
   includes(deploy, validation, `Deploy workflow must validate input with ${validation}.`);
 }
