@@ -100,6 +100,7 @@ class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(EMAIL_MAX) email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) identityNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() issuedDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() expiryDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) nationality?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) passengerType?: string;
   @ApiPropertyOptional({ description: 'Air ticket number once issued' }) @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketNumber?: string;

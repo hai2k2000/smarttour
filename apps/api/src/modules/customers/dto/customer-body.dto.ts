@@ -170,6 +170,41 @@ export class CustomerBodyDto extends CustomerRequestDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
+  identityNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  identityIssuedDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  identityIssuedPlace?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  passportNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  passportIssuedDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  passportExpiryDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(180)
+  follower?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(80)
   phone?: string;
 

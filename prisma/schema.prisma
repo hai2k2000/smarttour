@@ -1528,6 +1528,8 @@ model OrderMember {
   email          String?
   identityNumber String?
   issuedDate     DateTime?
+  /// Expiry of the ID/passport above (from the passport MRZ when scanned).
+  expiryDate     DateTime?
   nationality    String?
   passengerType  String?
   /// Air ticket number once issued (flight orders).
@@ -2152,6 +2154,14 @@ model Customer {
   agencyType      String?
   collaborator    String?
   latestComment   String?
+  /// Identity papers (TourKit: CCCD / hộ chiếu, ngày cấp, nơi cấp, ngày hết hạn) and the staff member following this customer.
+  identityNumber      String?
+  identityIssuedDate  DateTime?
+  identityIssuedPlace String?
+  passportNumber      String?
+  passportIssuedDate  DateTime?
+  passportExpiryDate  DateTime?
+  follower            String?
   mergedIntoId    String?
   mergedInto      Customer?             @relation("CustomerMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
   mergedCustomers Customer[]            @relation("CustomerMerge")

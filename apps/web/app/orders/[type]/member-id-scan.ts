@@ -9,6 +9,7 @@ export type ScannedMember = {
   birthday: string; // yyyy-mm-dd
   gender: string; // Nam / Nữ / ''
   issuedDate: string; // yyyy-mm-dd (CCCD only)
+  expiryDate: string; // yyyy-mm-dd (MRZ only)
   nationality: string;
   note: string;
   source: 'CCCD_QR' | 'MRZ_PASSPORT' | 'MRZ_ID';
@@ -76,6 +77,7 @@ export function parseCccdQr(raw: string): ScannedMember | null {
     birthday: dmy(birth || ''),
     gender: genderLabel(gender || ''),
     issuedDate: dmy(issued || ''),
+    expiryDate: '',
     nationality: 'Việt Nam',
     note: notes.join('; '),
     source: 'CCCD_QR',
@@ -96,10 +98,17 @@ export function parsePassportMrz(line1: string, line2: string, now = new Date())
     birthday: mrzBirth(birth, now),
     gender: sexLabel(line2[20]),
     issuedDate: '',
+    expiryDate: mrzExpiryIso(line2.slice(21, 27)),
     nationality: country(line2.slice(10, 13)),
     note: `Hộ chiếu hết hạn: ${mrzExpiry(line2.slice(21, 27))}`,
     source: 'MRZ_PASSPORT',
   };
+}
+
+/** MRZ expiry YYMMDD as yyyy-mm-dd (always 20YY: documents expire in the future). */
+function mrzExpiryIso(value: string) {
+  if (!/^\d{6}$/.test(value)) return '';
+  return realDate(2000 + Number(value.slice(0, 2)), Number(value.slice(2, 4)), Number(value.slice(4, 6))) || '';
 }
 
 function mrzExpiry(value: string) {
@@ -124,6 +133,7 @@ export function parseIdCardMrz(line1: string, line2: string, line3: string, now 
     birthday: mrzBirth(birth, now),
     gender: sexLabel(line2[7]),
     issuedDate: '',
+    expiryDate: mrzExpiryIso(line2.slice(8, 14)),
     nationality: country(line2.slice(15, 18)),
     note: '',
     source: 'MRZ_ID',

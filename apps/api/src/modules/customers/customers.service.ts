@@ -367,7 +367,11 @@ export class CustomersService {
         await tx.customerOpportunity.createMany({ data: this.opportunitiesInput(dto.opportunities).map((row) => ({ ...row, customerId: id })) });
       }
       await tx.customerTimeline.create({ data: { customerId: id, eventType: 'UPDATE', title: 'Cap nhat khach hang', actor, content: this.text(dto.note) } });
-      const customer = await tx.customer.update({ where: { id }, data: { ...this.customerUpdateData(dto), phone: nextPhone } as Prisma.CustomerUncheckedUpdateInput, include: customerInclude });
+      const updateData = this.customerUpdateData(dto);
+      const issued = (updateData.passportIssuedDate !== undefined ? updateData.passportIssuedDate : existing.passportIssuedDate) as Date | null;
+      const expiry = (updateData.passportExpiryDate !== undefined ? updateData.passportExpiryDate : existing.passportExpiryDate) as Date | null;
+      if (issued && expiry && expiry < issued) throw new BadRequestException('Ngày hết hạn hộ chiếu phải sau ngày cấp');
+      const customer = await tx.customer.update({ where: { id }, data: { ...updateData, phone: nextPhone } as Prisma.CustomerUncheckedUpdateInput, include: customerInclude });
       await this.linkExistingData(tx, customer.id, customer.phone, customer.email, customer.fullName, user);
       return customer;
     });
@@ -871,7 +875,25 @@ export class CustomersService {
       agencyType: this.text(dto.agencyType),
       collaborator: this.text(dto.collaborator),
       latestComment: this.text(dto.latestComment),
+      ...this.identityPapers(dto),
     };
+  }
+
+  /** CCCD / passport fields; an expiry date before the issue date is rejected. */
+  private identityPapers(dto: AnyRecord, partial = false): AnyRecord {
+    const data: AnyRecord = {};
+    const set = (field: string, value: () => unknown) => { if (!partial || dto[field] !== undefined) data[field] = value(); };
+    set('identityNumber', () => this.text(dto.identityNumber) ?? null);
+    set('identityIssuedDate', () => this.date(dto.identityIssuedDate) ?? null);
+    set('identityIssuedPlace', () => this.text(dto.identityIssuedPlace) ?? null);
+    set('passportNumber', () => this.text(dto.passportNumber)?.toUpperCase() ?? null);
+    set('passportIssuedDate', () => this.date(dto.passportIssuedDate) ?? null);
+    set('passportExpiryDate', () => this.date(dto.passportExpiryDate) ?? null);
+    set('follower', () => this.text(dto.follower) ?? null);
+    const issued = data.passportIssuedDate as Date | null | undefined;
+    const expiry = data.passportExpiryDate as Date | null | undefined;
+    if (issued && expiry && expiry < issued) throw new BadRequestException('Ngày hết hạn hộ chiếu phải sau ngày cấp');
+    return data;
   }
 
   private customerUpdateData(dto: AnyRecord): AnyRecord {
@@ -908,6 +930,7 @@ export class CustomersService {
     for (const [field, setter] of Object.entries(setters)) {
       if (dto[field] !== undefined) data[field] = setter();
     }
+    Object.assign(data, this.identityPapers(dto, true));
     return data;
   }
 
@@ -1195,7 +1218,7 @@ export class CustomersService {
     if (!locked.length) throw new NotFoundException('Customer not found');
     const customer = await tx.customer.findFirst({
       where: branchDepartmentScopeWhere({ id }, user),
-      select: { id: true, code: true, status: true, mergedIntoId: true, owner: true, phone: true, email: true, fullName: true },
+      select: { id: true, code: true, status: true, mergedIntoId: true, owner: true, phone: true, email: true, fullName: true, passportIssuedDate: true, passportExpiryDate: true },
     });
     if (!customer) throw new NotFoundException('Customer not found');
     this.assertCustomerWritable(customer);

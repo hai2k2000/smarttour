@@ -121,7 +121,7 @@ type HotelServiceOption = HotelSupplierServiceOption & {
 const rowId = { id: z.string().default('') };
 const salesSchema = z.object({ ...rowId, serviceType: z.string().default(''), supplierId: z.string().default(''), serviceId: z.string().default(''), description: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), serviceCount: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3t kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), unitPrice: z.coerce.number().min(0, '\u0110\u01a1n gi\u00e1 kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), vat: z.coerce.number().min(0, 'VAT kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), note: z.string().default('') });
 const operationSchema = z.object({ ...rowId, serviceType: z.string().default(''), supplierId: z.string().default(''), serviceId: z.string().default(''), bookingCode: z.string().default(''), serviceDate: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), netPrice: z.coerce.number().min(0, 'Gi\u00e1 NET kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), vat: z.coerce.number().min(0, 'VAT kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(0), status: z.string().default('WAITING'), note: z.string().default('') });
-const memberSchema = z.object({ ...rowId, fullName: z.string().default(''), gender: z.string().default(''), birthday: z.string().default(''), phone: z.string().default(''), email: z.string().default(''), identityNumber: z.string().default(''), issuedDate: z.string().default(''), nationality: z.string().default(''), passengerType: z.string().default('ADULT'), ticketNumber: z.string().default(''), note: z.string().default(''), holdGroupId: z.string().default('') });
+const memberSchema = z.object({ ...rowId, fullName: z.string().default(''), gender: z.string().default(''), birthday: z.string().default(''), phone: z.string().default(''), email: z.string().default(''), identityNumber: z.string().default(''), issuedDate: z.string().default(''), expiryDate: z.string().default(''), nationality: z.string().default(''), passengerType: z.string().default('ADULT'), ticketNumber: z.string().default(''), note: z.string().default(''), holdGroupId: z.string().default('') });
 const itinerarySchema = z.object({ ...rowId, dayNo: z.coerce.number().min(1, 'Ng\u00e0y l\u1ecbch tr\u00ecnh ph\u1ea3i t\u1eeb 1').default(1), title: z.string().default(''), content: z.string().default(''), period: z.string().default(''), destination: z.string().default(''), meals: z.string().default(''), hotel: z.string().default(''), restaurant: z.string().default(''), services: z.string().default(''), note: z.string().default('') });
 const handoverSchema = z.object({ ...rowId, itemName: z.string().default(''), quantity: z.coerce.number().min(0, 'S\u1ed1 l\u01b0\u1ee3ng kh\u00f4ng \u0111\u01b0\u1ee3c \u00e2m').default(1), note: z.string().default('') });
 const surveySchema = z.object({ ...rowId, question: z.string().default(''), note: z.string().default('') });
@@ -212,7 +212,7 @@ type ArrayName = 'profitShares' | 'salesItems' | 'operationItems' | 'budgetItems
 const emptySales = { id: '', serviceType: '', supplierId: '', serviceId: '', description: '', quantity: 1, serviceCount: 1, unitPrice: 0, vat: 0, note: '' };
 const emptyBudget = { id: '', serviceType: '', supplierId: '', serviceId: '', description: '', quantity: 1, serviceCount: 1, netPrice: 0, vat: 0, note: '' };
 const emptyOperation = { id: '', serviceType: '', supplierId: '', serviceId: '', bookingCode: '', serviceDate: '', quantity: 1, netPrice: 0, vat: 0, status: 'WAITING', note: '' };
-const emptyMember = { id: '', fullName: '', gender: '', birthday: '', phone: '', email: '', identityNumber: '', issuedDate: '', nationality: '', passengerType: 'ADULT', ticketNumber: '', note: '', holdGroupId: '' };
+const emptyMember = { id: '', fullName: '', gender: '', birthday: '', phone: '', email: '', identityNumber: '', issuedDate: '', expiryDate: '', nationality: '', passengerType: 'ADULT', ticketNumber: '', note: '', holdGroupId: '' };
 const defaultHandoverItems = [{ id: '', itemName: 'Rooming list', quantity: 1, note: '' }, { id: '', itemName: 'Chương trình tour', quantity: 1, note: '' }];
 const defaultSurveyQuestions = [{ id: '', question: 'Chất lượng dịch vụ', note: '' }, { id: '', question: 'Mức độ hài lòng chung', note: '' }];
 const statusOptions = ['DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'CANCELLED'];
@@ -401,7 +401,7 @@ function mapOrderToForm(order: any): OrderForm {
     salesItems: Array.isArray(order.salesItems) && order.salesItems.length ? order.salesItems.map((i: any) => ({ ...emptySales, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), unitPrice: safeNumber(i.unitPrice), vat: safeNumber(i.vat) })) : [{ ...emptySales }],
     operationItems: Array.isArray(order.operationItems) && order.operationItems.length ? order.operationItems.map((i: any) => ({ ...emptyOperation, ...withoutNulls(i), serviceDate: dateOnly(i.serviceDate), quantity: safeNumber(i.quantity ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyOperation }],
     budgetItems: Array.isArray(order.budgetItems) && order.budgetItems.length ? order.budgetItems.map((i: any) => ({ ...emptyBudget, ...withoutNulls(i), quantity: safeNumber(i.quantity ?? 1), serviceCount: safeNumber(i.serviceCount ?? 1), netPrice: safeNumber(i.netPrice), vat: safeNumber(i.vat) })) : [{ ...emptyBudget }],
-    members: Array.isArray(order.members) && order.members.length ? order.members.map((i: any) => ({ ...emptyMember, ...withoutNulls(i), birthday: dateOnly(i.birthday), issuedDate: dateOnly(i.issuedDate) })) : [{ ...emptyMember }],
+    members: Array.isArray(order.members) && order.members.length ? order.members.map((i: any) => ({ ...emptyMember, ...withoutNulls(i), birthday: dateOnly(i.birthday), issuedDate: dateOnly(i.issuedDate), expiryDate: dateOnly(i.expiryDate) })) : [{ ...emptyMember }],
     itineraries: Array.isArray(order.itineraries) && order.itineraries.length ? order.itineraries.map((i: any) => ({ ...defaults.itineraries[0], ...withoutNulls(i), dayNo: safeNumber(i.dayNo ?? 1) })) : defaults.itineraries,
     guides: Array.isArray(order.guides) && order.guides.length ? order.guides.map((i: any) => ({ ...defaults.guides[0], ...withoutNulls(i) })) : defaults.guides,
     profitShares: Array.isArray(order.profitShares) ? order.profitShares.map((i: any) => ({ id: '', note: '', ...withoutNulls(i), percent: safeNumber(i.percent) })) : [],
@@ -808,11 +808,12 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
             {showMembers ? <MemberIdScanner onAdd={(scanned) => {
               const current = getValues('members') || [];
               const blank = current.length === 1 && !hasAnyText(current[0], ['fullName', 'phone', 'email', 'identityNumber']);
-              const rows = scanned.map((member) => ({ ...emptyMember, fullName: member.fullName, identityNumber: member.identityNumber, birthday: member.birthday, gender: member.gender, issuedDate: member.issuedDate, nationality: member.nationality, note: member.note }));
+              const rows = scanned.map((member) => ({ ...emptyMember, fullName: member.fullName, identityNumber: member.identityNumber, birthday: member.birthday, gender: member.gender, issuedDate: member.issuedDate, expiryDate: member.expiryDate, nationality: member.nationality, note: member.note }));
               if (blank) arrays.members.replace(rows);
               else arrays.members.append(rows);
             }} /> : null}
-            {showMembers ? <Rows title="Thành viên / hành khách" name="members" register={register} fieldArray={arrays.members} emptyRow={emptyMember} columns={[['fullName','Họ tên'],['gender','Giới tính'],['birthday','Ngày sinh','date'],['phone','Số điện thoại'],['email','Email'],['identityNumber','CCCD / hộ chiếu'],['nationality','Quốc tịch'],['passengerType','Loại khách','passengerType'],...(isFlightOrder ? [['ticketNumber','Số vé'] as RowColumn] : []),...(isFitTour && holdOrder?.holdGroups?.length ? [['holdGroupId','Nhóm','holdGroup'] as RowColumn] : [])]} /> : null}
+            {showMembers ? <Rows title="Thành viên / hành khách" name="members" register={register} fieldArray={arrays.members} emptyRow={emptyMember} columns={[['fullName','Họ tên'],['gender','Giới tính'],['birthday','Ngày sinh','date'],['phone','Số điện thoại'],['email','Email'],['identityNumber','CCCD / hộ chiếu'],['issuedDate','Ngày cấp','date'],['expiryDate','Hết hạn','date'],['nationality','Quốc tịch'],['passengerType','Loại khách','passengerType'],...(isFlightOrder ? [['ticketNumber','Số vé'] as RowColumn] : []),...(isFitTour && holdOrder?.holdGroups?.length ? [['holdGroupId','Nhóm','holdGroup'] as RowColumn] : [])]} /> : null}
+            {showMembers ? <MemberExpiryWarning members={values.members} startDate={values.startDate} /> : null}
             {!isHotelBooking && activeStep === 2 ? <>
               <p className="muted orderBudgetHint">Dự trù chỉ để tham khảo khi tính giá, không cộng vào doanh thu, chi phí hay công nợ. Số chính thức nằm ở bước Điều hành dịch vụ.</p>
               <Rows title="Dự trù dịch vụ (tham khảo)" name="budgetItems" register={register} setValue={setValue} rows={values.budgetItems as any} fieldArray={arrays.budgetItems} emptyRow={emptyBudget} columns={[['supplierId','Nhà cung cấp','anySupplier'],['serviceId','Dịch vụ','anyService'],['serviceType','Loại dịch vụ'],['description','Diễn giải'],['quantity','Số lượng','number'],['serviceCount','Số lượt','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['note','Ghi chú']]} />
@@ -870,6 +871,21 @@ function ProfitShareSummary({ profit, shares = [] }: { profit: number; shares?: 
     <div><span>Chưa chia ({Math.round((100 - totalPercent) * 100) / 100}%)</span><strong>{money(remaining)}</strong></div>
     {totalPercent > 100 ? <p className="error">Tổng tỷ lệ đang là {totalPercent}%, không được quá 100%.</p> : null}
   </div></section>;
+}
+
+/** Most countries want a passport valid 6 months past arrival: list guests whose papers expire before departure + 6 months. */
+export function expiringMembers(members: Array<{ fullName?: string; expiryDate?: string }> = [], startDate?: string) {
+  if (!startDate) return [];
+  const limit = new Date(`${startDate.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(limit.getTime())) return [];
+  limit.setMonth(limit.getMonth() + 6);
+  return members.filter((row) => row.fullName && row.expiryDate && new Date(`${row.expiryDate.slice(0, 10)}T00:00:00`) < limit);
+}
+
+function MemberExpiryWarning({ members = [], startDate }: { members?: Array<{ fullName?: string; expiryDate?: string }>; startDate?: string }) {
+  const rows = expiringMembers(members, startDate);
+  if (!rows.length) return null;
+  return <div className="orderHoldGroupTotal" role="alert">Giấy tờ hết hạn trước ngày khởi hành + 6 tháng: {rows.map((row) => `${row.fullName} (${row.expiryDate?.slice(0, 10).split('-').reverse().join('/')})`).join(', ')}.</div>;
 }
 
 function GuideSettlementSummary({ guides = [] }: { guides?: Array<{ guideName?: string; advanceAmount?: unknown; collectedAmount?: unknown; spentAmount?: unknown; settlementStatus?: string }> }) {

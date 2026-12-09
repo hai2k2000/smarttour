@@ -199,6 +199,7 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
       email: item.email ?? undefined,
       identityNumber: item.identityNumber ?? undefined,
       issuedDate: iso(item.issuedDate, 'member.issuedDate'),
+      expiryDate: iso(item.expiryDate, 'member.expiryDate'),
       nationality: item.nationality ?? undefined,
       passengerType: item.passengerType ?? undefined,
       note: item.note ?? undefined,
@@ -309,6 +310,7 @@ function validateNestedDates(dto: Partial<CreateOrderDto>) {
   dto.members?.forEach((item, index) => {
     parseOrderDate(item.birthday, `members[${index}].birthday`);
     parseOrderDate(item.issuedDate, `members[${index}].issuedDate`);
+    parseOrderDate(item.expiryDate, `members[${index}].expiryDate`);
   });
 }
 

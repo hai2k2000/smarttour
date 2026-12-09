@@ -64,4 +64,24 @@ includes(routeAudit, "finance.controller.ts:addReceiptComment", 'Route audit mus
 includes(financeWeb, 'function ForeignAmountFields', 'Receipt/payment forms must offer currency and exchange rate.');
 includes(financeWeb, 'function VoucherDiscussion', 'Finance lists must open the voucher discussion.');
 
+// Customer identity papers, follower, member document expiry.
+const customerService = read('apps/api/src/modules/customers/customers.service.ts');
+const customerDto = read('apps/api/src/modules/customers/dto/customer-body.dto.ts');
+const identityWeb = read('apps/web/app/customers/CustomerIdentityFields.tsx');
+const customersWeb = read('apps/web/app/customers/CustomersClient.tsx');
+const scan = read('apps/web/app/orders/[type]/member-id-scan.ts');
+for (const field of ['identityNumber', 'identityIssuedDate', 'identityIssuedPlace', 'passportNumber', 'passportIssuedDate', 'passportExpiryDate', 'follower']) {
+  includes(schema, `  ${field} `, `Customer must store ${field}.`);
+  includes(customerDto, `${field}?: string;`, `Customer DTO must accept ${field}.`);
+  includes(customerService, `set('${field}'`, `Customer service must save ${field}.`);
+}
+includes(customerService, 'Ngày hết hạn hộ chiếu phải sau ngày cấp', 'Passport expiry must not be before its issue date.');
+includes(identityWeb, '<MemberIdScanner single', 'Customer papers must offer the CCCD/passport quick scan.');
+includes(identityWeb, 'export function passportWarning', 'Customer form must warn about passports expiring within 6 months.');
+includes(customersWeb, '<CustomerIdentityPanel', 'Customer detail must show and edit identity papers.');
+includes(read('prisma/migrations/20261211120000_customer_identity_papers/migration.sql'), 'ALTER TABLE "OrderMember" ADD COLUMN "expiryDate"', 'Order members must store document expiry.');
+includes(scan, 'expiryDate: mrzExpiryIso(line2.slice(21, 27))', 'Passport MRZ scan must fill the expiry date.');
+includes(web, "['expiryDate','Hết hạn','date']", 'Order member rows must show document expiry.');
+includes(web, 'export function expiringMembers', 'Order form must flag papers expiring before departure + 6 months.');
+
 console.log('TourKit flow gaps contract passed.');

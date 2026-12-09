@@ -165,7 +165,7 @@ function budgetItemData(item: { serviceType?: string | null; supplierId?: string
   };
 }
 
-function memberData(item: { holdGroupId?: string | null; fullName?: string | null; gender?: string | null; birthday?: string | Date | null; phone?: string | null; email?: string | null; identityNumber?: string | null; issuedDate?: string | Date | null; nationality?: string | null; passengerType?: string | null; ticketNumber?: string | null; note?: string | null }, index: number) {
+function memberData(item: { holdGroupId?: string | null; fullName?: string | null; gender?: string | null; birthday?: string | Date | null; phone?: string | null; email?: string | null; identityNumber?: string | null; issuedDate?: string | Date | null; expiryDate?: string | Date | null; nationality?: string | null; passengerType?: string | null; ticketNumber?: string | null; note?: string | null }, index: number) {
   const fullName = text(item.fullName);
   if (!fullName) return null;
   return {
@@ -176,6 +176,7 @@ function memberData(item: { holdGroupId?: string | null; fullName?: string | nul
     email: text(item.email),
     identityNumber: text(item.identityNumber),
     issuedDate: date(item.issuedDate),
+    expiryDate: date(item.expiryDate),
     nationality: text(item.nationality),
     passengerType: text(item.passengerType),
     ticketNumber: text(item.ticketNumber),
