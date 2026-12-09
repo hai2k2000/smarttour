@@ -1,5 +1,6 @@
 ﻿'use client';
 import MemberIdScanner from './MemberIdScanner';
+import OrderGroupEmail from './OrderGroupEmail';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
@@ -479,7 +480,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
   const [formOpen, setFormOpen] = useState(false);
   const [financeOrder, setFinanceOrder] = useState<OrderFinanceOrder | null>(null);
   const [holdOrder, setHoldOrder] = useState<HoldGroupOrder | null>(null);
-  const { register, control, handleSubmit, reset, setValue, getValues, formState: { isSubmitting } } = useForm<OrderForm>({ resolver: zodResolver(orderSchema) as any, defaultValues: makeDefaultValues(), shouldUnregister: false });
+  const { register, control, handleSubmit, reset, setValue, getValues, formState: { isSubmitting, isDirty } } = useForm<OrderForm>({ resolver: zodResolver(orderSchema) as any, defaultValues: makeDefaultValues(), shouldUnregister: false });
   const values = useWatch({ control });
   const hotelServices = useMemo(() => flattenHotelServiceOptions(hotelSuppliers), [hotelSuppliers]);
   const arrays = {
@@ -805,6 +806,7 @@ export default function OrdersClient({ type, config, initialOrders, initialHotel
               <Rows title="Phòng đặt / phần chi" name="operationItems" register={register} setValue={setValue} fieldArray={arrays.operationItems} emptyRow={emptyOperation} rows={values.operationItems} hotelSuppliers={hotelSuppliers} hotelServices={hotelServices} orderStartDate={values.startDate} columns={[['supplierId','Khách sạn','supplier'],['serviceId','Loại phòng','hotelService'],['bookingCode','Mã booking'],['serviceDate','Ngày sử dụng','date'],['quantity','Số lượng','number'],['netPrice','Giá NET','number'],['vat','VAT (%)','number'],['status','Trạng thái','status'],['note','Ghi chú']]} />
             </> : null}
             {!isHotelBooking && activeStep === 1 ? <Rows title="Lịch trình" name="itineraries" register={register} fieldArray={arrays.itineraries} emptyRow={{ id: '', dayNo: 1, title: '', content: '', period: '', destination: '', meals: '', hotel: '', restaurant: '', services: '', note: '' }} columns={[['dayNo','Ngày','number'],['title','Tiêu đề'],['content','Nội dung','textarea'],['destination','Điểm đến'],['meals','Bữa ăn'],['hotel','Khách sạn'],['restaurant','Nhà hàng'],['note','Ghi chú']]} /> : null}
+            {showMembers ? <OrderGroupEmail apiBase={browserApiBase()} typePath={type} orderId={editingId} orderName={values.name ?? ''} members={values.members ?? []} dirty={isDirty} onSent={setMessage} /> : null}
             {showMembers ? <MemberIdScanner onAdd={(scanned) => {
               const current = getValues('members') || [];
               const blank = current.length === 1 && !hasAnyText(current[0], ['fullName', 'phone', 'email', 'identityNumber']);

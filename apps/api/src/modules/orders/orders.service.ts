@@ -5,7 +5,7 @@ import { orderBucketWhere, orderListSummary } from './order-list-buckets';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
-import { BookingApprovalDto, BulkDeparturesDto, BulkPublicPriceDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
+import { BookingApprovalDto, BulkDeparturesDto, BulkPublicPriceDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, SendOrderGroupEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
 import { OrderAllotmentService } from './order-allotment-sync';
 import { calculateOrderTotals } from './order-calculator';
 import { OrderChildrenSyncService } from './order-children-sync';
@@ -13,7 +13,7 @@ import { OrderCustomerSnapshotService } from './order-customer-snapshot';
 import { assertSeatCapacity, mergeOrderDateInput, mergeOrderTotalsInput, NEW_ORDER_STATUSES, orderStatusForAllotment, ScopedOrderDto, shouldResyncHotelAllotments, toOrderCopyDto, toOrderData, validateOrderDates } from './order-data-mapper';
 import { getHotelBookingOrderDocument } from './order-document';
 import { getOrderTourDocuments } from './order-tour-documents';
-import { listOrderEmails, sendOrderEmail } from './order-emails';
+import { listOrderEmails, sendOrderEmail, sendOrderGroupEmail } from './order-emails';
 import { bulkPublicPrice, bulkDepartureDates, departureCode, shiftedDepartureDates } from './order-bulk-departures';
 import { MailService } from '../mail/mail.service';
 import { listHotelServiceOptions } from './order-hotel-service-options';
@@ -185,6 +185,10 @@ export class OrdersService {
 
   emails(typePath: string, id: string, user?: RequestUser) {
     return listOrderEmails(this.prisma, this.mail, this.resolveType(typePath), id, user);
+  }
+
+  sendGroupEmail(typePath: string, id: string, dto: SendOrderGroupEmailDto, user?: RequestUser) {
+    return sendOrderGroupEmail(this.prisma, this.mail, this.resolveType(typePath), id, dto, user);
   }
 
   sendEmail(typePath: string, id: string, dto: SendOrderEmailDto, user?: RequestUser) {

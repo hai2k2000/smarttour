@@ -294,6 +294,12 @@ export class OrderHoldGroupTransferDto {
   @ApiProperty({ description: 'FIT order (departure) the group moves to' }) @IsString() @MinLength(1) @MaxLength(64) targetOrderId!: string;
 }
 
+export class SendOrderGroupEmailDto {
+  @ApiProperty() @IsString() @MinLength(1, { message: 'Nhập tiêu đề email' }) @MaxLength(200) subject!: string;
+  @ApiProperty() @IsString() @MinLength(1, { message: 'Nhập nội dung email' }) @MaxLength(10000) message!: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() includeCustomer?: boolean;
+}
+
 export class SendOrderEmailDto {
   @ApiProperty({ enum: ORDER_EMAIL_DOCUMENT_KINDS })
   @IsIn(ORDER_EMAIL_DOCUMENT_KINDS, { message: 'Loại chứng từ không hợp lệ' })

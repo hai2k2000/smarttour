@@ -84,4 +84,15 @@ includes(scan, 'expiryDate: mrzExpiryIso(line2.slice(21, 27))', 'Passport MRZ sc
 includes(web, "['expiryDate','Hết hạn','date']", 'Order member rows must show document expiry.');
 includes(web, 'export function expiringMembers', 'Order form must flag papers expiring before departure + 6 months.');
 
+// Group email to every guest of an order.
+const orderEmails = read('apps/api/src/modules/orders/order-emails.ts');
+const ordersController = read('apps/api/src/modules/orders/orders.controller.ts');
+includes(ordersController, "@Post(':type/:id/group-email')", 'Orders must expose the group email route.');
+includes(dto, 'export class SendOrderGroupEmailDto', 'Group email needs a DTO.');
+includes(orderEmails, 'export async function sendOrderGroupEmail', 'Group email must be implemented.');
+includes(orderEmails, 'await mail.send({ to: [recipient.email]', 'Each guest must get a separate email so addresses stay private.');
+includes(orderEmails, 'branchDepartmentScopeWhere<Prisma.OrderWhereInput>({ id, type, deletedAt: null }, user)', 'Group email must respect the order data scope.');
+includes(orderEmails, "documentKind: 'group-email'", 'Group emails must be logged in the email history.');
+includes(web, '<OrderGroupEmail', 'Order members step must offer Gửi email đoàn.');
+
 console.log('TourKit flow gaps contract passed.');
