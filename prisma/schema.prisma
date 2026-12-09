@@ -967,6 +967,10 @@ model FinanceReceipt {
   paidBefore        Decimal                @default(0)
   receiptAmount     Decimal                @default(0)
   remainingAmount   Decimal                @default(0)
+  /// Currency the money actually moved in (TourKit: Loại tiền + Tỷ giá). Amounts above stay in VND; foreignAmount × exchangeRate = the VND amount.
+  currency          String                 @default("VND")
+  exchangeRate      Decimal                @default(1)
+  foreignAmount     Decimal?
   approvalStatus    FinanceApprovalStatus  @default(DRAFT)
   lockedAt          DateTime?
   branch            String?
@@ -1012,6 +1016,19 @@ model FinanceReceipt {
   @@index([deletedAt, updatedAt], map: "idx_fin_receipt_deleted_updated")
   @@index([deletedAt, paymentDate], map: "idx_fin_receipt_deleted_payment")
   @@index([deletedAt, approvalStatus], map: "idx_fin_receipt_deleted_status")
+}
+
+/// Discussion on a receipt or payment voucher (TourKit: trao đổi trên phiếu). voucherKind is RECEIPT or PAYMENT.
+model FinanceVoucherComment {
+  id          String   @id @default(uuid())
+  voucherKind String
+  voucherId   String
+  content     String
+  createdById String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@index([voucherKind, voucherId, createdAt])
 }
 
 model FinanceReceiptOrder {
@@ -1062,6 +1079,10 @@ model FinancePayment {
   totalAmount        Decimal                @default(0)
   paymentAmount      Decimal                @default(0)
   remainingAmount    Decimal                @default(0)
+  /// Currency the money actually moved in (TourKit: Loại tiền + Tỷ giá). Amounts above stay in VND; foreignAmount × exchangeRate = the VND amount.
+  currency           String                 @default("VND")
+  exchangeRate       Decimal                @default(1)
+  foreignAmount      Decimal?
   bankAccountName    String?
   bankAccountNumber  String?
   bankName           String?

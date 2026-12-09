@@ -8,11 +8,12 @@ import { FinanceLedgerService } from './finance-ledger.service';
 import { FinancePaymentService } from './finance-payment.service';
 import { FinanceReceiptService } from './finance-receipt.service';
 import { FinanceService } from './finance.service';
+import { FinanceVoucherCommentsService } from './finance-voucher-comments.service';
 
 @Module({
   imports: [DatabaseModule, FilesModule],
   controllers: [FinanceController],
-  providers: [FinanceService, FinanceReceiptService, FinancePaymentService, FinanceInvoiceService, FinanceLedgerService, FinanceCashflowService],
+  providers: [FinanceService, FinanceReceiptService, FinancePaymentService, FinanceInvoiceService, FinanceLedgerService, FinanceCashflowService, FinanceVoucherCommentsService],
   exports: [FinanceService],
 })
 export class FinanceModule {}

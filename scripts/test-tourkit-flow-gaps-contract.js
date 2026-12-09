@@ -42,4 +42,26 @@ includes(mapper, 'profitShares: order.profitShares?.map(', 'Copying an order mus
 includes(web, "name=\"profitShares\"", 'Order form must show profit share rows.');
 includes(web, 'export function profitShareAmounts', 'Order form must compute each staff share from profit.');
 
-console.log('Order guide settlement and profit share contract passed.');
+// Foreign-currency receipts/payments and a discussion thread per voucher.
+const financeService = read('apps/api/src/modules/finance/finance.service.ts');
+const financeDto = read('apps/api/src/modules/finance/dto/finance-body.dto.ts');
+const financeController = read('apps/api/src/modules/finance/finance.controller.ts');
+const financeComments = read('apps/api/src/modules/finance/finance-voucher-comments.service.ts');
+const financeWeb = read('apps/web/app/finance/FinanceClient.tsx');
+const routeAudit = read('scripts/audit-route-permissions.js');
+const currencyMigration = read('prisma/migrations/20261211110000_finance_currency_comments/migration.sql');
+for (const table of ['FinanceReceipt', 'FinancePayment']) includes(currencyMigration, `ALTER TABLE "${table}" ADD COLUMN "currency"`, `${table} must store its currency.`);
+includes(schema, 'model FinanceVoucherComment {', 'Prisma must define voucher comments.');
+includes(financeService, "  'currency',\n  'exchangeRate',\n  'foreignAmount',", 'Finance writes must accept currency fields.');
+includes(financeService, "...this.currencyData(dto, receiptAmount, 'Số tiền thu')", 'Receipts must validate foreign amount × rate.');
+includes(financeService, "...this.currencyData(dto, amount, 'Số tiền chi')", 'Payments must validate foreign amount × rate.');
+includes(financeService, 'Math.abs(expected - vndAmount) > 1', 'The VND amount must match the converted foreign amount.');
+includes(financeDto, 'export class FinanceVoucherCommentDto', 'Voucher comments need a DTO.');
+for (const route of ["@Get('receipts/:id/comments')", "@Post('receipts/:id/comments')", "@Delete('payments/:id/comments/:commentId')"]) includes(financeController, route, `Finance controller must expose ${route}.`);
+includes(financeComments, 'branchDepartmentScopeWhere({ id, deletedAt: null }, user)', 'Voucher comments must follow the voucher data scope.');
+includes(financeComments, "permissions.has(kind === 'RECEIPT' ? 'finance.receipt.approve' : 'finance.payment.approve')", 'Only the author or an approver may delete a voucher comment.');
+includes(routeAudit, "finance.controller.ts:addReceiptComment", 'Route audit must list the reviewed voucher comment routes.');
+includes(financeWeb, 'function ForeignAmountFields', 'Receipt/payment forms must offer currency and exchange rate.');
+includes(financeWeb, 'function VoucherDiscussion', 'Finance lists must open the voucher discussion.');
+
+console.log('TourKit flow gaps contract passed.');

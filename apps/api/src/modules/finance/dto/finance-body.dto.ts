@@ -52,6 +52,20 @@ class FinanceBodyDto {
 }
 
 class FinanceDocumentFieldsDto extends FinanceBodyDto {
+  /** ISO currency code; VND when empty. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(3)
+  currency?: string;
+
+  @IsOptional()
+  @Allow()
+  exchangeRate?: unknown;
+
+  @IsOptional()
+  @Allow()
+  foreignAmount?: unknown;
+
   @IsOptional()
   @IsString()
   @MaxLength(80)
@@ -448,4 +462,10 @@ export class FinanceDebtAdjustmentDto extends FinanceBodyDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+}
+
+export class FinanceVoucherCommentDto {
+  @IsString()
+  @MaxLength(4000)
+  content!: string;
 }

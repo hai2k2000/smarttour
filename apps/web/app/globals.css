@@ -2724,3 +2724,11 @@ label { min-width: 0; }
 .memberScanTable { width: 100%; margin-top: 8px; font-size: 13px; border-collapse: collapse; }
 .memberScanTable th, .memberScanTable td { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 .memberScanTable td span { margin-left: 6px; color: #64748b; font-size: 11px; }
+
+/* Discussion thread on a finance voucher */
+.voucherDiscussion { display: grid; gap: 8px; max-height: 50vh; overflow-y: auto; margin: 8px 0 12px; }
+.voucherComment { border: 1px solid var(--line, #e5e7eb); border-radius: 8px; padding: 8px 10px; }
+.voucherComment > div { display: flex; align-items: center; gap: 8px; }
+.voucherComment > div span { color: #6b7280; font-size: 12px; }
+.voucherComment > div button { margin-left: auto; }
+.voucherComment p { margin: 4px 0 0; white-space: pre-wrap; }
