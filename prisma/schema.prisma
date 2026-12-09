@@ -788,6 +788,7 @@ model Order {
   members           OrderMember[]
   itineraries       OrderItinerary[]
   handoverItems     OrderHandoverItem[]
+  profitShares      OrderProfitShare[]
   surveyQuestions   OrderSurveyQuestion[]
   terms             OrderTerm[]
   files             OrderFile[]
@@ -1380,6 +1381,13 @@ model OrderGuide {
   phone     String?
   language  String?
   note      String?
+  /// Guide settlement for this tour (TourKit: tạm ứng / thu hộ / chi hộ / trả tour).
+  /// Còn lại = advance + collected on behalf - spent on behalf; positive means the guide still owes the company.
+  advanceAmount   Decimal @default(0)
+  collectedAmount Decimal @default(0)
+  spentAmount     Decimal @default(0)
+  /// '' (chưa quyết toán) or SETTLED once the guide has returned the tour and the balance.
+  settlementStatus String?
 }
 
 model OrderBudgetItem {
@@ -1522,6 +1530,19 @@ model OrderItinerary {
   services    String?
   note        String?
   sortOrder   Int     @default(0)
+}
+
+/// Split of an order's profit among staff (TourKit: Phân chia lợi nhuận). Percentages add up to at most 100.
+model OrderProfitShare {
+  id        String  @id @default(uuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  staffName String
+  percent   Decimal @default(0)
+  note      String?
+  sortOrder Int     @default(0)
+
+  @@index([orderId])
 }
 
 model OrderHandoverItem {

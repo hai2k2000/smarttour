@@ -35,6 +35,8 @@ export async function createOrderChildren(tx: Prisma.TransactionClient, orderId:
   if (dto.budgetItems) await insertRows(tx.orderBudgetItem as unknown as ChildDelegate, orderId, dto.budgetItems, budgetItemData);
   if (dto.members) await insertRows(tx.orderMember as unknown as ChildDelegate, orderId, dto.members, memberData);
   if (dto.itineraries) await insertRows(tx.orderItinerary as unknown as ChildDelegate, orderId, dto.itineraries, itineraryData);
+  assertProfitShareTotal(dto.profitShares);
+  if (dto.profitShares) await insertRows(tx.orderProfitShare as unknown as ChildDelegate, orderId, dto.profitShares, profitShareData);
   if (dto.handoverItems) await insertRows(tx.orderHandoverItem as unknown as ChildDelegate, orderId, dto.handoverItems, handoverItemData);
   if (dto.surveyQuestions) await insertRows(tx.orderSurveyQuestion as unknown as ChildDelegate, orderId, dto.surveyQuestions, surveyQuestionData);
   if (dto.terms) await insertRows(tx.orderTerm as unknown as ChildDelegate, orderId, dto.terms, termData);
@@ -47,6 +49,8 @@ export async function syncOrderChildren(tx: Prisma.TransactionClient, orderId: s
   if (dto.budgetItems) await syncRows(tx.orderBudgetItem as unknown as ChildDelegate, orderId, dto.budgetItems, budgetItemData);
   if (dto.members) await syncRows(tx.orderMember as unknown as ChildDelegate, orderId, dto.members, memberData);
   if (dto.itineraries) await syncRows(tx.orderItinerary as unknown as ChildDelegate, orderId, dto.itineraries, itineraryData);
+  assertProfitShareTotal(dto.profitShares);
+  if (dto.profitShares) await syncRows(tx.orderProfitShare as unknown as ChildDelegate, orderId, dto.profitShares, profitShareData);
   if (dto.handoverItems) await syncRows(tx.orderHandoverItem as unknown as ChildDelegate, orderId, dto.handoverItems, handoverItemData);
   if (dto.surveyQuestions) await syncRows(tx.orderSurveyQuestion as unknown as ChildDelegate, orderId, dto.surveyQuestions, surveyQuestionData);
   if (dto.terms) await syncRows(tx.orderTerm as unknown as ChildDelegate, orderId, dto.terms, termData);
@@ -83,7 +87,7 @@ async function syncRows<T extends ChildInput>(delegate: ChildDelegate, orderId: 
   await delegate.deleteMany({ where: keepIds.length ? { orderId, id: { notIn: keepIds } } : { orderId } });
 }
 
-function guideData(item: { guideId?: string | null; guideName?: string | null; phone?: string | null; language?: string | null; note?: string | null }) {
+function guideData(item: { guideId?: string | null; guideName?: string | null; phone?: string | null; language?: string | null; note?: string | null; advanceAmount?: number | null; collectedAmount?: number | null; spentAmount?: number | null; settlementStatus?: string | null }) {
   if (!text(item.guideName) && !text(item.guideId)) return null;
   return {
     guideId: text(item.guideId),
@@ -91,6 +95,10 @@ function guideData(item: { guideId?: string | null; guideName?: string | null; p
     phone: text(item.phone),
     language: text(item.language),
     note: text(item.note),
+    advanceAmount: Number(item.advanceAmount) || 0,
+    collectedAmount: Number(item.collectedAmount) || 0,
+    spentAmount: Number(item.spentAmount) || 0,
+    settlementStatus: item.settlementStatus === 'SETTLED' ? 'SETTLED' : null,
   };
 }
 
@@ -192,6 +200,21 @@ function itineraryData(item: { dayNo?: number; title?: string | null; content?: 
     note: text(item.note),
     sortOrder: index,
   };
+}
+
+function profitShareData(item: { staffName?: string | null; percent?: number | null; note?: string | null }, index: number) {
+  const staffName = text(item.staffName);
+  if (!staffName) return null;
+  const percent = Number(item.percent) || 0;
+  if (percent < 0 || percent > 100) throw new BadRequestException(`Tỷ lệ chia lợi nhuận dòng ${index + 1} phải từ 0 đến 100%`);
+  return { staffName, percent, note: text(item.note), sortOrder: index };
+}
+
+/** Profit split rows must not hand out more than the whole profit. */
+export function assertProfitShareTotal(rows?: Array<{ staffName?: string | null; percent?: number | null }>) {
+  if (!rows) return;
+  const total = rows.filter((row) => text(row.staffName)).reduce((sum, row) => sum + (Number(row.percent) || 0), 0);
+  if (total > 100.0001) throw new BadRequestException(`Tổng tỷ lệ chia lợi nhuận là ${Math.round(total * 100) / 100}%, không được quá 100%`);
 }
 
 function handoverItemData(item: { itemName?: string | null; quantity?: number; note?: string | null }, index: number) {

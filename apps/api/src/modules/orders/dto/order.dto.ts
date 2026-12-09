@@ -45,6 +45,10 @@ class OrderGuideDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(PHONE_MAX) phone?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) language?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+  @ApiPropertyOptional({ description: 'Tạm ứng cho HDV' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) advanceAmount?: number;
+  @ApiPropertyOptional({ description: 'HDV thu hộ' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) collectedAmount?: number;
+  @ApiPropertyOptional({ description: 'HDV chi hộ' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) spentAmount?: number;
+  @ApiPropertyOptional({ enum: ['', 'SETTLED'] }) @IsOptional() @IsIn(['', 'SETTLED']) settlementStatus?: string;
 }
 
 class OrderSalesItemDto {
@@ -114,6 +118,13 @@ class OrderItineraryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) hotel?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) restaurant?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) services?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+}
+
+class OrderProfitShareDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) id?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) staffName?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) percent?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
 }
 
@@ -212,6 +223,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ type: [OrderMemberDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderMemberDto) members?: OrderMemberDto[];
   @ApiPropertyOptional({ type: [OrderItineraryDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderItineraryDto) itineraries?: OrderItineraryDto[];
   @ApiPropertyOptional({ type: [OrderHandoverItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderHandoverItemDto) handoverItems?: OrderHandoverItemDto[];
+  @ApiPropertyOptional({ type: [OrderProfitShareDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderProfitShareDto) profitShares?: OrderProfitShareDto[];
   @ApiPropertyOptional({ type: [OrderSurveyQuestionDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderSurveyQuestionDto) surveyQuestions?: OrderSurveyQuestionDto[];
   @ApiPropertyOptional({ type: [OrderTermDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderTermDto) terms?: OrderTermDto[];
 }

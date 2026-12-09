@@ -217,6 +217,7 @@ export function toOrderCopyDto(order: Record<string, any>): ScopedOrderDto {
       services: item.services ?? undefined,
       note: item.note ?? undefined,
     })),
+    profitShares: order.profitShares?.map((item: { staffName: string; percent: unknown; note?: string | null }) => ({ staffName: item.staffName, percent: Number(item.percent) || 0, note: item.note ?? undefined })),
     handoverItems: order.handoverItems?.map((item: OrderLineSource) => ({ itemName: item.itemName, quantity: item.quantity, note: item.note ?? undefined })),
     surveyQuestions: order.surveyQuestions?.map((item: OrderLineSource) => ({ question: item.question, note: item.note ?? undefined })),
     terms: order.terms?.map((item: OrderLineSource) => ({ language: item.language, terms: item.terms ?? undefined, notes: item.notes ?? undefined })),
