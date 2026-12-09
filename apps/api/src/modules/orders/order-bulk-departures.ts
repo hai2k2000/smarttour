@@ -48,3 +48,21 @@ export function departureCode(baseCode: string, start: Date) {
   const stamp = `${pad(start.getUTCDate())}${pad(start.getUTCMonth() + 1)}${String(start.getUTCFullYear()).slice(-2)}`;
   return `${baseCode.replace(/-\d{6}$/, '')}-${stamp}`;
 }
+
+export const BULK_PRICE_MODES = ['SET', 'PERCENT', 'AMOUNT'] as const;
+export type BulkPriceMode = (typeof BULK_PRICE_MODES)[number];
+
+/**
+ * New public price for one departure (TourKit: chỉnh giá hàng loạt). SET replaces the price, PERCENT and AMOUNT
+ * move the current one up or down. A departure without a price can only be SET. Prices are rounded to 1.000 đ.
+ */
+export function bulkPublicPrice(current: number | null, mode: BulkPriceMode, value: number) {
+  if (mode === 'SET') {
+    if (value < 0) throw new BadRequestException('Giá mới không được âm');
+    return Math.round(value);
+  }
+  if (current === null) return null;
+  const next = mode === 'PERCENT' ? current * (1 + value / 100) : current + value;
+  if (next < 0) throw new BadRequestException('Mức giảm làm giá âm, kiểm tra lại số nhập');
+  return Math.round(next / 1000) * 1000;
+}

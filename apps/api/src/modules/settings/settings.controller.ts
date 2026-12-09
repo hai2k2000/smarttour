@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Req } from '@nestjs/common';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
 import { UpdateCompanySettingDto } from './dto/company-setting.dto';
-import { UpdateFinanceCatalogDto, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
+import { EmailTemplateDto, UpdateFinanceCatalogDto, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
 import { SettingsService } from './settings.service';
 
 type RequestWithUser = { user?: RequestUser };
@@ -47,4 +47,21 @@ export class SettingsController {
   @Put('finance-catalog')
   @RequirePermissions('system.config.manage')
   updateFinanceCatalog(@Body() body: UpdateFinanceCatalogDto, @Req() request: RequestWithUser) { return this.service.updateFinanceCatalog(body, request.user); }
+
+  /** Email template store; anyone who works on orders can pick a template when sending. */
+  @Get('email-templates')
+  @RequirePermissions('order.view')
+  listEmailTemplates() { return this.service.listEmailTemplates(); }
+
+  @Post('email-templates')
+  @RequirePermissions('system.config.manage')
+  createEmailTemplate(@Body() body: EmailTemplateDto, @Req() request: RequestWithUser) { return this.service.saveEmailTemplate(null, body, request.user); }
+
+  @Put('email-templates/:id')
+  @RequirePermissions('system.config.manage')
+  updateEmailTemplate(@Param('id') id: string, @Body() body: EmailTemplateDto, @Req() request: RequestWithUser) { return this.service.saveEmailTemplate(id, body, request.user); }
+
+  @Delete('email-templates/:id')
+  @RequirePermissions('system.config.manage')
+  deleteEmailTemplate(@Param('id') id: string) { return this.service.deleteEmailTemplate(id); }
 }

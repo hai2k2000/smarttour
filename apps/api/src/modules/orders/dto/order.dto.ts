@@ -260,6 +260,14 @@ export class BookingApprovalDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) reason?: string;
 }
 
+export class BulkPublicPriceDto {
+  @ApiProperty() @IsDateString() fromDate!: string;
+  @ApiProperty() @IsDateString() toDate!: string;
+  @ApiProperty({ enum: ['SET', 'PERCENT', 'AMOUNT'] }) @IsIn(['SET', 'PERCENT', 'AMOUNT']) mode!: 'SET' | 'PERCENT' | 'AMOUNT';
+  @ApiProperty() @Type(() => Number) @IsNumber() @Min(-1_000_000_000) @Max(1_000_000_000) value!: number;
+  @ApiPropertyOptional({ description: 'Only count and list what would change' }) @IsOptional() @IsBoolean() dryRun?: boolean;
+}
+
 export class BulkDeparturesDto {
   @ApiProperty() @IsDateString() fromDate!: string;
   @ApiProperty() @IsDateString() toDate!: string;

@@ -1,6 +1,6 @@
 'use client';
 import { Loader2, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
 import { StaffSelect } from '../StaffSelect';
 
@@ -53,6 +53,16 @@ const money = (value: string | number) => Number(value || 0).toLocaleString('vi-
 const dateOnly = (value: string | null) => (value ? new Date(value).toLocaleDateString('vi-VN') : '');
 const stageLabel = (stage: string) => stageLabels[stage] || stage;
 
+const SOS_STORAGE_KEY = 'smarttour.pipeline.sosHours';
+export const SOS_DEFAULT_HOURS = 2;
+
+/** A new opportunity nobody has moved out of "NEW" for longer than the limit (TourKit: Báo động SOS). */
+export function isSosOpportunity(row: { stage: string; createdAt: string }, hours: number, now: number) {
+  if (row.stage !== 'NEW') return false;
+  const created = new Date(row.createdAt).getTime();
+  return Number.isFinite(created) && now - created > hours * 60 * 60 * 1000;
+}
+
 type Props = { initialData: PipelineData; campaigns: Campaign[]; canManage: boolean };
 
 export default function SalesPipelineClient({ initialData, campaigns, canManage }: Props) {
@@ -61,6 +71,23 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState('');
   const [message, setMessage] = useState('');
+  const [sosHours, setSosHours] = useState(SOS_DEFAULT_HOURS);
+  const [sosOnly, setSosOnly] = useState(false);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem(SOS_STORAGE_KEY));
+    if (saved > 0) setSosHours(saved);
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const changeSosHours = (value: number) => {
+    const hours = Math.min(720, Math.max(1, Math.round(value) || SOS_DEFAULT_HOURS));
+    setSosHours(hours);
+    window.localStorage.setItem(SOS_STORAGE_KEY, String(hours));
+  };
 
   const setFilter = (key: string, value: string) => setFilters((current) => ({ ...current, [key]: value }));
 
@@ -107,6 +134,8 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
 
   const summary = (stage: string) => data.stages.find((item) => item.stage === stage) || { stage, count: 0, value: 0, expectedRevenue: 0 };
   const otherStages = data.stages.filter((item) => !stageKeys.includes(item.stage));
+  const sosIds = new Set(now ? data.rows.filter((row) => isSosOpportunity(row, sosHours, now)).map((row) => row.id) : []);
+  const shownRows = sosOnly ? data.rows.filter((row) => sosIds.has(row.id)) : data.rows;
 
   return (
     <div className="orderPage">
@@ -176,6 +205,16 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
         <p>
           {data.rows.length} / {data.total} cơ hội. Thêm cơ hội mới trong hồ sơ khách hàng ở mục CRM khách hàng.
         </p>
+        <div className="pipelineSosBar" role="status" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', margin: '8px 0', padding: '8px 12px', borderRadius: 8, background: sosIds.size ? '#fef2f2' : '#f8fafc', border: `1px solid ${sosIds.size ? '#fecaca' : '#e2e8f0'}` }}>
+          <strong style={{ color: sosIds.size ? '#b91c1c' : undefined }}>Báo động SOS (&gt;{sosHours} giờ): {sosIds.size} cơ hội mới chưa xử lý</strong>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" checked={sosOnly} onChange={(event) => setSosOnly(event.target.checked)} /> Chỉ xem SOS
+          </label>
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }} title="Lưu trên trình duyệt này">
+            Ngưỡng (giờ)
+            <input type="number" min={1} max={720} value={sosHours} style={{ width: 72 }} onChange={(event) => changeSosHours(Number(event.target.value))} />
+          </label>
+        </div>
         <div className="fitTableWrap">
           <table className="fitTable compactListTable">
             <thead>
@@ -192,9 +231,9 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((row) => (
-                <tr key={row.id}>
-                  <td title={row.note || ''}><strong>{row.title}</strong></td>
+              {shownRows.map((row) => (
+                <tr key={row.id} style={sosIds.has(row.id) ? { background: '#fef2f2' } : undefined}>
+                  <td title={row.note || ''}><strong>{row.title}</strong>{sosIds.has(row.id) ? <><br /><span style={{ color: '#b91c1c', fontWeight: 600 }}>SOS · chờ {Math.floor((now - new Date(row.createdAt).getTime()) / 3_600_000)} giờ</span></> : null}</td>
                   <td>
                     <strong>{row.customer.fullName}</strong>
                     <br />
