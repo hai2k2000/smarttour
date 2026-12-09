@@ -11,6 +11,7 @@ import { PermissionNotice, usePermissions } from '../../usePermissions';
 import { orderRouteByType } from '../../orders/order-config';
 import { parsePaxTiers, priceAtPax } from './quote-pax-tiers';
 import QuoteComments from './QuoteComments';
+import { ProgramLibraryPicker, QuoteGallery, type QuoteImage } from './QuoteMedia';
 
 const convertOrderTypes = [
   { value: 'landtours', label: 'Đơn LandTour' },
@@ -94,6 +95,10 @@ const quoteSchema = z.object({
   customerEmail: z.string().email('Email không hợp lệ').or(z.literal('')).default(''),
   customerAddress: z.string().default(''),
   customerNote: z.string().default(''),
+  guideRequirement: z.string().max(4000, 'Tối đa 4000 ký tự').default(''),
+  giftNote: z.string().max(4000, 'Tối đa 4000 ký tự').default(''),
+  handoverDocs: z.string().max(4000, 'Tối đa 4000 ký tự').default(''),
+  surveyQuestions: z.string().max(4000, 'Tối đa 4000 ký tự').default(''),
   operatorOwner: z.string().default(''),
   collaborator: z.string().default(''),
   adultQty: z.coerce.number().min(0, 'Số người lớn không được âm').default(1),
@@ -147,6 +152,10 @@ function freshDefaultValues(): QuoteForm {
     customerEmail: '',
     customerAddress: '',
     customerNote: '',
+    guideRequirement: '',
+    giftNote: '',
+    handoverDocs: '',
+    surveyQuestions: '',
     operatorOwner: '',
     collaborator: '',
     adultQty: 1,
@@ -317,6 +326,10 @@ function buildPayload(data: QuoteForm) {
     customerEmail: text(data.customerEmail),
     customerAddress: text(data.customerAddress),
     customerNote: text(data.customerNote),
+    guideRequirement: text(data.guideRequirement),
+    giftNote: text(data.giftNote),
+    handoverDocs: text(data.handoverDocs),
+    surveyQuestions: text(data.surveyQuestions),
     operatorOwner: text(data.operatorOwner),
     collaborator: text(data.collaborator),
     adultQty: safeNonNegative(data.adultQty, 1),
@@ -337,6 +350,7 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
   const { can, canAny, permissionsReady } = usePermissions();
   const [quotes, setQuotes] = useState(() => normalizeQuoteList(initialQuotes));
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [quoteImages, setQuoteImages] = useState<QuoteImage[]>([]);
   const [query, setQuery] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -353,6 +367,8 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
     control,
     handleSubmit,
     reset,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<QuoteForm>({
     resolver: zodResolver(quoteSchema) as any,
@@ -507,6 +523,7 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
       const costRows = quote.costItems.map(normalizeCostItem);
       const itineraryRows = quote.itineraries.map((item, index) => normalizeItinerary(item, index)).filter(hasItineraryContent);
       setEditingId(id);
+      setQuoteImages(Array.isArray((quote as { images?: QuoteImage[] }).images) ? (quote as { images?: QuoteImage[] }).images ?? [] : []);
       setFormOpen(true);
       reset({
         ...freshDefaultValues(),
@@ -527,6 +544,10 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
         customerEmail: text(quote.customerEmail),
         customerAddress: text(quote.customerAddress),
         customerNote: text(quote.customerNote),
+        guideRequirement: text(quote.guideRequirement),
+        giftNote: text(quote.giftNote),
+        handoverDocs: text(quote.handoverDocs),
+        surveyQuestions: text(quote.surveyQuestions),
         operatorOwner: text(quote.operatorOwner),
         collaborator: text(quote.collaborator),
         adultQty: safeNonNegative(quote.adultQty, 1),
@@ -718,7 +739,21 @@ export default function QuoteToursClient({ initialQuotes }: { initialQuotes: Quo
               <section className="quoteWorkArea">
                 <div className="quoteMain">
                   <CostRows register={register} fieldArray={costItems} />
+                  <ProgramLibraryPicker apiBase={browserApiBase()} onPick={(program) => {
+                    itineraries.replace(program.itineraryDays.map((day) => ({ dayNo: day.dayNumber, title: day.title, content: day.description ?? '' })));
+                    if (!getValues('route') && program.route) setValue('route', program.route, { shouldDirty: true });
+                  }} />
                   <ItineraryRows register={register} fieldArray={itineraries} />
+                  <section className="panel">
+                    <div className="sectionHeader"><h2>Yêu cầu điều hành</h2><span className="mutedText">Chuyển sang đơn hàng khi tạo đơn</span></div>
+                    <div className="quoteFormGrid">
+                      <label className="span2">Yêu cầu hướng dẫn viên<textarea rows={2} placeholder="Ngôn ngữ, kinh nghiệm, giới tính..." {...register('guideRequirement')} /></label>
+                      <label className="span2">Quà tặng<textarea rows={2} placeholder="Nón, nước, quà lưu niệm..." {...register('giftNote')} /></label>
+                      <label className="span2">Tài liệu bàn giao (mỗi dòng một mục)<textarea rows={3} placeholder={'Danh sách đoàn\nVé máy bay\nPhiếu ăn'} {...register('handoverDocs')} /></label>
+                      <label className="span2">Câu hỏi khảo sát (mỗi dòng một câu)<textarea rows={3} placeholder={'Chất lượng HDV?\nKhách sạn?'} {...register('surveyQuestions')} /></label>
+                    </div>
+                  </section>
+                  {editingId ? <QuoteGallery apiBase={browserApiBase()} quoteId={editingId} images={quoteImages} onChange={setQuoteImages} /> : <p className="mutedText">Lưu báo giá để thêm ảnh.</p>}
                 </div>
                 <aside className="panel quoteSummaryBox">
                   <h2>Giá bán dự kiến</h2>

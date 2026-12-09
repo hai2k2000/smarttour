@@ -95,4 +95,19 @@ includes(orderEmails, 'branchDepartmentScopeWhere<Prisma.OrderWhereInput>({ id, 
 includes(orderEmails, "documentKind: 'group-email'", 'Group emails must be logged in the email history.');
 includes(web, '<OrderGroupEmail', 'Order members step must offer Gửi email đoàn.');
 
+// Tour quote: program library, photo gallery, operation brief carried to the order.
+const quoteController = read('apps/api/src/modules/quotes/quotes.controller.ts');
+const quoteMedia = read('apps/api/src/modules/quotes/quote-media.service.ts');
+const quoteOrder = read('apps/api/src/modules/quotes/tour-quote-order.ts');
+const quoteWeb = read('apps/web/app/quotes/tours/QuoteToursClient.tsx');
+includes(schema, 'model TourQuoteImage {', 'Prisma must define quote images.');
+for (const field of ['guideRequirement', 'giftNote', 'handoverDocs', 'surveyQuestions']) includes(quoteWeb, `register('${field}')`, `Quote form must edit ${field}.`);
+includes(quoteController, "@Get('tour-programs')", 'Quotes must expose the tour-program library.');
+includes(quoteController, "@Post('tours/:id/images')", 'Quotes must accept gallery uploads.');
+includes(quoteMedia, "startsWith('image/')", 'Quote gallery must only accept images.');
+includes(quoteMedia, 'await this.quotes.getTourQuote(quoteId, user);', 'Quote gallery must follow the quote data scope.');
+includes(quoteOrder, '...operationBrief(quote),', 'Converting a quote must carry its operation brief to the order.');
+includes(quoteWeb, '<ProgramLibraryPicker', 'Quote form must offer Lấy lịch trình từ thư viện.');
+includes(quoteWeb, '<QuoteGallery', 'Quote form must show the photo gallery.');
+
 console.log('TourKit flow gaps contract passed.');

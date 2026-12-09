@@ -2732,3 +2732,10 @@ label { min-width: 0; }
 .voucherComment > div span { color: #6b7280; font-size: 12px; }
 .voucherComment > div button { margin-left: auto; }
 .voucherComment p { margin: 4px 0 0; white-space: pre-wrap; }
+
+/* Tour quote photo gallery */
+.quoteGallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.quoteGallery figure { margin: 0; border: 1px solid var(--line, #e5e7eb); border-radius: 8px; overflow: hidden; }
+.quoteGallery img { display: block; width: 100%; height: 110px; object-fit: cover; }
+.quoteGallery figcaption { display: flex; align-items: center; gap: 6px; padding: 4px 6px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quoteGallery figcaption button { margin-left: auto; }

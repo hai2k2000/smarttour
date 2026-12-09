@@ -177,6 +177,11 @@ export class CreateQuoteTourDto {
   @IsString()
   customerNote?: string;
 
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(4000) guideRequirement?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(4000) giftNote?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(4000) handoverDocs?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(4000) surveyQuestions?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

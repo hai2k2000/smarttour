@@ -507,6 +507,12 @@ model TourQuote {
   costItems          QuoteCostItem[]
   itineraries        QuoteItinerary[]
   comments           TourQuoteComment[]
+  images             TourQuoteImage[]
+  /// Operation brief (TourKit: yêu cầu điều hành), carried to the order on convert. handoverDocs and surveyQuestions: one item per line.
+  guideRequirement   String?
+  giftNote           String?
+  handoverDocs       String?
+  surveyQuestions    String?
   createdBy          String?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
@@ -3118,6 +3124,21 @@ enum BookingApprovalStatus {
 }
 
 /// Discussion on a tour quote (TourKit: bình luận, tag @ người nhận thông báo). Mentioned staff get an email when SMTP is set up.
+/// Photo gallery of a tour quote (TourKit: thư viện ảnh báo giá).
+model TourQuoteImage {
+  id         String    @id @default(uuid())
+  quoteId    String
+  quote      TourQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  fileName   String
+  fileUrl    String
+  caption    String?
+  sortOrder  Int       @default(0)
+  uploadedBy String?
+  createdAt  DateTime  @default(now())
+
+  @@index([quoteId, sortOrder])
+}
+
 model TourQuoteComment {
   id             String    @id @default(uuid())
   quoteId        String
