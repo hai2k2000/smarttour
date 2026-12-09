@@ -675,12 +675,29 @@ export class CustomersService {
 
   async addOpportunity(id: string, dto: AnyRecord, user?: RequestUser) {
     const actor = this.actorName(user);
-    await this.prisma.$transaction(async (tx) => {
+    const createdOpportunityId = await this.prisma.$transaction(async (tx) => {
       await this.lockWritableCustomerForWrite(tx, id, user);
       const opportunity = await tx.customerOpportunity.create({ data: { ...this.opportunitiesInput([dto])[0], customerId: id } });
       await tx.customerTimeline.create({ data: { customerId: id, eventType: 'OPPORTUNITY', title: opportunity.title, content: opportunity.note, actor } });
+      return opportunity.id;
     });
-    return this.detail(id, user);
+    return { ...(await this.detail(id, user)), createdOpportunityId };
+  }
+
+  /** Attach one file to an opportunity (Sale Pipeline "Tạo cơ hội" with a file); replaces an earlier attachment. */
+  async setOpportunityFile(opportunityId: string, file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined, user?: RequestUser) {
+    const opportunity = await this.prisma.customerOpportunity.findUnique({ where: { id: opportunityId }, select: { id: true, customerId: true, attachmentUrl: true } });
+    if (!opportunity) throw new NotFoundException('Không tìm thấy cơ hội bán');
+    await this.getWritableCustomer(opportunity.customerId, user);
+    const upload = await this.filesService.upload(file, `customers/${opportunity.customerId}/opportunities`, user?.id);
+    try {
+      const updated = await this.prisma.customerOpportunity.update({ where: { id: opportunityId }, data: { attachmentName: upload.fileName, attachmentUrl: upload.url } });
+      if (opportunity.attachmentUrl) await this.filesService.removeQuietly(this.filesService.objectKeyFromUrl(opportunity.attachmentUrl));
+      return updated;
+    } catch (error) {
+      await this.filesService.removeQuietly(upload.objectKey);
+      throw error;
+    }
   }
 
   async updateCareTask(id: string, taskId: string, dto: AnyRecord, user?: RequestUser) {

@@ -2318,6 +2318,9 @@ model CustomerOpportunity {
   expectedCloseAt DateTime?
   owner           String?
   note            String?
+  /// File attached when the opportunity was created on the Sale Pipeline (TourKit: đính kèm cơ hội).
+  attachmentName  String?
+  attachmentUrl   String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

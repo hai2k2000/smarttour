@@ -110,4 +110,15 @@ includes(quoteOrder, '...operationBrief(quote),', 'Converting a quote must carry
 includes(quoteWeb, '<ProgramLibraryPicker', 'Quote form must offer Lấy lịch trình từ thư viện.');
 includes(quoteWeb, '<QuoteGallery', 'Quote form must show the photo gallery.');
 
+// Create an opportunity directly on the Sale Pipeline, with an attachment.
+const customersController = read('apps/api/src/modules/customers/customers.controller.ts');
+const pipelineWeb = read('apps/web/app/sales-pipeline/SalesPipelineClient.tsx');
+const createOpportunity = read('apps/web/app/sales-pipeline/CreateOpportunity.tsx');
+includes(read('prisma/migrations/20261211140000_opportunity_attachment/migration.sql'), '"attachmentUrl"', 'Opportunities must store an attachment.');
+includes(customersController, "@Post('opportunities/:opportunityId/file')", 'Opportunity attachment upload route must exist.');
+includes(customerService, 'await this.getWritableCustomer(opportunity.customerId, user);', 'Opportunity attachment must respect the customer write scope.');
+includes(customerService, 'createdOpportunityId', 'Creating an opportunity must return its id for the attachment upload.');
+includes(createOpportunity, '/api/customers/${customer.id}/opportunities', 'Pipeline must create the opportunity on the chosen CRM customer.');
+includes(pipelineWeb, '<CreateOpportunity', 'Sale Pipeline must offer Tạo cơ hội.');
+
 console.log('TourKit flow gaps contract passed.');
