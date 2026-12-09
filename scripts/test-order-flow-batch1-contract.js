@@ -80,7 +80,7 @@ assert(!/[A-Za-z]\?[a-z]{1,3}[ ?]/.test(read('apps/api/src/modules/orders/order-
 const form = read('apps/web/app/orders/[type]/OrdersClient.tsx');
 assert(form.includes("readOnly title=\"Tự cập nhật khi phiếu thu được duyệt\" {...register('paidAmount')}"));
 assert(form.includes('const { paidAmount: _paidAmount, paidCost: _paidCost, ...rest } = data;'));
-assert.strictEqual((form.match(/withoutNulls\(i\)/g) || []).length, 9, 'every child row drops nulls (8 original collections + budgetItems)');
+assert.strictEqual((form.match(/withoutNulls\(i\)/g) || []).length, 10, 'every child row drops nulls (8 original collections + budgetItems + profitShares)');
 assert(form.includes('firstMessage(errors)'));
 assert(!form.includes('.map(cleanRow)'), 'map passes the index as keepNull');
 
