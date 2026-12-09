@@ -251,3 +251,11 @@ for (const text of [
 }
 
 console.log('TEST_GITHUB_ACTIONS_CONTRACT_OK');
+
+// Packages npm keeps under apps/api/node_modules (nodemailer) must reach the API runtime image.
+{
+  const dockerfile = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps/api/Dockerfile'), 'utf8');
+  if (!dockerfile.includes('COPY --from=build /app/apps/api/node_modules ./apps/api/node_modules')) {
+    throw new Error('API Dockerfile must copy apps/api/node_modules into the runtime image (nodemailer lives there).');
+  }
+}
