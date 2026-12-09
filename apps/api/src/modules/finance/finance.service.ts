@@ -39,6 +39,9 @@ const PROTECTED_FINANCE_WRITE_FIELDS = new Set([
   'reversalOfId',
 ]);
 const WRITABLE_FINANCE_FIELDS = new Set([
+  'currency',
+  'exchangeRate',
+  'foreignAmount',
   'approverId',
   'assignedStaff',
   'amountInWords',
@@ -1016,6 +1019,7 @@ export class FinanceService {
       paidBefore,
       receiptAmount,
       remainingAmount: Math.max(total - paidBefore - receiptAmount, 0),
+      ...this.currencyData(dto, receiptAmount, 'Số tiền thu'),
       branch: this.text(dto.branch),
       department: this.text(dto.department),
       assignedStaff: this.text(dto.assignedStaff),
@@ -1023,6 +1027,20 @@ export class FinanceService {
       follower: this.text(dto.follower),
       tourCreator: this.text(dto.tourCreator),
     };
+  }
+
+  /** Foreign-currency voucher: the VND amount must equal foreignAmount × exchangeRate (rounded to the đồng). */
+  private currencyData(dto: AnyRecord, vndAmount: number, label: string) {
+    const currency = (this.text(dto.currency) || 'VND').toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) throw new BadRequestException('Loại tiền phải là mã 3 chữ cái, ví dụ USD');
+    if (currency === 'VND') return { currency, exchangeRate: 1, foreignAmount: null };
+    const exchangeRate = this.decimal(dto.exchangeRate);
+    const foreignAmount = this.decimal(dto.foreignAmount);
+    if (!(exchangeRate > 0)) throw new BadRequestException(`Nhập tỷ giá ${currency} sang VND`);
+    if (!(foreignAmount > 0)) throw new BadRequestException(`Nhập số tiền ${currency}`);
+    const expected = Math.round(foreignAmount * exchangeRate);
+    if (Math.abs(expected - vndAmount) > 1) throw new BadRequestException(`${label} phải bằng ${foreignAmount} ${currency} × tỷ giá ${exchangeRate} = ${expected.toLocaleString('vi-VN')} đ`);
+    return { currency, exchangeRate, foreignAmount };
   }
 
   private receiptOrders(dto: AnyRecord) {
@@ -1073,6 +1091,7 @@ export class FinanceService {
       totalAmount: total,
       paymentAmount: amount,
       remainingAmount: Math.max(total - amount, 0),
+      ...this.currencyData(dto, amount, 'Số tiền chi'),
       bankAccountName: this.text(dto.bankAccountName),
       bankAccountNumber: this.text(dto.bankAccountNumber),
       bankName: this.text(dto.bankName),

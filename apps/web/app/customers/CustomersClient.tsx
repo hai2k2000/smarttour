@@ -4,6 +4,7 @@ import { Download, Eye, FileUp, Plus, RefreshCcw, Save, Search, Tags, Trash2, Us
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
 import { PermissionNotice, usePermissions } from '../usePermissions';
+import { blankIdentityPapers, CustomerIdentityPanel, IdentityFields, identityPapersFrom, type IdentityPapers } from './CustomerIdentityFields';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -32,6 +33,13 @@ type Customer = {
   careTasks: { id: string; channel: string; status: string; result?: string | null; scheduledAt?: string | null }[];
   opportunities: { id: string; title: string; stage: string; value: string; probability: string; expectedRevenue: string }[];
   files: CustomerFile[];
+  identityNumber?: string | null;
+  identityIssuedDate?: string | null;
+  identityIssuedPlace?: string | null;
+  passportNumber?: string | null;
+  passportIssuedDate?: string | null;
+  passportExpiryDate?: string | null;
+  follower?: string | null;
   related?: {
     orders: unknown[];
     quotes: unknown[];
@@ -81,6 +89,7 @@ function createBlank() {
     website: '',
     address: '',
     latestComment: '',
+    ...blankIdentityPapers(),
     tagIds: [] as string[],
     contacts: [{ fullName: '', position: '', phone: '', email: '', note: '', isPrimary: true }],
     careTasks: [{ channel: 'PHONE', status: 'PENDING', result: '', scheduledAt: '', owner: '', note: '' }],
@@ -478,6 +487,15 @@ export default function CustomersClient() {
             </section>
 
             <section className="customerFormSection">
+              <h3>Giấy tờ tùy thân</h3>
+              <IdentityFields
+                value={identityPapersFrom(form)}
+                onChange={(next: IdentityPapers) => setForm((current) => ({ ...current, ...next }))}
+                onScanned={(scanned) => setForm((current) => ({ ...current, fullName: current.fullName || scanned.fullName, gender: current.gender || scanned.gender }))}
+              />
+            </section>
+
+            <section className="customerFormSection">
               <h3>Doanh nghiệp</h3>
               <div className="customerFormGrid">
                 <label>Công ty<input value={form.companyName} onChange={(event) => change('companyName', event.target.value)} /></label>
@@ -568,6 +586,7 @@ export default function CustomersClient() {
                   <div><span>Đơn hàng</span><strong>{selected.related?.orders.length || 0}</strong></div>
                   {canViewDebt ? <div><span>Công nợ</span><strong>{money(selected.related?.debts.receivableDebt || 0)}</strong></div> : null}
                 </div>
+                <CustomerIdentityPanel customerId={selected.id} initial={identityPapersFrom(selected)} apiUrl={API_URL} canManage={canManage} onSaved={(text, ok) => setMessage({ type: ok ? 'success' : 'error', text })} />
                 <h2>Tài liệu</h2>
                 <label className="fileDrop"><FileUp size={16} /> Upload tài liệu<input key={detailFileInputKey} type="file" multiple disabled={!canManage} onChange={(event) => void uploadDetailFiles(event.target.files)} /></label>
                 {!canManage ? <span className="permissionHint">Thiếu quyền customer.manage nên không thể upload hoặc xóa tài liệu.</span> : null}

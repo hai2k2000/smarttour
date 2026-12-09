@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
-import { BookingApprovalDto, BulkDeparturesDto, BulkPublicPriceDto, CreateOrderDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, OrderHoldGroupTransferDto, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
+import { BookingApprovalDto, BulkDeparturesDto, BulkPublicPriceDto, CreateOrderDto, SendOrderGroupEmailDto, ListOrdersQueryDto, OrderHoldGroupDto, OrderHoldGroupStatusDto, OrderHoldGroupTransferDto, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto, UpdateOrderStatusDto } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
 @ApiTags('orders')
@@ -62,6 +62,12 @@ export class OrdersController {
   @RequirePermissions('order.view')
   emails(@Param('type') type: string, @Param('id') id: string, @Req() request: { user?: RequestUser }) {
     return this.ordersService.emails(type, id, request.user);
+  }
+
+  @Post(':type/:id/group-email')
+  @RequirePermissions('order.view', 'order.export')
+  sendGroupEmail(@Param('type') type: string, @Param('id') id: string, @Body() dto: SendOrderGroupEmailDto, @Req() request: { user?: RequestUser }) {
+    return this.ordersService.sendGroupEmail(type, id, dto, request.user);
   }
 
   @Post(':type/:id/emails')

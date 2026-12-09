@@ -3,6 +3,7 @@ import { Loader2, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { authFetch, authHeaders, authJsonHeaders } from '../authFetch';
 import { StaffSelect } from '../StaffSelect';
+import CreateOpportunity from './CreateOpportunity';
 
 type Opportunity = {
   id: string;
@@ -14,6 +15,8 @@ type Opportunity = {
   expectedCloseAt: string | null;
   owner: string | null;
   note: string | null;
+  attachmentName?: string | null;
+  attachmentUrl?: string | null;
   createdAt: string;
   customer: {
     id: string;
@@ -155,6 +158,7 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
         ))}
       </section>
 
+      {canManage ? <div className="sectionActions"><CreateOpportunity stages={stageKeys.map((key) => ({ key, label: stageLabels[key] }))} onCreated={(text) => { void load().then(() => setMessage(text)); }} /></div> : null}
       <section className="panel filterPanel">
         <div className="filterGrid">
           <label>
@@ -233,7 +237,7 @@ export default function SalesPipelineClient({ initialData, campaigns, canManage 
             <tbody>
               {shownRows.map((row) => (
                 <tr key={row.id} style={sosIds.has(row.id) ? { background: '#fef2f2' } : undefined}>
-                  <td title={row.note || ''}><strong>{row.title}</strong>{sosIds.has(row.id) ? <><br /><span style={{ color: '#b91c1c', fontWeight: 600 }}>SOS · chờ {Math.floor((now - new Date(row.createdAt).getTime()) / 3_600_000)} giờ</span></> : null}</td>
+                  <td title={row.note || ''}><strong>{row.title}</strong>{row.attachmentUrl ? <><br /><a href={row.attachmentUrl} target="_blank" rel="noreferrer">📎 {row.attachmentName || 'File đính kèm'}</a></> : null}{sosIds.has(row.id) ? <><br /><span style={{ color: '#b91c1c', fontWeight: 600 }}>SOS · chờ {Math.floor((now - new Date(row.createdAt).getTime()) / 3_600_000)} giờ</span></> : null}</td>
                   <td>
                     <strong>{row.customer.fullName}</strong>
                     <br />

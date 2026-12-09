@@ -1,4 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { fileUploadInterceptorOptions } from '../files/files.service';
+import { QuoteMediaService } from './quote-media.service';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RequestUser } from '../auth/data-scope';
 import { RequirePermissions } from '../auth/permissions.decorator';
@@ -14,7 +17,27 @@ export class QuotesController {
   constructor(
     private readonly quotesService: QuotesService,
     private readonly quoteComments: QuoteCommentsService,
+    private readonly quoteMedia: QuoteMediaService,
   ) {}
+
+  @Get('tour-programs')
+  @RequirePermissions('quote.view')
+  tourProgramLibrary(@Query('search') search?: string) {
+    return this.quoteMedia.programLibrary(search);
+  }
+
+  @Post('tours/:id/images')
+  @RequirePermissions('quote.manage')
+  @UseInterceptors(FileInterceptor('file', fileUploadInterceptorOptions()))
+  addTourImage(@Param('id') id: string, @UploadedFile() file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined, @Body('caption') caption: string | undefined, @Req() request?: { user?: RequestUser }) {
+    return this.quoteMedia.addImage(id, file, typeof caption === 'string' ? caption : undefined, request?.user);
+  }
+
+  @Delete('tours/:id/images/:imageId')
+  @RequirePermissions('quote.manage')
+  deleteTourImage(@Param('id') id: string, @Param('imageId') imageId: string, @Req() request?: { user?: RequestUser }) {
+    return this.quoteMedia.removeImage(id, imageId, request?.user);
+  }
 
   @Get('tours')
   @RequirePermissions('quote.view')

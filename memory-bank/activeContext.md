@@ -13,6 +13,10 @@ Tour Management core redesign is now the active implementation area after the fi
 5. Implement common revenue, cost, receipt, payment, expense, and report flows.
 6. Add authentication and RBAC enforcement.
 
+## Latest (2026-12-11)
+
+TourKit create-form/detail gaps built (see progress.md, contract `scripts/test-tourkit-flow-gaps-contract.js`). Quote gallery and opportunity attachments need MinIO; only validated without storage locally.
+
 ## Notes
 
 The repository lives on the VPS under `/opt/smarttour` and tracks `git@github.com:hai2k2000/smarttour.git`.

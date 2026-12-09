@@ -507,6 +507,12 @@ model TourQuote {
   costItems          QuoteCostItem[]
   itineraries        QuoteItinerary[]
   comments           TourQuoteComment[]
+  images             TourQuoteImage[]
+  /// Operation brief (TourKit: yêu cầu điều hành), carried to the order on convert. handoverDocs and surveyQuestions: one item per line.
+  guideRequirement   String?
+  giftNote           String?
+  handoverDocs       String?
+  surveyQuestions    String?
   createdBy          String?
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
@@ -788,6 +794,7 @@ model Order {
   members           OrderMember[]
   itineraries       OrderItinerary[]
   handoverItems     OrderHandoverItem[]
+  profitShares      OrderProfitShare[]
   surveyQuestions   OrderSurveyQuestion[]
   terms             OrderTerm[]
   files             OrderFile[]
@@ -966,6 +973,10 @@ model FinanceReceipt {
   paidBefore        Decimal                @default(0)
   receiptAmount     Decimal                @default(0)
   remainingAmount   Decimal                @default(0)
+  /// Currency the money actually moved in (TourKit: Loại tiền + Tỷ giá). Amounts above stay in VND; foreignAmount × exchangeRate = the VND amount.
+  currency          String                 @default("VND")
+  exchangeRate      Decimal                @default(1)
+  foreignAmount     Decimal?
   approvalStatus    FinanceApprovalStatus  @default(DRAFT)
   lockedAt          DateTime?
   branch            String?
@@ -1011,6 +1022,19 @@ model FinanceReceipt {
   @@index([deletedAt, updatedAt], map: "idx_fin_receipt_deleted_updated")
   @@index([deletedAt, paymentDate], map: "idx_fin_receipt_deleted_payment")
   @@index([deletedAt, approvalStatus], map: "idx_fin_receipt_deleted_status")
+}
+
+/// Discussion on a receipt or payment voucher (TourKit: trao đổi trên phiếu). voucherKind is RECEIPT or PAYMENT.
+model FinanceVoucherComment {
+  id          String   @id @default(uuid())
+  voucherKind String
+  voucherId   String
+  content     String
+  createdById String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@index([voucherKind, voucherId, createdAt])
 }
 
 model FinanceReceiptOrder {
@@ -1061,6 +1085,10 @@ model FinancePayment {
   totalAmount        Decimal                @default(0)
   paymentAmount      Decimal                @default(0)
   remainingAmount    Decimal                @default(0)
+  /// Currency the money actually moved in (TourKit: Loại tiền + Tỷ giá). Amounts above stay in VND; foreignAmount × exchangeRate = the VND amount.
+  currency           String                 @default("VND")
+  exchangeRate       Decimal                @default(1)
+  foreignAmount      Decimal?
   bankAccountName    String?
   bankAccountNumber  String?
   bankName           String?
@@ -1380,6 +1408,13 @@ model OrderGuide {
   phone     String?
   language  String?
   note      String?
+  /// Guide settlement for this tour (TourKit: tạm ứng / thu hộ / chi hộ / trả tour).
+  /// Còn lại = advance + collected on behalf - spent on behalf; positive means the guide still owes the company.
+  advanceAmount   Decimal @default(0)
+  collectedAmount Decimal @default(0)
+  spentAmount     Decimal @default(0)
+  /// '' (chưa quyết toán) or SETTLED once the guide has returned the tour and the balance.
+  settlementStatus String?
 }
 
 model OrderBudgetItem {
@@ -1499,6 +1534,8 @@ model OrderMember {
   email          String?
   identityNumber String?
   issuedDate     DateTime?
+  /// Expiry of the ID/passport above (from the passport MRZ when scanned).
+  expiryDate     DateTime?
   nationality    String?
   passengerType  String?
   /// Air ticket number once issued (flight orders).
@@ -1522,6 +1559,19 @@ model OrderItinerary {
   services    String?
   note        String?
   sortOrder   Int     @default(0)
+}
+
+/// Split of an order's profit among staff (TourKit: Phân chia lợi nhuận). Percentages add up to at most 100.
+model OrderProfitShare {
+  id        String  @id @default(uuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  staffName String
+  percent   Decimal @default(0)
+  note      String?
+  sortOrder Int     @default(0)
+
+  @@index([orderId])
 }
 
 model OrderHandoverItem {
@@ -2110,6 +2160,14 @@ model Customer {
   agencyType      String?
   collaborator    String?
   latestComment   String?
+  /// Identity papers (TourKit: CCCD / hộ chiếu, ngày cấp, nơi cấp, ngày hết hạn) and the staff member following this customer.
+  identityNumber      String?
+  identityIssuedDate  DateTime?
+  identityIssuedPlace String?
+  passportNumber      String?
+  passportIssuedDate  DateTime?
+  passportExpiryDate  DateTime?
+  follower            String?
   mergedIntoId    String?
   mergedInto      Customer?             @relation("CustomerMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
   mergedCustomers Customer[]            @relation("CustomerMerge")
@@ -2260,6 +2318,9 @@ model CustomerOpportunity {
   expectedCloseAt DateTime?
   owner           String?
   note            String?
+  /// File attached when the opportunity was created on the Sale Pipeline (TourKit: đính kèm cơ hội).
+  attachmentName  String?
+  attachmentUrl   String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -3066,6 +3127,21 @@ enum BookingApprovalStatus {
 }
 
 /// Discussion on a tour quote (TourKit: bình luận, tag @ người nhận thông báo). Mentioned staff get an email when SMTP is set up.
+/// Photo gallery of a tour quote (TourKit: thư viện ảnh báo giá).
+model TourQuoteImage {
+  id         String    @id @default(uuid())
+  quoteId    String
+  quote      TourQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  fileName   String
+  fileUrl    String
+  caption    String?
+  sortOrder  Int       @default(0)
+  uploadedBy String?
+  createdAt  DateTime  @default(now())
+
+  @@index([quoteId, sortOrder])
+}
+
 model TourQuoteComment {
   id             String    @id @default(uuid())
   quoteId        String

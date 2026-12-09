@@ -45,6 +45,10 @@ class OrderGuideDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(PHONE_MAX) phone?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) language?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+  @ApiPropertyOptional({ description: 'Tạm ứng cho HDV' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) advanceAmount?: number;
+  @ApiPropertyOptional({ description: 'HDV thu hộ' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) collectedAmount?: number;
+  @ApiPropertyOptional({ description: 'HDV chi hộ' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(0) spentAmount?: number;
+  @ApiPropertyOptional({ enum: ['', 'SETTLED'] }) @IsOptional() @IsIn(['', 'SETTLED']) settlementStatus?: string;
 }
 
 class OrderSalesItemDto {
@@ -96,6 +100,7 @@ class OrderMemberDto {
   @ApiPropertyOptional() @IsOptional() @IsEmail() @MaxLength(EMAIL_MAX) email?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) identityNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() issuedDate?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() expiryDate?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) nationality?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) passengerType?: string;
   @ApiPropertyOptional({ description: 'Air ticket number once issued' }) @IsOptional() @IsString() @MaxLength(SHORT_TEXT_MAX) ticketNumber?: string;
@@ -114,6 +119,13 @@ class OrderItineraryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) hotel?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) restaurant?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) services?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
+}
+
+class OrderProfitShareDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(ID_MAX) id?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(NAME_MAX) staffName?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) @Max(100) percent?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(MEDIUM_TEXT_MAX) note?: string;
 }
 
@@ -212,6 +224,7 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ type: [OrderMemberDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderMemberDto) members?: OrderMemberDto[];
   @ApiPropertyOptional({ type: [OrderItineraryDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderItineraryDto) itineraries?: OrderItineraryDto[];
   @ApiPropertyOptional({ type: [OrderHandoverItemDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderHandoverItemDto) handoverItems?: OrderHandoverItemDto[];
+  @ApiPropertyOptional({ type: [OrderProfitShareDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderProfitShareDto) profitShares?: OrderProfitShareDto[];
   @ApiPropertyOptional({ type: [OrderSurveyQuestionDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderSurveyQuestionDto) surveyQuestions?: OrderSurveyQuestionDto[];
   @ApiPropertyOptional({ type: [OrderTermDto] }) @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => OrderTermDto) terms?: OrderTermDto[];
 }
@@ -279,6 +292,12 @@ export class BulkDeparturesDto {
 
 export class OrderHoldGroupTransferDto {
   @ApiProperty({ description: 'FIT order (departure) the group moves to' }) @IsString() @MinLength(1) @MaxLength(64) targetOrderId!: string;
+}
+
+export class SendOrderGroupEmailDto {
+  @ApiProperty() @IsString() @MinLength(1, { message: 'Nhập tiêu đề email' }) @MaxLength(200) subject!: string;
+  @ApiProperty() @IsString() @MinLength(1, { message: 'Nhập nội dung email' }) @MaxLength(10000) message!: string;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() includeCustomer?: boolean;
 }
 
 export class SendOrderEmailDto {

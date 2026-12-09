@@ -14,6 +14,7 @@ import { FinanceImportSizeExceptionFilter } from './finance-import-size-exceptio
 import { FinanceLedgerService } from './finance-ledger.service';
 import { FinancePaymentService } from './finance-payment.service';
 import { FinanceReceiptService } from './finance-receipt.service';
+import { FinanceVoucherCommentsService } from './finance-voucher-comments.service';
 import {
   FinanceDebtAdjustmentDto,
   FinanceDocumentActionDto,
@@ -22,6 +23,7 @@ import {
   FinancePaymentImportDto,
   FinanceReceiptBodyDto,
   FinanceReceiptImportDto,
+  FinanceVoucherCommentDto,
 } from './dto/finance-body.dto';
 import { FinanceQueryDto } from './dto/finance-query.dto';
 
@@ -34,7 +36,44 @@ export class FinanceController {
     private readonly invoicesService: FinanceInvoiceService,
     private readonly ledgerService: FinanceLedgerService,
     private readonly cashflowService: FinanceCashflowService,
+    private readonly voucherComments: FinanceVoucherCommentsService,
   ) {}
+
+  @Get('receipts/:id/comments')
+  @RequirePermissions('finance.receipt.view')
+  receiptComments(@Param('id') id: string, @Req() request: { user?: RequestUser }) {
+    return this.voucherComments.list('RECEIPT', id, request.user);
+  }
+
+  @Post('receipts/:id/comments')
+  @RequirePermissions('finance.receipt.view')
+  addReceiptComment(@Param('id') id: string, @Body() dto: FinanceVoucherCommentDto, @Req() request: { user?: RequestUser }) {
+    return this.voucherComments.add('RECEIPT', id, dto, request.user);
+  }
+
+  @Delete('receipts/:id/comments/:commentId')
+  @RequirePermissions('finance.receipt.view')
+  deleteReceiptComment(@Param('id') id: string, @Param('commentId') commentId: string, @Req() request: { user?: RequestUser }) {
+    return this.voucherComments.remove('RECEIPT', id, commentId, request.user);
+  }
+
+  @Get('payments/:id/comments')
+  @RequirePermissions('finance.payment.view')
+  paymentComments(@Param('id') id: string, @Req() request: { user?: RequestUser }) {
+    return this.voucherComments.list('PAYMENT', id, request.user);
+  }
+
+  @Post('payments/:id/comments')
+  @RequirePermissions('finance.payment.view')
+  addPaymentComment(@Param('id') id: string, @Body() dto: FinanceVoucherCommentDto, @Req() request: { user?: RequestUser }) {
+    return this.voucherComments.add('PAYMENT', id, dto, request.user);
+  }
+
+  @Delete('payments/:id/comments/:commentId')
+  @RequirePermissions('finance.payment.view')
+  deletePaymentComment(@Param('id') id: string, @Param('commentId') commentId: string, @Req() request: { user?: RequestUser }) {
+    return this.voucherComments.remove('PAYMENT', id, commentId, request.user);
+  }
 
   @Get('receipts')
   @RequirePermissions('finance.receipt.view')

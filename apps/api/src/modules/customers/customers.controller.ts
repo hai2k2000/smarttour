@@ -212,6 +212,17 @@ export class CustomersController {
     return this.service.addCallLog(id, dto, request.user);
   }
 
+  @Post('opportunities/:opportunityId/file')
+  @RequirePermissions('customer.manage')
+  @UseInterceptors(FileInterceptor('file', fileUploadInterceptorOptions()))
+  setOpportunityFile(
+    @Param('opportunityId') opportunityId: string,
+    @UploadedFile() file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined,
+    @Req() request: { user?: RequestUser },
+  ) {
+    return this.service.setOpportunityFile(opportunityId, file, request.user);
+  }
+
   @Post(':id/opportunities')
   @RequirePermissions('customer.manage')
   addOpportunity(@Param('id') id: string, @Body() dto: CustomerOpportunityDto, @Req() request: { user?: RequestUser }) {

@@ -96,6 +96,7 @@ jobs:
           node scripts/test-notification-center-contract.js
           node scripts/test-order-survey-link-contract.js
           node scripts/test-vehicle-management-contract.js
+          node scripts/test-tourkit-flow-gaps-contract.js
           node scripts/test-guide-report-refunds-catalog-contract.js
           node scripts/test-tourkit-gap-round2-contract.js
           node scripts/test-member-id-scan-contract.js

@@ -95,5 +95,20 @@ export function tourQuoteToOrderDto(quote: QuoteForOrder): CreateOrderDto {
     salesItems,
     budgetItems,
     itineraries: quote.itineraries.map((day) => ({ dayNo: day.dayNo, title: text(day.title), content: text(day.content) })),
+    ...operationBrief(quote),
+  };
+}
+
+const lines = (value?: string | null) => (value ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 100);
+
+/** Quote operation brief -> order handover request, handover documents and survey questions (only when the quote has them). */
+export function operationBrief(quote: { guideRequirement?: string | null; giftNote?: string | null; handoverDocs?: string | null; surveyQuestions?: string | null }) {
+  const request = [text(quote.guideRequirement) ? `Yêu cầu HDV:\n${text(quote.guideRequirement)}` : '', text(quote.giftNote) ? `Quà tặng:\n${text(quote.giftNote)}` : ''].filter(Boolean).join('\n\n');
+  const docs = lines(quote.handoverDocs);
+  const questions = lines(quote.surveyQuestions);
+  return {
+    ...(request ? { handoverRequest: request } : {}),
+    ...(docs.length ? { handoverItems: docs.map((itemName) => ({ itemName, quantity: 1 })) } : {}),
+    ...(questions.length ? { surveyQuestions: questions.map((question) => ({ question })) } : {}),
   };
 }

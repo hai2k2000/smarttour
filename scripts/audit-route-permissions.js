@@ -24,6 +24,11 @@ const reviewedViewMutations = new Set([
   // Anyone who can see a quote may discuss it; deleting is limited to the author or quote.manage in the service.
   'apps/api/src/modules/quotes/quotes.controller.ts:addTourComment',
   'apps/api/src/modules/quotes/quotes.controller.ts:deleteTourComment',
+  // Anyone who can see a receipt/payment may discuss it; deleting is limited to the author or an approver in the service.
+  'apps/api/src/modules/finance/finance.controller.ts:addReceiptComment',
+  'apps/api/src/modules/finance/finance.controller.ts:deleteReceiptComment',
+  'apps/api/src/modules/finance/finance.controller.ts:addPaymentComment',
+  'apps/api/src/modules/finance/finance.controller.ts:deletePaymentComment',
 ]);
 const allowedPublicRoutes = new Set([
   'apps/api/src/modules/auth/auth.controller.ts:bootstrap',

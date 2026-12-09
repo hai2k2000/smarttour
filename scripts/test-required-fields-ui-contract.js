@@ -46,9 +46,10 @@ for (const snippet of [
 
 for (const snippet of [
   '<label>Tên phiếu thu<input name="receiptName" required',
-  '<label>Số tiền thu<input name="receiptAmount" type="number" min={1} required',
+  '<ForeignAmountFields amountName="receiptAmount" label="Số tiền thu" />',
+  '<label>{label}<input name={amountName} type="number" min={1} required',
   '<label>Tên phiếu chi<input name="voucherName" required',
-  '<label>Số tiền chi<input name="paymentAmount" type="number" min={1} required',
+  '<ForeignAmountFields amountName="paymentAmount" label="Số tiền chi" />',
   '<label>Tên khách hàng<input name="customerName" required',
   '<label>Dịch vụ<input name="itemName" required',
   '<label>Đơn giá<input name="unitPrice" type="number" min={1} required',

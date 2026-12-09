@@ -367,7 +367,14 @@ export class CustomersService {
         await tx.customerOpportunity.createMany({ data: this.opportunitiesInput(dto.opportunities).map((row) => ({ ...row, customerId: id })) });
       }
       await tx.customerTimeline.create({ data: { customerId: id, eventType: 'UPDATE', title: 'Cap nhat khach hang', actor, content: this.text(dto.note) } });
-      const customer = await tx.customer.update({ where: { id }, data: { ...this.customerUpdateData(dto), phone: nextPhone } as Prisma.CustomerUncheckedUpdateInput, include: customerInclude });
+      const updateData = this.customerUpdateData(dto);
+      const storedPapers = updateData.passportIssuedDate !== undefined || updateData.passportExpiryDate !== undefined
+        ? await tx.customer.findUnique({ where: { id }, select: { passportIssuedDate: true, passportExpiryDate: true } })
+        : null;
+      const issued = (updateData.passportIssuedDate !== undefined ? updateData.passportIssuedDate : storedPapers?.passportIssuedDate) as Date | null;
+      const expiry = (updateData.passportExpiryDate !== undefined ? updateData.passportExpiryDate : storedPapers?.passportExpiryDate) as Date | null;
+      if (issued && expiry && expiry < issued) throw new BadRequestException('Ngày hết hạn hộ chiếu phải sau ngày cấp');
+      const customer = await tx.customer.update({ where: { id }, data: { ...updateData, phone: nextPhone } as Prisma.CustomerUncheckedUpdateInput, include: customerInclude });
       await this.linkExistingData(tx, customer.id, customer.phone, customer.email, customer.fullName, user);
       return customer;
     });
@@ -668,12 +675,29 @@ export class CustomersService {
 
   async addOpportunity(id: string, dto: AnyRecord, user?: RequestUser) {
     const actor = this.actorName(user);
-    await this.prisma.$transaction(async (tx) => {
+    const createdOpportunityId = await this.prisma.$transaction(async (tx) => {
       await this.lockWritableCustomerForWrite(tx, id, user);
       const opportunity = await tx.customerOpportunity.create({ data: { ...this.opportunitiesInput([dto])[0], customerId: id } });
       await tx.customerTimeline.create({ data: { customerId: id, eventType: 'OPPORTUNITY', title: opportunity.title, content: opportunity.note, actor } });
+      return opportunity.id;
     });
-    return this.detail(id, user);
+    return { ...(await this.detail(id, user)), createdOpportunityId };
+  }
+
+  /** Attach one file to an opportunity (Sale Pipeline "Tạo cơ hội" with a file); replaces an earlier attachment. */
+  async setOpportunityFile(opportunityId: string, file: { originalname: string; mimetype: string; size: number; buffer: Buffer } | undefined, user?: RequestUser) {
+    const opportunity = await this.prisma.customerOpportunity.findUnique({ where: { id: opportunityId }, select: { id: true, customerId: true, attachmentUrl: true } });
+    if (!opportunity) throw new NotFoundException('Không tìm thấy cơ hội bán');
+    await this.getWritableCustomer(opportunity.customerId, user);
+    const upload = await this.filesService.upload(file, `customers/${opportunity.customerId}/opportunities`, user?.id);
+    try {
+      const updated = await this.prisma.customerOpportunity.update({ where: { id: opportunityId }, data: { attachmentName: upload.fileName, attachmentUrl: upload.url } });
+      if (opportunity.attachmentUrl) await this.filesService.removeQuietly(this.filesService.objectKeyFromUrl(opportunity.attachmentUrl));
+      return updated;
+    } catch (error) {
+      await this.filesService.removeQuietly(upload.objectKey);
+      throw error;
+    }
   }
 
   async updateCareTask(id: string, taskId: string, dto: AnyRecord, user?: RequestUser) {
@@ -871,7 +895,25 @@ export class CustomersService {
       agencyType: this.text(dto.agencyType),
       collaborator: this.text(dto.collaborator),
       latestComment: this.text(dto.latestComment),
+      ...this.identityPapers(dto),
     };
+  }
+
+  /** CCCD / passport fields; an expiry date before the issue date is rejected. */
+  private identityPapers(dto: AnyRecord, partial = false): AnyRecord {
+    const data: AnyRecord = {};
+    const set = (field: string, value: () => unknown) => { if (!partial || dto[field] !== undefined) data[field] = value(); };
+    set('identityNumber', () => this.text(dto.identityNumber) ?? null);
+    set('identityIssuedDate', () => this.date(dto.identityIssuedDate) ?? null);
+    set('identityIssuedPlace', () => this.text(dto.identityIssuedPlace) ?? null);
+    set('passportNumber', () => this.text(dto.passportNumber)?.toUpperCase() ?? null);
+    set('passportIssuedDate', () => this.date(dto.passportIssuedDate) ?? null);
+    set('passportExpiryDate', () => this.date(dto.passportExpiryDate) ?? null);
+    set('follower', () => this.text(dto.follower) ?? null);
+    const issued = data.passportIssuedDate as Date | null | undefined;
+    const expiry = data.passportExpiryDate as Date | null | undefined;
+    if (issued && expiry && expiry < issued) throw new BadRequestException('Ngày hết hạn hộ chiếu phải sau ngày cấp');
+    return data;
   }
 
   private customerUpdateData(dto: AnyRecord): AnyRecord {
@@ -908,6 +950,7 @@ export class CustomersService {
     for (const [field, setter] of Object.entries(setters)) {
       if (dto[field] !== undefined) data[field] = setter();
     }
+    Object.assign(data, this.identityPapers(dto, true));
     return data;
   }
 

@@ -10,7 +10,7 @@ type DetectorConstructor = new (options: { formats: string[] }) => Detector;
  * TourKit "quét CCCD / hộ chiếu": paste or scan CCCD QR codes (USB/phone scanner types the text) or passport MRZ lines,
  * check the parsed guests, then add them to the member list. The camera reads QR codes where the browser supports it.
  */
-export default function MemberIdScanner({ onAdd }: { onAdd: (members: ScannedMember[]) => void }) {
+export default function MemberIdScanner({ onAdd, single = false }: { onAdd: (members: ScannedMember[]) => void; single?: boolean }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [message, setMessage] = useState('');
@@ -64,7 +64,7 @@ export default function MemberIdScanner({ onAdd }: { onAdd: (members: ScannedMem
   function add() {
     if (!parsed.members.length) return;
     onAdd(parsed.members);
-    setMessage(`Đã thêm ${parsed.members.length} khách vào danh sách. Nhớ bấm Lưu đơn.`);
+    setMessage(single ? 'Đã điền giấy tờ vào biểu mẫu. Nhớ bấm Lưu.' : `Đã thêm ${parsed.members.length} khách vào danh sách. Nhớ bấm Lưu đơn.`);
     setText('');
     stopCamera();
   }
@@ -114,7 +114,7 @@ export default function MemberIdScanner({ onAdd }: { onAdd: (members: ScannedMem
       {parsed.unread.length ? <p className="formMessage">Chưa đọc được {parsed.unread.length} dòng (sai định dạng hoặc sai số kiểm tra MRZ).</p> : null}
       <div className="hotelFormActions orderActions">
         {cameraOn ? <button type="button" className="secondaryButton" onClick={stopCamera}>Tắt camera</button> : <button type="button" className="secondaryButton" onClick={() => void startCamera()}><Camera size={16} /> Dùng camera</button>}
-        <button type="button" disabled={!parsed.members.length} onClick={add}>Thêm {parsed.members.length || ''} khách</button>
+        <button type="button" disabled={!parsed.members.length} onClick={add}>{single ? 'Điền vào biểu mẫu' : `Thêm ${parsed.members.length || ''} khách`}</button>
       </div>
       {message ? <p className="formMessage">{message}</p> : null}
     </section>
