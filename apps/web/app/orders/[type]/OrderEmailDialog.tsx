@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { type EmailTemplate, fillEmailTemplate } from '../../settings/company/EmailTemplateSettings';
 import { createPortal } from 'react-dom';
 import { authFetch, authHeaders, authJsonHeaders } from '../../authFetch';
 import {
@@ -74,6 +75,7 @@ export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, lab
   const [cc, setCc] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -88,10 +90,13 @@ export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, lab
         ]);
         if (!docResponse.ok) throw new Error(`Không tải được chứng từ: ${await apiError(docResponse)}`);
         const doc = (await docResponse.json()) as OrderTourDocumentsModel;
+        // The template store is optional: the dialog still works when it cannot be read.
+        const stored = await authFetch(`${apiBase}/api/settings/email-templates`, { cache: 'no-store', headers: authHeaders() }).then((response) => (response.ok ? (response.json() as Promise<EmailTemplate[]>) : [])).catch(() => [] as EmailTemplate[]);
         const sent = historyResponse.ok ? ((await historyResponse.json()) as { configured: boolean; rows: EmailHistoryRow[] }) : { configured: true, rows: [] };
         if (cancelled) return;
         const group = holdGroupId ? doc.holdGroups?.find((entry) => entry.id === holdGroupId) : undefined;
         setModel(doc);
+        setTemplates(stored);
         setConfigured(sent.configured);
         setHistory(sent.rows);
         const supplier = supplierId ? orderSuppliers(doc).find((entry) => entry.id === supplierId) : undefined;
@@ -158,6 +163,19 @@ export default function OrderEmailDialog({ apiBase, typePath, orderId, kind, lab
             <div className="orderEmailForm">
               <label>Đến<input type="text" value={to} placeholder="email1@..., email2@..." onChange={(event) => setTo(event.target.value)} /></label>
               <label>CC<input type="text" value={cc} onChange={(event) => setCc(event.target.value)} /></label>
+              {templates.length ? (
+                <label>Dùng email mẫu
+                  <select value="" onChange={(event) => {
+                    const picked = templates.find((row) => row.id === event.target.value);
+                    if (!picked || !model) return;
+                    setSubject(fillEmailTemplate(picked.subject, model.order).slice(0, 200));
+                    setMessage(fillEmailTemplate(picked.body, model.order).slice(0, 5000));
+                  }}>
+                    <option value="">Chọn mẫu để điền tiêu đề và nội dung…</option>
+                    {templates.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                  </select>
+                </label>
+              ) : null}
               <label>Tiêu đề<input type="text" maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} /></label>
               <label>Nội dung<textarea rows={6} maxLength={5000} value={message} onChange={(event) => setMessage(event.target.value)} /></label>
             </div>

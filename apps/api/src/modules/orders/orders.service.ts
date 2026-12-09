@@ -5,7 +5,7 @@ import { orderBucketWhere, orderListSummary } from './order-list-buckets';
 import { PrismaService } from '../../database/prisma.service';
 import { applyWriteDataScope, branchDepartmentScopeWhere, RequestUser } from '../auth/data-scope';
 import { containsSearch, normalizeListSearch } from '../list-search';
-import { BookingApprovalDto, BulkDeparturesDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
+import { BookingApprovalDto, BulkDeparturesDto, BulkPublicPriceDto, CreateOrderDto, DEFAULT_ORDERS_TAKE, ListOrdersQueryDto, MAX_ORDERS_TAKE, SendOrderEmailDto, UnlockOrderDto, UpdateOrderDto } from './dto/order.dto';
 import { OrderAllotmentService } from './order-allotment-sync';
 import { calculateOrderTotals } from './order-calculator';
 import { OrderChildrenSyncService } from './order-children-sync';
@@ -14,7 +14,7 @@ import { assertSeatCapacity, mergeOrderDateInput, mergeOrderTotalsInput, NEW_ORD
 import { getHotelBookingOrderDocument } from './order-document';
 import { getOrderTourDocuments } from './order-tour-documents';
 import { listOrderEmails, sendOrderEmail } from './order-emails';
-import { bulkDepartureDates, departureCode, shiftedDepartureDates } from './order-bulk-departures';
+import { bulkPublicPrice, bulkDepartureDates, departureCode, shiftedDepartureDates } from './order-bulk-departures';
 import { MailService } from '../mail/mail.service';
 import { listHotelServiceOptions } from './order-hotel-service-options';
 import { OrderLifecycleService } from './order-lifecycle';
@@ -479,6 +479,38 @@ export class OrdersService {
       await tx.orderLog.create({ data: { orderId: template.id, userId: user?.id, action: 'BULK_DEPARTURES', newValue: { created: created.map((row) => row.systemCode), skipped } } });
     }, { timeout: 120_000 });
     return { created, skipped };
+  }
+
+  /**
+   * Change the public price of every departure of the same FIT tour (same name, and same tour code when set)
+   * that starts inside the date range. Prices already agreed with customers (hold groups) are not touched.
+   */
+  async bulkPublicPrice(typePath: string, id: string, dto: BulkPublicPriceDto, user?: RequestUser) {
+    if (this.resolveType(typePath) !== 'FIT_TOUR') throw new BadRequestException('Chỉnh giá hàng loạt chỉ dùng cho tour FIT');
+    const template = await this.loadForCopy(typePath, id, user);
+    const from = new Date(`${dto.fromDate.slice(0, 10)}T00:00:00.000Z`);
+    const to = new Date(`${dto.toDate.slice(0, 10)}T23:59:59.999Z`);
+    if (to < from) throw new BadRequestException('Ngày kết thúc phải sau ngày bắt đầu');
+    const rows = await this.prisma.order.findMany({
+      where: branchDepartmentScopeWhere<Prisma.OrderWhereInput>({ type: 'FIT_TOUR', deletedAt: null, name: template.name, ...(template.tourCode ? { tourCode: template.tourCode } : {}), startDate: { gte: from, lte: to } }, user),
+      select: { id: true, systemCode: true, startDate: true, publicPrice: true },
+      orderBy: { startDate: 'asc' },
+      take: 500,
+    });
+    const changes = rows
+      .map((row) => {
+        const before = row.publicPrice === null ? null : Number(row.publicPrice);
+        return { id: row.id, systemCode: row.systemCode, startDate: row.startDate, before, after: bulkPublicPrice(before, dto.mode, dto.value) };
+      });
+    const changed = changes.filter((row) => row.after !== null && row.after !== row.before);
+    const skipped = changes.filter((row) => row.after === null).map((row) => row.systemCode);
+    if (!dto.dryRun && changed.length) {
+      await this.prisma.$transaction(async (tx) => {
+        for (const row of changed) await tx.order.update({ where: { id: row.id }, data: { publicPrice: row.after } });
+        await tx.orderLog.create({ data: { orderId: template.id, userId: user?.id, action: 'BULK_PUBLIC_PRICE', newValue: { mode: dto.mode, value: dto.value, fromDate: dto.fromDate, toDate: dto.toDate, changed: changed.map((row) => ({ systemCode: row.systemCode, before: row.before, after: row.after })) } } });
+      }, { timeout: 60_000 });
+    }
+    return { dryRun: Boolean(dto.dryRun), matched: rows.length, changed, skipped };
   }
 
   /** Approve, reject or reopen a hotel booking (TourKit: a booking counts in reports only once approved). */

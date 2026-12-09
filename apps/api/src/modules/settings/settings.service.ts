@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderType } from '@prisma/client';
 import { DEFAULT_ORDER_CODE_PATTERNS, orderCodePatternError, renderOrderCode } from '../orders/order-codes';
-import { ORDER_TERM_LANGUAGES, UpdateFinanceCatalogDto, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
+import { EmailTemplateDto, ORDER_TERM_LANGUAGES, UpdateFinanceCatalogDto, UpdateOrderCodeSettingsDto, UpdateOrderTermTemplatesDto } from './dto/order-code-setting.dto';
 import { financeCatalogError, mergeFinanceCatalog } from './finance-catalog';
 import { ORDER_TYPES } from '../orders/orders.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -15,6 +15,8 @@ export const COMPANY_FIELDS = [
 ] as const;
 // Only what a customer may see; tax code, bank account and representative stay internal.
 export const PUBLIC_COMPANY_FIELDS = ['name', 'address', 'phone', 'email', 'website', 'logoUrl'] as const;
+
+export const EMAIL_TEMPLATE_MAX = 100;
 
 @Injectable()
 export class SettingsService {
@@ -125,5 +127,28 @@ export class SettingsService {
       }
     });
     return this.getFinanceCatalog();
+  }
+
+  listEmailTemplates() {
+    return this.prisma.emailTemplate.findMany({ orderBy: { name: 'asc' }, take: EMAIL_TEMPLATE_MAX });
+  }
+
+  async saveEmailTemplate(id: string | null, dto: EmailTemplateDto, user?: RequestUser) {
+    const data = { name: dto.name.trim(), subject: dto.subject.trim(), body: dto.body.trim() };
+    if (!data.name || !data.subject || !data.body) throw new BadRequestException('Nhập đủ tên mẫu, tiêu đề và nội dung');
+    if (id) {
+      const existing = await this.prisma.emailTemplate.findUnique({ where: { id } });
+      if (!existing) throw new NotFoundException('Không tìm thấy email mẫu');
+      return this.prisma.emailTemplate.update({ where: { id }, data });
+    }
+    if ((await this.prisma.emailTemplate.count()) >= EMAIL_TEMPLATE_MAX) throw new BadRequestException(`Kho email mẫu tối đa ${EMAIL_TEMPLATE_MAX} mẫu`);
+    return this.prisma.emailTemplate.create({ data: { ...data, createdBy: user?.name || user?.username || null } });
+  }
+
+  async deleteEmailTemplate(id: string) {
+    const existing = await this.prisma.emailTemplate.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Không tìm thấy email mẫu');
+    await this.prisma.emailTemplate.delete({ where: { id } });
+    return { ok: true };
   }
 }

@@ -47,3 +47,10 @@ export class FinanceCatalogItemDto {
 export class UpdateFinanceCatalogDto {
   @IsArray() @ArrayMaxSize(60) @ValidateNested({ each: true }) @Type(() => FinanceCatalogItemDto) items!: FinanceCatalogItemDto[];
 }
+
+export class EmailTemplateDto {
+  // Empty values are rejected in the service so the message names the template fields.
+  @IsString() @MaxLength(120) name!: string;
+  @IsString() @MaxLength(200) subject!: string;
+  @IsString() @MaxLength(5000) body!: string;
+}

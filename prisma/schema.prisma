@@ -373,6 +373,19 @@ model User {
   @@index([department])
 }
 
+/// Reusable email wording (TourKit: Kho Email mẫu). Picked in the order email dialog.
+model EmailTemplate {
+  id        String   @id @default(uuid())
+  name      String
+  subject   String
+  body      String
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
 model SalesTarget {
   id            String   @id @default(uuid())
   period        String
@@ -380,6 +393,8 @@ model SalesTarget {
   targetName    String
   revenueTarget Decimal  @default(0)
   orderTarget   Int      @default(0)
+  /// Share of the KPI score that comes from revenue, in percent; the rest comes from the order count.
+  revenueWeight Int      @default(70)
   note          String?
   createdBy     String?
   createdAt     DateTime @default(now())

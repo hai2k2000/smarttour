@@ -28,6 +28,14 @@ export class KpiTargetDto extends KpiQueryDto {
   @Min(0)
   orderTarget!: number;
 
+  /** Percent of the KPI score that comes from revenue; the order count gets the rest. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  revenueWeight?: number;
+
   @IsOptional()
   @IsString()
   @MaxLength(500)

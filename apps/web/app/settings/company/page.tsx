@@ -4,6 +4,7 @@ import { ServerPermissionNotice, hasPermission, type PermissionUser } from '../.
 import CompanySettingsClient from './CompanySettingsClient';
 import OrderCodeSettings from './OrderCodeSettings';
 import OrderTermSettings from './OrderTermSettings';
+import EmailTemplateSettings from './EmailTemplateSettings';
 import FinanceCatalogSettings from './FinanceCatalogSettings';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,7 @@ export default async function CompanySettingsPage() {
       {canManage ? <OrderCodeSettings /> : null}
       {canManage ? <OrderTermSettings /> : null}
       {canManage ? <FinanceCatalogSettings /> : null}
+      {canManage ? <EmailTemplateSettings /> : null}
     </section>
   );
 }

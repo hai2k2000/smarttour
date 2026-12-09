@@ -15,6 +15,8 @@ type ProgressRow = {
   profit: number;
   revenueRate: number | null;
   orderRate: number | null;
+  revenueWeight: number;
+  score: number | null;
 };
 type Progress = {
   period: string;
@@ -24,10 +26,10 @@ type Progress = {
   rows: ProgressRow[];
   totals: { revenueTarget: number; orderTarget: number; revenue: number; orderCount: number; revenueRate: number | null; orderRate: number | null };
 };
-type Form = { targetName: string; revenueTarget: string; orderTarget: string; note: string };
+type Form = { targetName: string; revenueTarget: string; orderTarget: string; revenueWeight: string; note: string };
 
 const scopeLabels: Record<Scope, string> = { EMPLOYEE: 'Nhân viên', BRANCH: 'Chi nhánh' };
-const emptyForm: Form = { targetName: '', revenueTarget: '', orderTarget: '', note: '' };
+const emptyForm: Form = { targetName: '', revenueTarget: '', orderTarget: '', revenueWeight: '70', note: '' };
 const unassignedNames = new Set(['Chưa gắn nhân viên', 'Chưa gắn chi nhánh']);
 
 const money = (value: number) => Number(value || 0).toLocaleString('vi-VN');
@@ -102,7 +104,7 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
     setMessage('');
     setForm(
       row
-        ? { targetName: row.targetName, revenueTarget: row.revenueTarget ? String(row.revenueTarget) : '', orderTarget: row.orderTarget ? String(row.orderTarget) : '', note: row.note || '' }
+        ? { targetName: row.targetName, revenueTarget: row.revenueTarget ? String(row.revenueTarget) : '', orderTarget: row.orderTarget ? String(row.orderTarget) : '', revenueWeight: String(row.revenueWeight ?? 70), note: row.note || '' }
         : emptyForm,
     );
   };
@@ -121,6 +123,7 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
           targetName: form.targetName.trim(),
           revenueTarget: Number(form.revenueTarget || 0),
           orderTarget: Number(form.orderTarget || 0),
+          revenueWeight: Math.min(100, Math.max(0, Math.round(Number(form.revenueWeight || 70)))),
           note: form.note.trim(),
         }),
       });
@@ -230,6 +233,10 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
               Số đơn
               <input type="number" min={0} step={1} value={form.orderTarget} onChange={(event) => setForm({ ...form, orderTarget: event.target.value })} />
             </label>
+            <label title="Phần còn lại là trọng số của số đơn">
+              Trọng số doanh thu (%)
+              <input type="number" min={0} max={100} step={5} value={form.revenueWeight} onChange={(event) => setForm({ ...form, revenueWeight: event.target.value })} />
+            </label>
             <label>
               Ghi chú
               <input maxLength={500} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
@@ -256,6 +263,7 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
                 <th style={{ textAlign: 'right' }}>Chỉ tiêu số đơn</th>
                 <th style={{ textAlign: 'right' }}>Số đơn thực tế</th>
                 <th>Đạt số đơn</th>
+                <th title="Điểm KPI = đạt doanh thu × trọng số doanh thu + đạt số đơn × phần còn lại">Điểm KPI</th>
                 <th style={{ textAlign: 'right' }}>Lợi nhuận</th>
                 {canManage ? <th /> : null}
               </tr>
@@ -270,6 +278,7 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
                   <td style={{ textAlign: 'right' }}>{row.orderTarget || ''}</td>
                   <td style={{ textAlign: 'right' }}>{row.orderCount}</td>
                   <td><RateCell rate={row.orderRate} /></td>
+                  <td title={row.revenueTarget && row.orderTarget ? `Doanh thu ${row.revenueWeight}% · Số đơn ${100 - row.revenueWeight}%` : ''}><RateCell rate={row.score} /></td>
                   <td style={{ textAlign: 'right' }}>{money(row.profit)}</td>
                   {canManage ? (
                     <td>
@@ -290,7 +299,7 @@ export default function KpiClient({ canManage }: { canManage: boolean }) {
               ))}
               {!data?.rows.length ? (
                 <tr>
-                  <td colSpan={canManage ? 9 : 8} className="orderListEmptyCell">{loading ? 'Đang tải…' : `Chưa có chỉ tiêu hay đơn hàng nào trong ${periodLabel(period)}.`}</td>
+                  <td colSpan={canManage ? 10 : 9} className="orderListEmptyCell">{loading ? 'Đang tải…' : `Chưa có chỉ tiêu hay đơn hàng nào trong ${periodLabel(period)}.`}</td>
                 </tr>
               ) : null}
             </tbody>
