@@ -368,8 +368,11 @@ export class CustomersService {
       }
       await tx.customerTimeline.create({ data: { customerId: id, eventType: 'UPDATE', title: 'Cap nhat khach hang', actor, content: this.text(dto.note) } });
       const updateData = this.customerUpdateData(dto);
-      const issued = (updateData.passportIssuedDate !== undefined ? updateData.passportIssuedDate : existing.passportIssuedDate) as Date | null;
-      const expiry = (updateData.passportExpiryDate !== undefined ? updateData.passportExpiryDate : existing.passportExpiryDate) as Date | null;
+      const storedPapers = updateData.passportIssuedDate !== undefined || updateData.passportExpiryDate !== undefined
+        ? await tx.customer.findUnique({ where: { id }, select: { passportIssuedDate: true, passportExpiryDate: true } })
+        : null;
+      const issued = (updateData.passportIssuedDate !== undefined ? updateData.passportIssuedDate : storedPapers?.passportIssuedDate) as Date | null;
+      const expiry = (updateData.passportExpiryDate !== undefined ? updateData.passportExpiryDate : storedPapers?.passportExpiryDate) as Date | null;
       if (issued && expiry && expiry < issued) throw new BadRequestException('Ngày hết hạn hộ chiếu phải sau ngày cấp');
       const customer = await tx.customer.update({ where: { id }, data: { ...updateData, phone: nextPhone } as Prisma.CustomerUncheckedUpdateInput, include: customerInclude });
       await this.linkExistingData(tx, customer.id, customer.phone, customer.email, customer.fullName, user);
@@ -1218,7 +1221,7 @@ export class CustomersService {
     if (!locked.length) throw new NotFoundException('Customer not found');
     const customer = await tx.customer.findFirst({
       where: branchDepartmentScopeWhere({ id }, user),
-      select: { id: true, code: true, status: true, mergedIntoId: true, owner: true, phone: true, email: true, fullName: true, passportIssuedDate: true, passportExpiryDate: true },
+      select: { id: true, code: true, status: true, mergedIntoId: true, owner: true, phone: true, email: true, fullName: true },
     });
     if (!customer) throw new NotFoundException('Customer not found');
     this.assertCustomerWritable(customer);
