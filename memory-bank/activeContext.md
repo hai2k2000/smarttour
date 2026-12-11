@@ -15,6 +15,8 @@ Tour Management core redesign is now the active implementation area after the fi
 
 ## Latest (2026-12-11)
 
+- Added local-only `scripts/import-tourkit-order-details.js` with idempotent TourKit detail markers; it preserves Order totals/status and supports `--dry-run`.
+
 TourKit create-form/detail gaps built (see progress.md, contract `scripts/test-tourkit-flow-gaps-contract.js`). Quote gallery and opportunity attachments need MinIO; only validated without storage locally.
 
 ## Notes
@@ -4018,3 +4020,4 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-05 Task 15: added commission rule API CRUD/activation endpoints, validation/overlap guard, and contract test; no schema or web changes.
 
 - 2026-12-05 Added KPI SalesTarget schema/migration, reports actualsByScope, KPI API and contract test; no database migration run.
+- 2026-12-11 TourKit order-details import continuation: fixed operation amount to include VAT and phu_thu, added services/servicesSales source selection, adjustment-line helpers, supplier name normalization/cache hooks, and summary-order preservation. Pure contract test passes; DB import not run.

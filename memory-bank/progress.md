@@ -1,5 +1,7 @@
 # Progress
 
+- TourKit order detail importer added (`scripts/import-tourkit-order-details.js`); reruns replace only marked rows and never change Order money/status. Run with `--file=...` and optionally `--dry-run`.
+
 - Customer survey link (2026-12-10): API created a link, the public page took a 4-star answer with per-question scores (saved as ONLINE_SURVEY feedback), a bad token returned 404, and with the switch on the sweep emailed two tours that ended yesterday exactly once. Screenshots of the mobile survey page and the order step. Contract `scripts/test-order-survey-link-contract.js`.
 - Notification centre (2026-12-09): a second local user mentioned admin in a quote comment; admin's bell listed the mention plus live counts (receipts waiting 2, group flights overdue 2, guide documents 1); clicking opened the quote via ?open= and marked it read. Contract `scripts/test-notification-center-contract.js`.
 - Tour quote comments (2026-12-09): Playwright posted two comments on a local quote, one mentioning a staff user; the SMTP sink got the mention email; an unknown mention id returns 400. Contract `scripts/test-tour-quote-comments-contract.js`.
@@ -3476,3 +3478,4 @@
 - 2026-12-10 Vehicle management: fleet, car requests with approval and clash/seat checks, 14-day dispatch grid, monthly vehicle report, bell alerts. Contract `scripts/test-vehicle-management-contract.js`.
 - 2026-12-10 CCCD QR / passport MRZ scan into order members; DiDi Work link for internal tasks. Contract `scripts/test-member-id-scan-contract.js`.
 - 2026-12-11 TourKit flow gaps (create forms/detail pages): guide advance/settlement per order, order profit split among staff, foreign-currency receipts/payments with exchange rate + voucher discussion, customer CCCD/passport papers + follower + member document expiry, group email to all guests, quote program library/photo gallery/operation brief carried to the order, create opportunity with attachment on Sale Pipeline. Migrations 20261211090000..20261211140000. Contract `scripts/test-tourkit-flow-gaps-contract.js`.
+- 2026-12-11: Continued scripts/import-tourkit-order-details.js. Verified TourKit formula evidence offline (groupTotal/Tong_Chi 258, services total/Tong_Thu 235), added VAT+phu_thu cost calculation, adjustment/summary helper behavior, supplier name normalization, and updated pure fixture. `node --check` and `node scripts/test-tourkit-order-details.js` pass; DB dry-run remains unexecuted.
