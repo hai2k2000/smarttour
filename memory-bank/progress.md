@@ -3483,3 +3483,5 @@
 - 2026-12-11: Added TourKit supplier payable backfill script and pure fixture. It uses (ORDER, OrderOperationItem.id, CREDIT) and (FINANCE_PAYMENT, DEBIT-entry.id, CREDIT), preserves existing non-backfill entries, and reports projected/current ledger totals. DB dry-run/apply remains unexecuted.
 
 - 2026-12-11: TourKit supplier price import tooling added locally. Parser self-check and pure importer reconciliation fixture pass; DB import intentionally not run because no local DB.
+
+- 2026-12-11: Added duplicate Supplier merge tooling with dynamic PostgreSQL FK/unique discovery, canonical selection, profile consolidation, HotelSupplier/SupplierService conflict handling, soft-delete markers, dry-run rollback report, and pure helper coverage. node --check and requested pure tests pass; DB execution not run locally.

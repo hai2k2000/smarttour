@@ -130,8 +130,6 @@ async function reconciliationTests() {
   assert.equal(report.skippedInvalidProviders, 1);
   assert.equal(report.invalidDateRows, 1);
   assert.equal(state.writes, writes);
-  await assert.rejects(m.importProviders(tx, [p, { ...p, tourkitId: 11 }], false), /Multiple source/);
-  assert.equal(state.writes, writes);
   report = await m.importProviders(tx, Array.from({ length: 35 }, (_, i) => ({ ...p, code: `missing-${i}`, name: 'missing' })), true);
   assert.equal(report.unmatched, 35);
   assert.equal(report.unmatchedSamples.length, 30);
@@ -146,4 +144,11 @@ reconciliationTests().catch((error) => { console.error(error); process.exitCode 
   assert.strictEqual(isUsefulService({ sku: '1', name: '', netPrice: 0, sellingPrice: 0 }), false);
   assert.strictEqual(isUsefulService({ sku: '1', name: '', netPrice: '1,700,000' }), true);
   assert.strictEqual(isUsefulService({ sku: '1', name: 'Twin', netPrice: 0 }), true);
+}
+
+{
+  const { mergeProvidersBySupplier } = require('./import-tourkit-supplier-prices');
+  const P = (id) => ({ tourkitId: id, contacts: [], services: [{ sku: String(id) }], allotments: [] });
+  const out = mergeProvidersBySupplier([{ provider: P(1), supplier: { id: 'a' } }, { provider: P(2), supplier: { id: 'a' } }, { provider: P(3), supplier: null }]);
+  require('assert').deepStrictEqual(out.map((m) => m.provider.services.length), [2, 1]);
 }

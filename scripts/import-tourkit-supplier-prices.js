@@ -82,6 +82,18 @@ function checkedRow(stats, build) {
 function isUsefulService(row) {
   return Boolean(text(row.name)) || [row.accountingPrice, row.netPrice, row.sellingPrice].some((v) => Number(String(v ?? 0).replace(/,/g, '')) > 0);
 }
+// Merged duplicate Suppliers can match several TourKit providers: import their rows together under the one Supplier.
+function mergeProvidersBySupplier(matches) {
+  const out = [], bySupplier = new Map();
+  for (const m of matches) {
+    if (!m.supplier) { out.push(m); continue; }
+    const hit = bySupplier.get(m.supplier.id);
+    if (!hit) { const copy = { supplier: m.supplier, provider: { ...m.provider, contacts: [...m.provider.contacts], services: [...m.provider.services], allotments: [...m.provider.allotments] } }; bySupplier.set(m.supplier.id, copy); out.push(copy); continue; }
+    hit.provider.contacts.push(...m.provider.contacts); hit.provider.services.push(...m.provider.services); hit.provider.allotments.push(...m.provider.allotments);
+    hit.provider.quoteLink = hit.provider.quoteLink || m.provider.quoteLink; hit.provider.conditions = hit.provider.conditions || m.provider.conditions;
+  }
+  return out;
+}
 function mapService(row, provider, stats) {
   return checkedRow(stats, () => {
     if (!['ROOM', 'EXTRA', 'SERVICE'].includes(row.kind) || (!text(row.name) && !text(row.sku))) return null;
@@ -141,9 +153,7 @@ function emptyReport() {
 async function importProviders(tx, providers, dryRun) {
   const report = emptyReport();
   const suppliers = await tx.supplier.findMany({ where: { deletedAt: null }, select: { id: true, supplierCode: true, name: true } });
-  const matches = providers.map((provider) => ({ provider, supplier: matchSupplier(provider, suppliers) }));
-  const ids = matches.filter((x) => x.supplier).map((x) => x.supplier.id);
-  if (new Set(ids).size !== ids.length) fail('Multiple source providers match one Supplier; resolve before importing');
+  const matches = mergeProvidersBySupplier(providers.map((provider) => ({ provider, supplier: matchSupplier(provider, suppliers) })));
   for (const { provider, supplier } of matches) {
     if (!supplier) {
       report.unmatched += 1;
@@ -255,7 +265,7 @@ async function main() {
   const result = await prisma.$transaction((tx) => importProviders(tx, providers, dryRun), { timeout: 600000, isolationLevel: 'Serializable' });
   console.log(JSON.stringify({ ...result, dryRun }, null, 2));
 }
-module.exports = { isUsefulService, SOURCE, MARKER, SERVICE_RELATIONS, emptyStats, parseNumber, parseDate, dayType, hasMarker, marked, ownedService, isReferenced, matchSupplier, mapService, mapAllotment, importKey, validatePayload, importProviders };
+module.exports = { mergeProvidersBySupplier, isUsefulService, SOURCE, MARKER, SERVICE_RELATIONS, emptyStats, parseNumber, parseDate, dayType, hasMarker, marked, ownedService, isReferenced, matchSupplier, mapService, mapAllotment, importKey, validatePayload, importProviders };
 if (require.main === module) main().catch((e) => {
   // Prisma errors can embed contact data in query arguments. Never print them verbatim.
   console.error(e.safe ? e.message : `Import failed; transaction rolled back (${e.code || e.name || 'error'}).`);
