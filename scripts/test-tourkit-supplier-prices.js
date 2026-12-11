@@ -139,3 +139,11 @@ async function reconciliationTests() {
   console.log('TourKit supplier prices: pure mapping and reconciliation fixtures passed');
 }
 reconciliationTests().catch((error) => { console.error(error); process.exitCode = 1; });
+
+{
+  const { isUsefulService } = require('./import-tourkit-supplier-prices');
+  const assert = require('assert');
+  assert.strictEqual(isUsefulService({ sku: '1', name: '', netPrice: 0, sellingPrice: 0 }), false);
+  assert.strictEqual(isUsefulService({ sku: '1', name: '', netPrice: '1,700,000' }), true);
+  assert.strictEqual(isUsefulService({ sku: '1', name: 'Twin', netPrice: 0 }), true);
+}

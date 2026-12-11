@@ -78,6 +78,10 @@ function checkedRow(stats, build) {
   if (dateBad || numberBad || stats.invalidDayTypes > before.invalidDayTypes || !result) { stats.invalidRows += 1; return null; }
   return result;
 }
+// TourKit keeps blank SKU-only rows (no name, all prices 0); they only clutter room pickers.
+function isUsefulService(row) {
+  return Boolean(text(row.name)) || [row.accountingPrice, row.netPrice, row.sellingPrice].some((v) => Number(String(v ?? 0).replace(/,/g, '')) > 0);
+}
 function mapService(row, provider, stats) {
   return checkedRow(stats, () => {
     if (!['ROOM', 'EXTRA', 'SERVICE'].includes(row.kind) || (!text(row.name) && !text(row.sku))) return null;
@@ -148,7 +152,7 @@ async function importProviders(tx, providers, dryRun) {
     }
     report.matched += 1;
     const beforeInvalid = report.invalidRows;
-    const services = provider.services.map((row) => mapService(row, provider, report)).filter(Boolean);
+    const services = provider.services.filter(isUsefulService).map((row) => mapService(row, provider, report)).filter(Boolean);
     const contacts = provider.contacts.filter((c) => text(c.fullName)).map((row) => mapContact(row, report)).filter(Boolean);
     const allotments = provider.allotments.map((row) => mapAllotment(row, report)).filter(Boolean);
     if (report.invalidRows !== beforeInvalid) { report.skippedInvalidProviders += 1; continue; }
@@ -251,7 +255,7 @@ async function main() {
   const result = await prisma.$transaction((tx) => importProviders(tx, providers, dryRun), { timeout: 600000, isolationLevel: 'Serializable' });
   console.log(JSON.stringify({ ...result, dryRun }, null, 2));
 }
-module.exports = { SOURCE, MARKER, SERVICE_RELATIONS, emptyStats, parseNumber, parseDate, dayType, hasMarker, marked, ownedService, isReferenced, matchSupplier, mapService, mapAllotment, importKey, validatePayload, importProviders };
+module.exports = { isUsefulService, SOURCE, MARKER, SERVICE_RELATIONS, emptyStats, parseNumber, parseDate, dayType, hasMarker, marked, ownedService, isReferenced, matchSupplier, mapService, mapAllotment, importKey, validatePayload, importProviders };
 if (require.main === module) main().catch((e) => {
   // Prisma errors can embed contact data in query arguments. Never print them verbatim.
   console.error(e.safe ? e.message : `Import failed; transaction rolled back (${e.code || e.name || 'error'}).`);
