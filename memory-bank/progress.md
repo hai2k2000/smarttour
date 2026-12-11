@@ -3481,3 +3481,5 @@
 - 2026-12-11: Continued scripts/import-tourkit-order-details.js. Verified TourKit formula evidence offline (groupTotal/Tong_Chi 258, services total/Tong_Thu 235), added VAT+phu_thu cost calculation, adjustment/summary helper behavior, supplier name normalization, and updated pure fixture. `node --check` and `node scripts/test-tourkit-order-details.js` pass; DB dry-run remains unexecuted.
 
 - 2026-12-11: Added TourKit supplier payable backfill script and pure fixture. It uses (ORDER, OrderOperationItem.id, CREDIT) and (FINANCE_PAYMENT, DEBIT-entry.id, CREDIT), preserves existing non-backfill entries, and reports projected/current ledger totals. DB dry-run/apply remains unexecuted.
+
+- 2026-12-11: TourKit supplier price import tooling added locally. Parser self-check and pure importer reconciliation fixture pass; DB import intentionally not run because no local DB.

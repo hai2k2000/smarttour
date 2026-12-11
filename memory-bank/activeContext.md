@@ -4023,3 +4023,5 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-11 TourKit order-details import continuation: fixed operation amount to include VAT and phu_thu, added services/servicesSales source selection, adjustment-line helpers, supplier name normalization/cache hooks, and summary-order preservation. Pure contract test passes; DB import not run.
 
 - 2026-12-11: Added local scripts/backfill-tourkit-supplier-payables.js (idempotent ORDER cost credits plus FINANCE_PAYMENT immediate-cost credits, stale generated-row cleanup, aggregate report) and pure fixture scripts/test-tourkit-supplier-payables.js; DB apply/dry-run not executed.
+
+- 2026-12-11: Added local TourKit provider price parser at D:/Dev/tourkit-scrape/tools/parse_providers.py and marker-safe Prisma importer scripts/import-tourkit-supplier-prices.js. Parser output is D:/Dev/tourkit-scrape/2026-12-11/details/providers-structured.json; no DB apply/SSH/commit performed.
