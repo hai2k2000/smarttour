@@ -168,7 +168,7 @@ async function main() {
     report.invalidDates = stats.invalidDates; report.invalidNumbers = stats.invalidNumbers;
     return report;
   }, { timeout: 600000 });
-  console.log(JSON.stringify({ ...result, dryRun }, null, 2));
+  console.log(JSON.stringify({ ...result, dryRun, nextStep: 'node scripts/backfill-tourkit-supplier-payables.js' }, null, 2));
 }
 
 module.exports = { parseNumber, parseDate, extractSupplierCode, extractSupplierName, normalizeSupplierName, mapService, mapOrderServices, DETAIL_MARKER };
