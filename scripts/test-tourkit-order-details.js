@@ -40,6 +40,8 @@ assert.strictEqual(mapped.operation.netPrice, 1390000);
 assert.strictEqual(mapped.operation.amount, 9014400);
 assert.strictEqual(mapped.sales.supplierId, 'supplier-1');
 assert.ok(mapped.sales.note.includes(DETAIL_MARKER));
+assert.ok(!mapped.sales.note.includes('provider='));
+assert.strictEqual(mapService({ quantity: 1, sale_price: 1, total: 1 }, { id: 's', category: { name: 'Khách sạn' } }, null).sales.serviceType, 'Khách sạn');
 
 const grouped = mapOrderServices({ services: [{
   groupId: 'g1', groupTotal: 1846800, provider: 'Mã NCC: NCC59 Tên NCC: Demo',

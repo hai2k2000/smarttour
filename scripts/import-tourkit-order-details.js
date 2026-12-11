@@ -53,10 +53,11 @@ function mapService(row, supplier, stats) {
   const netAmount = Math.round((netPrice * quantity * serviceCount * (1 + vat / 100) + extraAmount) * 100) / 100;
   const date = parseDate(row.checkin, stats);
   parseDate(row.checkout, stats);
-  const extra = [`provider=${text(row.provider)}`, `exchangeRate=${parseNumber(row.exchangerate, stats) || 1}`, `phuThu=${extraAmount}`, `checkout=${text(row.checkout)}`].join('; ');
+  const note = markerNote([text(row.description), text(row.note), extraAmount ? `Phụ thu ${extraAmount}` : ''].filter(Boolean).join(' | '));
+  const serviceType = supplier?.category?.name || null; // mã serivce_id của TourKit vô nghĩa với người dùng
   return {
-    sales: { serviceType: text(row.serviceTypeId || row.name) || null, supplierId: supplier?.id || null, description: text(row.name || row.description) || null, quantity, serviceCount, unitPrice: salePrice, vat: parseNumber(row.vatdv, stats), amount, note: markerNote(`${text(row.description)}${text(row.note) ? ` | ${text(row.note)}` : ''} | ${extra}`) },
-    operation: { serviceType: text(row.serviceTypeId || row.name) || null, supplierId: supplier?.id || null, bookingCode: text(row.groupId) || null, serviceDate: date, quantity: quantity * serviceCount, netPrice, vat, amount: netAmount, status: 'WAITING', note: markerNote(`${text(row.description)}${text(row.note) ? ` | ${text(row.note)}` : ''} | ${extra}`) },
+    sales: { serviceType, supplierId: supplier?.id || null, description: text(row.name || row.description) || null, quantity, serviceCount, unitPrice: salePrice, vat: parseNumber(row.vatdv, stats), amount, note },
+    operation: { serviceType, supplierId: supplier?.id || null, bookingCode: text(row.groupId) || null, serviceDate: date, quantity: quantity * serviceCount, netPrice, vat, amount: netAmount, status: 'WAITING', note },
   };
 }
 
@@ -76,8 +77,8 @@ function mapOrderServices(row, supplier, stats) {
   const operationTotal = items.reduce((total, item) => total + item.operation.amount, 0);
   const expectedCost = parseNumber(row.totals?.Tong_Chi, stats);
   const adjustments = [];
-  if (Math.abs(salesTotal - expectedRevenue) > 1) adjustments.push({ sales: { serviceType: 'ADJUSTMENT', description: 'Điều chỉnh chênh lệch TourKit', quantity: 1, serviceCount: 1, unitPrice: expectedRevenue - salesTotal, vat: 0, amount: expectedRevenue - salesTotal, note: markerNote('Điều chỉnh chênh lệch TourKit') } });
-  if (Math.abs(operationTotal - expectedCost) > 1) adjustments.push({ operation: { serviceType: 'ADJUSTMENT', bookingCode: null, quantity: 1, netPrice: expectedCost - operationTotal, vat: 0, amount: expectedCost - operationTotal, status: 'WAITING', note: markerNote('Điều chỉnh chênh lệch TourKit') } });
+  if (Math.abs(salesTotal - expectedRevenue) > 1) adjustments.push({ sales: { serviceType: 'Điều chỉnh', description: 'Điều chỉnh chênh lệch TourKit', quantity: 1, serviceCount: 1, unitPrice: expectedRevenue - salesTotal, vat: 0, amount: expectedRevenue - salesTotal, note: markerNote('Điều chỉnh chênh lệch TourKit') } });
+  if (Math.abs(operationTotal - expectedCost) > 1) adjustments.push({ operation: { serviceType: 'Điều chỉnh', bookingCode: null, quantity: 1, netPrice: expectedCost - operationTotal, vat: 0, amount: expectedCost - operationTotal, status: 'WAITING', note: markerNote('Điều chỉnh chênh lệch TourKit') } });
   return { items, adjustments, keepSummary: false, salesTotal, operationTotal };
 }
 
@@ -95,7 +96,7 @@ async function main() {
   const stats = emptyStats();
   const result = await prisma.$transaction(async (tx) => {
     const codes = rows.map((row) => text(row.code)).filter(Boolean);
-    const orders = await tx.order.findMany({ where: { systemCode: { in: codes }, deletedAt: null }, select: { id: true, systemCode: true } });
+    const orders = await tx.order.findMany({ where: { systemCode: { in: codes }, deletedAt: null }, select: { id: true, systemCode: true, paidAmount: true } });
     const byCode = new Map(orders.map((order) => [order.systemCode, order]));
     const report = { matchedOrders: 0, unmatchedOrders: rows.filter((row) => !byCode.has(text(row.code))).map((row) => ({ code: text(row.code), id: row.id })), deleted: {}, created: {}, missingSuppliers: 0, missingSupplierSamples: [], invalidDates: 0, invalidNumbers: 0, mismatches: [], mismatchCount: 0, adjustmentLines: 0, adjustmentSamples: [], keptSummaryOrders: [] };
     const supplierCache = new Map();
@@ -104,9 +105,9 @@ async function main() {
       const name = normalizeSupplierName(extractSupplierName(provider));
       const key = `${code || ''}|${name || ''}`;
       if (supplierCache.has(key)) return supplierCache.get(key);
-      let supplier = code ? await tx.supplier.findFirst({ where: { supplierCode: code, deletedAt: null }, select: { id: true, name: true } }) : null;
+      let supplier = code ? await tx.supplier.findFirst({ where: { supplierCode: code, deletedAt: null }, select: { id: true, name: true, category: { select: { name: true } } } }) : null;
       if (!supplier && name) {
-        const candidates = await tx.supplier.findMany({ where: { deletedAt: null }, select: { id: true, name: true } });
+        const candidates = await tx.supplier.findMany({ where: { deletedAt: null }, select: { id: true, name: true, category: { select: { name: true } } } });
         supplier = candidates.find((item) => normalizeSupplierName(item.name) === name) || null;
       }
       supplierCache.set(key, supplier);
@@ -150,7 +151,7 @@ async function main() {
       }
       const add = (name, count) => { report.created[name] = (report.created[name] || 0) + count; };
       const allMapped = grouped.items;
-      allMapped.forEach((item, index) => { if (mapped[index]) { item.sales.supplierId = mapped[index].sales.supplierId; item.operation.supplierId = mapped[index].operation.supplierId; } });
+      allMapped.forEach((item, index) => { if (mapped[index]) { item.sales.supplierId = mapped[index].sales.supplierId; item.operation.supplierId = mapped[index].operation.supplierId; item.sales.serviceType = mapped[index].sales.serviceType; item.operation.serviceType = mapped[index].operation.serviceType; } });
       report.adjustmentLines += grouped.adjustments.length;
       if (report.adjustmentSamples.length < 20 && grouped.adjustments.length) report.adjustmentSamples.push({ code: row.code, count: grouped.adjustments.length });
       if (!dryRun) {
@@ -158,7 +159,8 @@ async function main() {
         for (const adjustment of grouped.adjustments) { if (adjustment.sales) await tx.orderSalesItem.create({ data: { orderId: order.id, ...adjustment.sales, sortOrder: allMapped.length } }); if (adjustment.operation) await tx.orderOperationItem.create({ data: { orderId: order.id, ...adjustment.operation, sortOrder: allMapped.length } }); }
         for (let i = 0; i < (row.members || []).length; i += 1) { const m = row.members[i]; const fullName = text(m._name_member); if (!fullName) continue; await tx.orderMember.create({ data: { orderId: order.id, fullName, birthday: parseDate(m._birthday_member, stats), phone: text(m._phone_member) || null, email: text(m._email_member) || null, note: markerNote(text(m._position_member)), sortOrder: i } }); }
         for (let i = 0; i < (row.itinerary || []).length; i += 1) { const it = row.itinerary[i]; await tx.orderItinerary.create({ data: { orderId: order.id, dayNo: i + 1, title: text(it.title) || null, content: text(it.html || it.text) || null, note: markerNote(text(it.text)), sortOrder: i } }); }
-        for (let i = 0; i < (row.paymentSchedule || []).length; i += 1) { const p = row.paymentSchedule[i]; const dueAt = parseDate(p.date, stats); if (!dueAt) continue; await tx.orderPaymentInstallment.create({ data: { orderId: order.id, label: text(p.title) || `Đợt ${i + 1}`, amount: parseNumber(p.amount, stats), dueAt, note: markerNote(p.note), sortOrder: i } }); }
+        let paidLeft = Number(order.paidAmount || 0);
+        for (let i = 0; i < (row.paymentSchedule || []).length; i += 1) { const p = row.paymentSchedule[i]; const dueAt = parseDate(p.date, stats); if (!dueAt) continue; const amount = parseNumber(p.amount, stats); paidLeft -= amount; const paid = paidLeft >= -1; /* đợt nằm trong số đã thu của đơn → đã thu, tránh nhắc nợ sai */ await tx.orderPaymentInstallment.create({ data: { orderId: order.id, label: text(p.title) || `Đợt ${i + 1}`, amount, dueAt, status: paid ? 'PAID' : 'WAITING', paidAt: paid ? dueAt : null, note: markerNote(p.note), sortOrder: i } }); }
         // row.terms chỉ chứa noteTxt (ghi chú đơn), không phải điều khoản → không nhập vào OrderTerm
       }
       add('salesItems', allMapped.length + grouped.adjustments.filter((item) => item.sales).length); add('operationItems', allMapped.length + grouped.adjustments.filter((item) => item.operation).length); add('members', (row.members || []).filter((m) => text(m._name_member)).length); add('itineraries', (row.itinerary || []).length); add('paymentInstallments', (row.paymentSchedule || []).filter((p) => parseDate(p.date, stats)).length);
