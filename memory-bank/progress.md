@@ -3485,3 +3485,5 @@
 - 2026-12-11: TourKit supplier price import tooling added locally. Parser self-check and pure importer reconciliation fixture pass; DB import intentionally not run because no local DB.
 
 - 2026-12-11: Added duplicate Supplier merge tooling with dynamic PostgreSQL FK/unique discovery, canonical selection, profile consolidation, HotelSupplier/SupplierService conflict handling, soft-delete markers, dry-run rollback report, and pure helper coverage. node --check and requested pure tests pass; DB execution not run locally.
+- 2026-12-14: Added TourKit quote parser/importer/test. Parser self-check: 19 tour quotes, 4 booking quotes, 386 tour cost rows, 2 booking items, 0 cost-total mismatches. Pure quote fixture, supplier-price fixture, duplicate-supplier fixture, and node syntax checks pass. DB import not run because no local database.
+- 2026-12-14: Added local-only scripts/import-tourkit-visa-orders.js and scripts/test-tourkit-visa-orders.js. Visa orders use TourKit code as systemCode, reuse order-detail mapping, match existing customers/suppliers only, link unique existing finance vouchers/ledgers, and report unmatched; no DB/SSH/commit.

@@ -16,6 +16,7 @@ Tour Management core redesign is now the active implementation area after the fi
 ## Latest (2026-12-11)
 
 - Added local-only `scripts/import-tourkit-order-details.js` with idempotent TourKit detail markers; it preserves Order totals/status and supports `--dry-run`.
+- Added local-only TourKit quote tooling: `scripts/import-tourkit-quotes.js` imports normalized tour quotes and booking quotations idempotently with `[tourkit-quote-import]` markers; parser lives in `D:\Dev\tourkit-scrape\tools\parse_quotes.py` and emits `quotes-structured.json`.
 
 TourKit create-form/detail gaps built (see progress.md, contract `scripts/test-tourkit-flow-gaps-contract.js`). Quote gallery and opportunity attachments need MinIO; only validated without storage locally.
 
@@ -4027,3 +4028,4 @@ Docker build remains the authoritative deploy path for API/web on the VPS. Lates
 - 2026-12-11: Added local TourKit provider price parser at D:/Dev/tourkit-scrape/tools/parse_providers.py and marker-safe Prisma importer scripts/import-tourkit-supplier-prices.js. Parser output is D:/Dev/tourkit-scrape/2026-12-11/details/providers-structured.json; no DB apply/SSH/commit performed.
 
 - 2026-12-11 Added local-only scripts/merge-duplicate-suppliers.js and pure helper test scripts/test-merge-duplicate-suppliers.js; DB execution is pending because no local Prisma client/database is available.
+- 2026-12-14: Added local-only scripts/import-tourkit-visa-orders.js and scripts/test-tourkit-visa-orders.js. Visa orders use TourKit code as systemCode, reuse order-detail mapping, match existing customers/suppliers only, link unique existing finance vouchers/ledgers, and report unmatched; no DB/SSH/commit.
