@@ -192,6 +192,7 @@ const permissionLabels: Record<string, string> = {
   'order.status.update': '\u0110\u1ed5\u0069 \u0074\u0072\u1ea1\u006e\u0067 \u0074\u0068\u00e1\u0069 \u0111\u01a1\u006e \u0068\u00e0\u006e\u0067',
   'order.booking.approve': 'Duyệt booking khách sạn',
   'vehicle.view': 'Xem kho xe và lịch xe',
+  'attendance.view': 'Xem bảng chấm công của nhân viên',
   'vehicle.request': 'Đặt xe (gửi yêu cầu xe)',
   'vehicle.manage': 'Quản lý kho xe và điều xe',
   'vehicle.approve': 'Duyệt yêu cầu xe',

@@ -25,6 +25,7 @@ type User = {
   phone?: string | null;
   gender?: string | null;
   dateOfBirth?: string | null;
+  joinedAt?: string | null;
   address?: string | null;
   identityNo?: string | null;
   maritalStatus?: string | null;
@@ -53,7 +54,7 @@ type SecurityAction = 'createUser' | 'updateUser' | 'createRole' | 'updateRole' 
 const commonPermissionGroups = [
   {
     label: 'Quản trị hệ thống',
-    permissions: ['*', 'auth.user.manage', 'auth.role.manage', 'system.config.manage', 'file.manage'],
+    permissions: ['*', 'auth.user.manage', 'auth.role.manage', 'system.config.manage', 'file.manage', 'attendance.view'],
   },
   {
     label: 'Phạm vi dữ liệu',
@@ -477,6 +478,7 @@ function UserModal({
             <label>Số điện thoại<input name="phone" defaultValue={user?.phone || ''} inputMode="tel" autoComplete="tel" /></label>
             <label>Giới tính<select name="gender" defaultValue={user?.gender || ''}><option value="">Chưa cập nhật</option><option value="Nam">Nam</option><option value="Nữ">Nữ</option><option value="Khác">Khác</option></select></label>
             <label>Ngày sinh<input name="dateOfBirth" type="date" defaultValue={dateInput(user?.dateOfBirth)} /></label>
+            <label>Ngày vào làm<input name="joinedAt" type="date" defaultValue={dateInput(user?.joinedAt)} /></label>
             <label>CCCD/CMND<input name="identityNo" defaultValue={user?.identityNo || ''} /></label>
             <label>Hôn nhân<input name="maritalStatus" defaultValue={user?.maritalStatus || ''} /></label>
             <label>Quốc tịch<input name="nationality" defaultValue={user?.nationality || ''} /></label>
@@ -621,6 +623,7 @@ function userProfilePayload(formData: FormData) {
     phone: cleanText(formData.get('phone')),
     gender: cleanText(formData.get('gender')),
     dateOfBirth: cleanText(formData.get('dateOfBirth')),
+    joinedAt: cleanText(formData.get('joinedAt')),
     address: cleanText(formData.get('address')),
     identityNo: cleanText(formData.get('identityNo')),
     maritalStatus: cleanText(formData.get('maritalStatus')),
@@ -675,6 +678,7 @@ function userProfileTitle(user: User) {
     `SĐT: ${user.phone || '-'}`,
     `Giới tính: ${user.gender || '-'}`,
     `Ngày sinh: ${dateOnly(user.dateOfBirth)}`,
+    `Ngày vào làm: ${dateOnly(user.joinedAt)}`,
     `CCCD/CMND: ${user.identityNo || '-'}`,
     `Hôn nhân: ${user.maritalStatus || '-'}`,
     `Quốc tịch: ${user.nationality || '-'}`,

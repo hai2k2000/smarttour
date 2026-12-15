@@ -342,6 +342,7 @@ model User {
   phone        String?
   gender       String?
   dateOfBirth  DateTime?
+  joinedAt     DateTime?
   address      String?
   identityNo   String?
   maritalStatus String?
@@ -363,6 +364,7 @@ model User {
   receiptsToApprove FinanceReceipt[] @relation("FinanceReceiptApprover")
   paymentsToApprove FinancePayment[] @relation("FinancePaymentApprover")
   auditLogs    AuditLog[]
+  attendanceRecords AttendanceRecord[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -3156,6 +3158,22 @@ model TourQuoteComment {
 }
 
 /// In-app notification for one user (topbar bell), e.g. an @mention in a quote comment. Live to-do counts are computed, not stored.
+/// Chấm công: mỗi người một dòng mỗi ngày (workDate = ngày theo giờ Việt Nam, YYYY-MM-DD).
+model AttendanceRecord {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workDate   String
+  checkInAt  DateTime?
+  checkOutAt DateTime?
+  note       String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([userId, workDate])
+  @@index([workDate])
+}
+
 model UserNotification {
   id        String    @id @default(uuid())
   userId    String

@@ -18,6 +18,7 @@ export type WorkspaceUser = {
   email?: string;
   name?: string;
   phone?: string;
+  joinedAt?: string | null;
   branch?: string | null;
   department?: string | null;
   dataScope?: string;
