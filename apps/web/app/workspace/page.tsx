@@ -287,7 +287,7 @@ function shortDate(value?: string | null) {
 }
 
 function money(value: unknown) {
-  return `${numberValue(value).toLocaleString('vi-VN')}đ`;
+  return `${numberValue(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 })}đ`;
 }
 
 function numberValue(value: unknown) {

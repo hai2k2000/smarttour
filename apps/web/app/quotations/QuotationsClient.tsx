@@ -241,7 +241,7 @@ function dateInputValue(value: unknown) {
 }
 
 function money(value: unknown) {
-  return safeNumber(value).toLocaleString('vi-VN');
+  return safeNumber(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 }
 
 function normalizeProductType(value: unknown): QuotationForm['productType'] {

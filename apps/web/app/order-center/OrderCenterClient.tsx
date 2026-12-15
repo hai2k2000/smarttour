@@ -64,7 +64,7 @@ function browserApiBase() {
   if (apiBase.includes('smarttour-api-1')) return `http://${window.location.hostname}:4000`;
   return apiBase;
 }
-function money(value: unknown) { return Number(value || 0).toLocaleString('vi-VN'); }
+function money(value: unknown) { return Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 }); }
 function dateOnly(value?: string | null) { return value ? value.slice(0, 10) : '-'; }
 function orderTypeLabel(value: unknown) { const key = String(value || '').trim(); return key ? orderTypeLabels[key] || viStatus(key) : 'Tất cả'; }
 function orderStatusLabel(value: unknown) { const key = String(value || '').trim(); return key ? viStatus(key) : 'Tất cả'; }

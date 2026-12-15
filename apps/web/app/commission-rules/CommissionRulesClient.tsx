@@ -36,7 +36,7 @@ const milestoneLabels: Record<string, string> = {
 };
 const emptyForm: Form = { name: '', productType: '', basis: 'REVENUE', milestoneType: 'CHECK_IN', ratePercent: '', minRevenue: '', maxRevenue: '', isActive: true };
 
-const money = (value: number | null) => (value == null ? '' : Number(value).toLocaleString('vi-VN'));
+const money = (value: number | null) => (value == null ? '' : Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 }));
 const revenueRange = (rule: CommissionRule) => {
   if (rule.minRevenue == null && rule.maxRevenue == null) return 'Mọi mức doanh thu';
   if (rule.maxRevenue == null) return `Từ ${money(rule.minRevenue)} đ`;

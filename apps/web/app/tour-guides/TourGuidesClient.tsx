@@ -170,7 +170,7 @@ function join(value?: unknown) {
 }
 
 function money(value: unknown) {
-  return Number(value || 0).toLocaleString('vi-VN');
+  return Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 }
 
 function dateOnly(value?: string | null) {

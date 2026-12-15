@@ -539,7 +539,7 @@ function FinanceTable({ title, count, action, children }: { title: string; count
 function Metric({ label, value }: { label: string; value: string | number }) { return <article className="metric"><span>{label}</span><strong>{value}</strong></article>; }
 function authHeaders(json = true) { return { Accept: 'application/json', ...(json ? { 'Content-Type': 'application/json' } : {}) }; }
 async function getJson(path: string) { const response = await fetch(`${API_URL}${path}`, { cache: 'no-store', credentials: 'include', headers: authHeaders() }); if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.message || response.statusText || `HTTP ${response.status}`); } return response.json(); }
-function money(value: number) { return new Intl.NumberFormat('vi-VN').format(value || 0); }
+function money(value: number) { return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value || 0); }
 let financeCatalogEntries: FinanceCatalogEntry[] = [];
 function financeLabel(value: unknown) {
   const key = String(value ?? '').trim();

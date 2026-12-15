@@ -1,7 +1,15 @@
 import './globals.css';
 import type { ReactNode } from 'react';
+import { Be_Vietnam_Pro } from 'next/font/google';
 import AppShell from './AppShell';
 import TableRowDetailPopup from './TableRowDetailPopup';
+
+const beVietnam = Be_Vietnam_Pro({
+  subsets: ['vietnamese', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-be-vietnam',
+});
 
 export const metadata = {
   title: 'AI Tour | Operations',
@@ -15,7 +23,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi">
+    <html lang="vi" className={beVietnam.variable}>
       <body>
         <AppShell>{children}</AppShell>
         <TableRowDetailPopup />

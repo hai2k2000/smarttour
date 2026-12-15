@@ -91,7 +91,7 @@ function amount(value: string | number) {
 }
 
 function money(value: string | number) {
-  return amount(value).toLocaleString('vi-VN');
+  return amount(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 }
 
 function date(value?: string | null) {

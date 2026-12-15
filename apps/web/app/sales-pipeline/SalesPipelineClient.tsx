@@ -52,7 +52,7 @@ const stageColors: Record<string, string> = {
 };
 const stageKeys = Object.keys(stageLabels);
 
-const money = (value: string | number) => Number(value || 0).toLocaleString('vi-VN');
+const money = (value: string | number) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const dateOnly = (value: string | null) => (value ? new Date(value).toLocaleDateString('vi-VN') : '');
 const stageLabel = (stage: string) => stageLabels[stage] || stage;
 
