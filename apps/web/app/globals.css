@@ -2883,3 +2883,9 @@ label:has(:is(input, select, textarea)[aria-required="true"]:not([type="hidden"]
 input[required], select[required], textarea[required],
 input[aria-required="true"], select[aria-required="true"], textarea[aria-required="true"] { box-shadow: var(--dn-shadow-sm); }
 input[required]:focus, select[required]:focus, textarea[required]:focus { box-shadow: var(--dn-ring); }
+
+/* Menu trái gọn: nhóm sát nhau, dòng thấp hơn (chế độ thu nhỏ có rule riêng mạnh hơn) */
+.appNav { gap: 2px; padding: 10px 10px 12px; }
+.navGroupHeader { min-height: 34px; padding: 7px 10px; }
+.navGroup a { min-height: 32px; padding: 6px 10px; }
+.navGroupItems { gap: 1px; padding: 2px 0 6px 10px; }
