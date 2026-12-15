@@ -407,12 +407,12 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem('smarttour.sidebar.collapsed') === 'true');
-    const storedNavGroups = window.localStorage.getItem('smarttour.sidebar.navGroups');
+    const storedNavGroups = window.localStorage.getItem('smarttour.sidebar.navGroups.v2');
     if (storedNavGroups) {
       try {
         setOpenNavGroups(JSON.parse(storedNavGroups));
       } catch {
-        window.localStorage.removeItem('smarttour.sidebar.navGroups');
+        window.localStorage.removeItem('smarttour.sidebar.navGroups.v2');
       }
     }
     const storedUser = window.localStorage.getItem('smarttour.auth.user');
@@ -464,9 +464,10 @@ function AppShellContent({ children }: { children: ReactNode }) {
   }
 
   function toggleNavGroup(key: string, currentOpen: boolean) {
-    setOpenNavGroups((current) => {
-      const next = { ...current, [key]: !currentOpen };
-      window.localStorage.setItem('smarttour.sidebar.navGroups', JSON.stringify(next));
+    setOpenNavGroups(() => {
+      // chỉ nhớ nhóm vừa bấm; nhóm khác về mặc định (mở nếu chứa trang đang xem) cho menu gọn
+      const next = { [key]: !currentOpen };
+      window.localStorage.setItem('smarttour.sidebar.navGroups.v2', JSON.stringify(next));
       return next;
     });
   }
