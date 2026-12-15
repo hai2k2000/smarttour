@@ -39,6 +39,7 @@ const USER_PROFILE_FIELDS = [
   'phone',
   'gender',
   'dateOfBirth',
+  'joinedAt',
   'address',
   'identityNo',
   'maritalStatus',
@@ -60,6 +61,7 @@ const SAFE_USER_SELECT = {
   phone: true,
   gender: true,
   dateOfBirth: true,
+  joinedAt: true,
   address: true,
   identityNo: true,
   maritalStatus: true,
@@ -572,7 +574,9 @@ export class AuthService {
   private userProfileData(dto: AnyRecord) {
     return USER_PROFILE_FIELDS.reduce<Record<string, string | Date | null>>((data, field) => {
       if (dto[field] === undefined) return data;
-      data[field] = field === 'dateOfBirth' ? this.optionalDate(dto[field], 'ngày sinh') : this.text(dto[field]);
+      if (field === 'dateOfBirth') data[field] = this.optionalDate(dto[field], 'ngày sinh');
+      else if (field === 'joinedAt') data[field] = this.optionalDate(dto[field], 'ngày vào làm');
+      else data[field] = this.text(dto[field]);
       return data;
     }, {});
   }
@@ -627,6 +631,7 @@ export class AuthService {
       phone: user.phone,
       gender: user.gender,
       dateOfBirth: user.dateOfBirth,
+      joinedAt: user.joinedAt,
       address: user.address,
       identityNo: user.identityNo,
       maritalStatus: user.maritalStatus,

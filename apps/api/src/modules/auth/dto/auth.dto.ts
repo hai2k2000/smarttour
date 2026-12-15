@@ -32,6 +32,11 @@ class UserProfileDto extends AuthRecordDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(40)
+  joinedAt?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(500)
   address?: string;
 

@@ -2903,3 +2903,12 @@ input[required]:focus, select[required]:focus, textarea[required]:focus { box-sh
 .workspaceAppointmentList { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
 .workspaceAppointmentList li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13px; }
 .workspaceAppointmentList time { color: var(--dn-subtle); font-variant-numeric: tabular-nums; }
+
+/* Chấm công */
+.attendanceLayout { display: grid; gap: 16px; grid-template-columns: minmax(260px, 340px) 1fr; align-items: start; }
+.attendanceTeam { grid-column: 1 / -1; }
+.attendanceToday h2, .attendanceTeam h2 { margin-top: 0; }
+.attendanceActions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.attendanceActions button { display: inline-flex; align-items: center; gap: 6px; }
+.attendanceMonth { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 900px) { .attendanceLayout { grid-template-columns: 1fr; } }

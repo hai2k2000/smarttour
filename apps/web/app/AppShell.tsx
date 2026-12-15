@@ -10,6 +10,7 @@ import {
   Calculator,
   CalendarDays,
   ChevronDown,
+  Clock,
   ClipboardList,
   ClipboardCheck,
   FileCheck2,
@@ -70,6 +71,7 @@ const groups = [
     icon: LayoutDashboard,
     items: [
       { label: 'Bàn làm việc', href: '/workspace', icon: BriefcaseBusiness },
+      { label: 'Chấm công', href: '/attendance', icon: Clock },
       { label: 'Tổng quan', href: '/workspace/overview', icon: LayoutDashboard },
       { label: 'Trung tâm đơn hàng', href: '/order-center', icon: ClipboardList },
       { label: 'Tour mẫu', href: '/tour-programs', icon: BookOpen },

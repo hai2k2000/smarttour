@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, CalendarDays, CheckCircle2, ClipboardList, Plus, UserCircle } from 'lucide-react';
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, ClipboardList, Clock, Plus, UserCircle } from 'lucide-react';
 import Link from 'next/link';
 import { getWorkspaceData, WorkspaceNotification, WorkspaceOrder, WorkspacePayment, WorkspaceReceipt, WorkspaceTask } from './workspace-data';
 import { MarkAllReadButton, WorkspaceTabs } from './WorkspaceClient';
@@ -33,9 +33,9 @@ export default async function WorkspacePage() {
           </div>
         </div>
         <div className="workspaceWorkInfo">
-          <InfoLine label="Ngày vào làm việc" value="Cập nhật thông tin" muted />
-          <InfoLine label="Số ngày làm việc" value="-" />
-          <InfoLine label="Thâm niên" value="-" />
+          <InfoLine label="Ngày vào làm việc" value={user?.joinedAt ? shortDate(user.joinedAt) : 'Chưa cập nhật'} muted={!user?.joinedAt} />
+          <InfoLine label="Số ngày làm việc" value={user?.joinedAt ? `${daysSince(user.joinedAt, today).toLocaleString('vi-VN')} ngày` : '-'} />
+          <InfoLine label="Thâm niên" value={user?.joinedAt ? seniority(user.joinedAt, today) : '-'} />
         </div>
         <div className="workspaceWorkRatio">
           <h2>Tỉ lệ công việc</h2>
@@ -50,6 +50,7 @@ export default async function WorkspacePage() {
       </header>
 
       <nav className="workspaceQuickActions panel" aria-label="Thao tác nhanh">
+        <Link href="/attendance"><Clock size={18} /> Chấm công</Link>
         <Link href="/operations"><Plus size={18} /> Tạo việc</Link>
         <Link href="/sales-pipeline"><BriefcaseBusiness size={18} /> Tạo cơ hội</Link>
         <Link href="/customer-care"><CalendarDays size={18} /> Tạo lịch hẹn</Link>
@@ -315,6 +316,22 @@ function PendingPayment({ row }: { row: WorkspacePayment }) {
       <em>Chi</em>
     </article>
   );
+}
+
+function daysSince(value: string, today: Date) {
+  const start = new Date(`${value.slice(0, 10)}T00:00:00`);
+  const end = new Date(`${dateKey(today)}T00:00:00`);
+  return Math.max(0, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1);
+}
+
+function seniority(value: string, today: Date) {
+  const start = new Date(`${value.slice(0, 10)}T00:00:00`);
+  let months = (today.getFullYear() - start.getFullYear()) * 12 + today.getMonth() - start.getMonth();
+  if (today.getDate() < start.getDate()) months -= 1;
+  if (months < 1) return 'Dưới 1 tháng';
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  return [years ? `${years} năm` : '', rest ? `${rest} tháng` : ''].filter(Boolean).join(' ');
 }
 
 function timeOf(value?: string | null) {
