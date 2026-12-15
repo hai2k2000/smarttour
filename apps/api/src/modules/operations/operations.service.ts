@@ -109,6 +109,21 @@ const OPERATIONS_LIST_CHILD_TAKE = 20;
 export class OperationsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Tasks whose free-text assignee matches the user's name, username or email; scoped like the dashboard. */
+  async listMyTasks(user?: RequestUser) {
+    const names = [user?.name, user?.username, user?.email].map((value) => value?.trim()).filter((value): value is string => Boolean(value));
+    if (!names.length) return [];
+    return this.prisma.operationTask.findMany({
+      where: {
+        OR: names.map((name) => ({ assignee: { equals: name, mode: 'insensitive' as const } })),
+        operationForm: this.formScopeWhere({}, user),
+      },
+      orderBy: [{ dueDate: { sort: 'asc', nulls: 'last' } }],
+      take: 100,
+      select: { id: true, title: true, dueDate: true, status: true, operationFormId: true, operationForm: { select: { booking: { select: { code: true } } } } },
+    });
+  }
+
   async getDashboard(user?: RequestUser): Promise<OperationDashboard> {
     const now = new Date();
     const today = this.startOfDay(now);

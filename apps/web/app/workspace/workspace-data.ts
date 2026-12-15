@@ -171,8 +171,20 @@ export type WorkspaceQuotationDashboard = {
   expired?: number;
 };
 
+export type WorkspaceNotification = { id: string; kind: string; title: string; body?: string | null; link?: string | null; readAt?: string | null; createdAt: string };
+export type WorkspaceAlert = { key: string; label: string; count: number; href: string; tone?: string };
+export type WorkspaceNotifications = { items: WorkspaceNotification[]; unread: number; alerts: WorkspaceAlert[]; alertTotal: number };
+export type WorkspaceTask = { id: string; title: string; dueDate?: string | null; status: string; source: 'operation' | 'care'; project: string; href: string };
+export type WorkspaceCompany = { name?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null };
+
+type OperationTaskRow = { id: string; title: string; dueDate?: string | null; status: string; operationForm?: { booking?: { code?: string | null } | null } | null };
+type CareTaskRow = { id: string; channel?: string | null; status: string; scheduledAt?: string | null; note?: string | null; customer?: { id?: string; fullName?: string | null } | null };
+
 export type WorkspaceData = {
   user: WorkspaceUser | null;
+  notifications: WorkspaceNotifications;
+  tasks: WorkspaceTask[];
+  company: WorkspaceCompany;
   overview: WorkspaceSummary;
   finance: WorkspaceFinance;
   orderDashboard: WorkspaceOrderDashboard;
@@ -205,6 +217,18 @@ const emptyReport: WorkspaceReportData = { summary: {}, rows: [] };
 const emptyOrderDashboard: WorkspaceOrderDashboard = {};
 const emptyOperations: WorkspaceOperationDashboard = {};
 const emptyQuotations: WorkspaceQuotationDashboard = {};
+const emptyNotifications: WorkspaceNotifications = { items: [], unread: 0, alerts: [], alertTotal: 0 };
+
+function operationTask(row: OperationTaskRow): WorkspaceTask {
+  const code = row.operationForm?.booking?.code;
+  return { id: `op-${row.id}`, title: row.title, dueDate: row.dueDate, status: row.status, source: 'operation', project: code ? `Điều hành ${code}` : 'Điều hành tour', href: '/operations' };
+}
+
+// Lịch chăm sóc khách: PENDING/DONE/CANCELLED, quy về trạng thái công việc chung.
+function careTask(row: CareTaskRow): WorkspaceTask {
+  const who = row.customer?.fullName || 'khách hàng';
+  return { id: `care-${row.id}`, title: `${row.channel || 'Chăm sóc'}: ${who}`, dueDate: row.scheduledAt, status: row.status, source: 'care', project: 'Chăm sóc khách hàng', href: '/customer-care' };
+}
 
 async function responseMessage(response: Response) {
   try {
@@ -246,7 +270,9 @@ export async function getWorkspaceData(): Promise<WorkspaceData> {
   const canViewQuotations = hasPermission(user, 'quotation.view');
   const canViewReceipts = hasPermission(user, 'finance.receipt.view');
   const canViewPayments = hasPermission(user, 'finance.payment.view');
-  const [overview, finance, orderDashboard, orders, operations, quotations, receiptsData, paymentsData] = await Promise.all([
+  const canViewCustomers = hasPermission(user, 'customer.view');
+  const careOwner = user?.name ? encodeURIComponent(user.name) : '';
+  const [overview, finance, orderDashboard, orders, operations, quotations, receiptsData, paymentsData, notifications, operationTasks, careTasks, company] = await Promise.all([
     canViewReports ? apiGet<WorkspaceSummary>('/api/reports/overview', emptyOverview, 'Tong quan van hanh', errors, headers) : emptyOverview,
     canViewFinanceReports && canViewDebtReports ? apiGet<WorkspaceFinance>('/api/reports/finance?dateField=documentDate&financeView=customer-debt', emptyFinance, 'Bao cao tai chinh', errors, headers) : emptyFinance,
     canViewOrders ? apiGet<WorkspaceOrderDashboard>('/api/order-center/dashboard', emptyOrderDashboard, 'Tong hop don hang', errors, headers) : emptyOrderDashboard,
@@ -255,10 +281,17 @@ export async function getWorkspaceData(): Promise<WorkspaceData> {
     canViewQuotations ? apiGet<WorkspaceQuotationDashboard>('/api/quotations/dashboard', emptyQuotations, 'Bao gia', errors, headers) : emptyQuotations,
     canViewReceipts ? apiGet<{ rows?: WorkspaceReceipt[] }>('/api/finance/receipts?take=20', { rows: [] }, 'Phieu thu', errors, headers) : { rows: [] },
     canViewPayments ? apiGet<{ rows?: WorkspacePayment[] }>('/api/finance/payments?take=10', { rows: [] }, 'Phieu chi', errors, headers) : { rows: [] },
+    apiGet<WorkspaceNotifications>('/api/notifications', emptyNotifications, 'Thong bao', errors, headers),
+    canViewOperations ? apiGet<OperationTaskRow[]>('/api/operations/my-tasks', [], 'Cong viec dieu hanh', errors, headers) : [],
+    canViewCustomers && careOwner ? apiGet<CareTaskRow[]>(`/api/customers/care-tasks?owner=${careOwner}&take=100`, [], 'Lich cham soc khach', errors, headers) : [],
+    apiGet<WorkspaceCompany>('/api/public/company', {}, 'Thong tin doanh nghiep', errors, headers),
   ]);
 
   return {
     user,
+    notifications: { ...emptyNotifications, ...notifications },
+    tasks: [...operationTasks.map(operationTask), ...careTasks.map(careTask)],
+    company,
     overview,
     finance,
     orderDashboard,
