@@ -26,6 +26,13 @@ export class OperationsController {
     return this.operationsService.getDashboard(request?.user);
   }
 
+  @Get('my-tasks')
+  @RequirePermissions('operation.form.view')
+  @ApiOperation({ summary: 'Công việc điều hành giao cho người đang đăng nhập (bàn làm việc)' })
+  myTasks(@Req() request?: { user?: RequestUser }) {
+    return this.operationsService.listMyTasks(request?.user);
+  }
+
   @Get('modules')
   @RequirePermissions('operation.form.view')
   modules() {

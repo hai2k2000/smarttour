@@ -2889,3 +2889,17 @@ input[required]:focus, select[required]:focus, textarea[required]:focus { box-sh
 .navGroupHeader { min-height: 34px; padding: 7px 10px; }
 .navGroup a { min-height: 32px; padding: 6px 10px; }
 .navGroupItems { gap: 1px; padding: 2px 0 6px 10px; }
+
+/* Bàn làm việc: tab bấm được, thông báo chưa đọc, lịch hẹn hôm nay */
+.workspaceTabButtons { margin-bottom: 10px; }
+.workspaceTabButtons button { padding: 6px 12px; min-height: 0; border-radius: 999px; border: 1px solid var(--dn-border); background: var(--dn-surface); color: var(--dn-muted); font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: none; }
+.workspaceTabButtons button:hover { background: var(--dn-hover-bg); color: var(--dn-text); }
+.workspaceTabButtons button.active { background: var(--dn-primary); border-color: var(--dn-primary); color: #fff; }
+.workspaceNotificationList article.unread strong { color: var(--dn-text); font-weight: 700; }
+.workspaceNotificationList article:not(.unread) { opacity: .8; }
+.workspaceMarkRead { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.workspaceMarkRead .linkButton { background: none; border: 0; padding: 0; min-height: 0; box-shadow: none; color: var(--dn-primary-ink); font-weight: 600; cursor: pointer; }
+.workspaceMarkRead .linkButton:disabled { color: var(--dn-subtle); cursor: default; }
+.workspaceAppointmentList { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.workspaceAppointmentList li { display: grid; grid-template-columns: 48px 1fr; gap: 8px; font-size: 13px; }
+.workspaceAppointmentList time { color: var(--dn-subtle); font-variant-numeric: tabular-nums; }
