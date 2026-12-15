@@ -203,7 +203,7 @@ function numberValue(value: unknown) {
 }
 
 function money(value: unknown) {
-  return numberValue(value).toLocaleString('vi-VN');
+  return numberValue(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 }
 
 function integer(value: unknown) {

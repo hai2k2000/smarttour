@@ -618,7 +618,7 @@ function Metric({ label, value }: { label: string; value: string | number }) {
 }
 
 function money(value: number) {
-  return new Intl.NumberFormat('vi-VN').format(Number(value || 0));
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(Number(value || 0));
 }
 
 function validateCustomerForm(form: ReturnType<typeof createBlank>): CustomerFormErrors {

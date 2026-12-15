@@ -90,7 +90,7 @@ const num = (value: unknown) => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 };
-const money = (value: unknown) => num(value).toLocaleString('vi-VN');
+const money = (value: unknown) => num(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const pax = (group: Pick<HoldGroup, 'adultQty' | 'childQty' | 'infantQty'>) => group.adultQty + group.childQty + group.infantQty;
 const localInput = (value?: string | null) => {
   if (!value) return '';

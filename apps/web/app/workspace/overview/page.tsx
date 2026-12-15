@@ -64,9 +64,9 @@ export default async function WorkspaceOverviewPage() {
             {monthRows.map((row) => <ChartMonth key={row.label} row={row} max={maxChart(monthRows)} />)}
           </div>
           <div className="workspaceChartLegend">
-            <span><i style={{ background: '#1f2937' }} /> Doanh thu</span>
-            <span><i style={{ background: '#ff6b1a' }} /> Chi phí</span>
-            <span><i style={{ background: '#19a463' }} /> Lợi nhuận</span>
+            <span><i style={{ background: 'var(--dn-primary)' }} /> Doanh thu</span>
+            <span><i style={{ background: '#f79009' }} /> Chi phí</span>
+            <span><i style={{ background: '#12b76a' }} /> Lợi nhuận</span>
           </div>
         </article>
 
@@ -74,8 +74,8 @@ export default async function WorkspaceOverviewPage() {
           <div className="sectionHeader"><h2>Tỉ lệ hoàn thành đơn</h2><span>{completionPercent}% hoàn tất</span></div>
           <div className="workspaceDonut" style={donutStyle(completionPercent)}><span>{completionPercent}%</span></div>
           <div className="workspaceChartLegend">
-            <span><i style={{ background: '#2cc7c9' }} /> Hoàn tất</span>
-            <span><i style={{ background: '#a78bfa' }} /> Còn lại</span>
+            <span><i style={{ background: 'var(--dn-primary)' }} /> Hoàn tất</span>
+            <span><i style={{ background: 'var(--dn-divider)' }} /> Còn lại</span>
           </div>
         </article>
       </section>
@@ -181,9 +181,9 @@ function ChartMonth({ row, max }: { row: { label: string; revenue: number; cost:
   return (
     <div className="workspaceMiniChartGroup">
       <div>
-        <span className="workspaceMiniChartBar" style={{ height: barHeight(row.revenue, max), background: '#1f2937' }} />
-        <span className="workspaceMiniChartBar" style={{ height: barHeight(row.cost, max), background: '#ff6b1a' }} />
-        <span className="workspaceMiniChartBar" style={{ height: barHeight(Math.max(row.profit, 0), max), background: '#19a463' }} />
+        <span className="workspaceMiniChartBar" style={{ height: barHeight(row.revenue, max), background: 'var(--dn-primary)' }} />
+        <span className="workspaceMiniChartBar" style={{ height: barHeight(row.cost, max), background: '#f79009' }} />
+        <span className="workspaceMiniChartBar" style={{ height: barHeight(Math.max(row.profit, 0), max), background: '#12b76a' }} />
       </div>
       <small>{row.label}</small>
     </div>
@@ -279,19 +279,19 @@ function barWidth(value: unknown, max: number) {
 
 function donutStyle(percent: number): CSSProperties {
   const value = Math.max(0, Math.min(100, percent));
-  return { background: `conic-gradient(#2cc7c9 0 ${value}%, #a78bfa ${value}% 100%)` };
+  return { background: `conic-gradient(var(--dn-primary) 0 ${value}%, var(--dn-divider) ${value}% 100%)` };
 }
 
 function serviceDonut(rows: MetricRow[]): CSSProperties {
   const total = Math.max(1, rows.reduce((sum, row) => sum + numberValue(row.orderCount), 0));
   let cursor = 0;
-  const colors = ['#2cc7c9', '#60a5fa', '#a78bfa', '#fb923c', '#facc15', '#22c55e'];
+  const colors = ['var(--dn-primary)', '#5b8def', '#9e77ed', '#f79009', '#98a2b3', '#12b76a'];
   const stops = rows.slice(0, 6).map((row, index) => {
     const from = cursor;
     cursor += (numberValue(row.orderCount) / total) * 100;
     return `${colors[index]} ${from}% ${cursor}%`;
   });
-  return { background: `conic-gradient(${stops.length ? stops.join(', ') : '#dbeafe 0 100%'})` };
+  return { background: `conic-gradient(${stops.length ? stops.join(', ') : 'var(--dn-divider) 0 100%'})` };
 }
 
 function calendarDays(base: Date, orders: WorkspaceOrder[]) {
@@ -348,7 +348,7 @@ function shortMonth(value?: string | null) {
 }
 
 function money(value: unknown) {
-  return `${numberValue(value).toLocaleString('vi-VN')}đ`;
+  return `${numberValue(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 })}đ`;
 }
 
 function numberValue(value: unknown) {

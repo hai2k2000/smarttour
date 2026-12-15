@@ -34,7 +34,7 @@ type FitTourSaved = Partial<FitTourSummary> & {
 type SaveReason = 'autosave' | 'save' | 'confirm' | 'upload' | 'delete-attachment' | 'copy-budget' | 'copy-operation';
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL || '';
-const money = new Intl.NumberFormat('vi-VN');
+const money = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const workflowLabels: Record<string, string> = {
   DRAFT: 'Nháp',
   PRICING: 'Tính giá',

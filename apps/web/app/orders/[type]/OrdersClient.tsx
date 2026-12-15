@@ -299,7 +299,7 @@ function browserApiBase() {
   if (apiBase.includes('smarttour-api-1')) return `http://${window.location.hostname}:4000`;
   return apiBase;
 }
-function money(value: unknown) { return safeNumber(value).toLocaleString('vi-VN'); }
+function money(value: unknown) { return safeNumber(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 }); }
 function safeNumber(value: unknown) { const parsed = Number(value ?? 0); return Number.isFinite(parsed) ? parsed : 0; }
 function lineRevenue(i: Partial<OrderForm['salesItems'][number]>) { return safeNumber(i.quantity ?? 1) * safeNumber(i.serviceCount ?? 1) * safeNumber(i.unitPrice) * (1 + safeNumber(i.vat) / 100); }
 function lineCost(i: Partial<OrderForm['operationItems'][number]>) { return safeNumber(i.quantity ?? 1) * safeNumber(i.netPrice) * (1 + safeNumber(i.vat) / 100); }

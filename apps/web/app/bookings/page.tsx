@@ -50,7 +50,7 @@ type BookingsPageProps = {
 };
 
 const apiBase = serverApiBase();
-const moneyFormatter = new Intl.NumberFormat('vi-VN');
+const moneyFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
 const dateFormatter = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const bookingCodeMinLength = 2;
 const bookingCodeMaxLength = 64;

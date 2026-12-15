@@ -281,7 +281,7 @@ function commissionOrderSubtitle(row: Row) {
 }
 
 function money(value: number) {
-  return new Intl.NumberFormat('vi-VN').format(value || 0);
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value || 0);
 }
 
 function date(value?: string) {

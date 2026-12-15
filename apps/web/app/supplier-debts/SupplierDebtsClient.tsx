@@ -74,7 +74,7 @@ const columns = [
 ];
 const entryColumns = ['Ngày chứng từ', 'Nguồn', 'Loại bút toán', 'Chứng từ', 'Diễn giải', 'Phát sinh', 'Đã trả', 'Hạn trả'];
 
-const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN');
+const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const dateOnly = (value: string | null | undefined) => (value ? value.slice(0, 10).split('-').reverse().join('/') : '-');
 
 function DocumentCell({ entry }: { entry: LedgerEntry }) {

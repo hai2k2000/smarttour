@@ -15,7 +15,7 @@ const levelLabels: Record<string, string> = { SOS: 'SOS', LEVEL1: 'Mức 1', TOD
 
 const statusLabels: Record<string, string> = { WAITING: 'Chờ thu', REMINDED: 'Đã nhắc', PAID: 'Đã thu', CANCELLED: 'Đã huỷ' };
 
-const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN');
+const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 
 const dateOnly = (value: string) => value.slice(0, 10).split('-').reverse().join('/');
 

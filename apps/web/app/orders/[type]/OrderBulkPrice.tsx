@@ -9,7 +9,7 @@ type Mode = 'SET' | 'PERCENT' | 'AMOUNT';
 type Change = { id: string; systemCode: string; startDate: string | null; before: number | null; after: number | null };
 type Result = { dryRun: boolean; matched: number; changed: Change[]; skipped: string[] };
 
-const money = (value: number | null) => (value === null ? 'Liên hệ' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`);
+const money = (value: number | null) => (value === null ? 'Liên hệ' : `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(value)} đ`);
 const day = (value: string | null) => (value ? new Date(value).toLocaleDateString('vi-VN', { timeZone: 'UTC' }) : '');
 
 /** TourKit "chỉnh giá hàng loạt": change the public price of every departure of this FIT tour in a date range. */

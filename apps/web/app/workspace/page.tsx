@@ -34,11 +34,11 @@ export default async function WorkspacePage() {
         <div className="workspaceWorkRatio">
           <h2>Tỉ lệ công việc</h2>
           <div className="workspaceLegend">
-            <span><i style={{ background: '#22c7c7' }} /> Chưa bắt đầu ({data.operations.upcomingDepartures || 0})</span>
-            <span><i style={{ background: '#8b5cf6' }} /> Đang kiểm tra ({data.operations.waitingSupplierConfirmations || 0})</span>
-            <span><i style={{ background: '#60a5fa' }} /> Đang thực hiện ({data.operations.operatingTours || 0})</span>
-            <span><i style={{ background: '#fb7185' }} /> Hủy ({data.orderDashboard.cancelled || 0})</span>
-            <span><i style={{ background: '#f59e0b' }} /> Hoàn thành ({data.orderDashboard.completed || 0})</span>
+            <span><i style={{ background: '#98a2b3' }} /> Chưa bắt đầu ({data.operations.upcomingDepartures || 0})</span>
+            <span><i style={{ background: '#9e77ed' }} /> Đang kiểm tra ({data.operations.waitingSupplierConfirmations || 0})</span>
+            <span><i style={{ background: '#5b8def' }} /> Đang thực hiện ({data.operations.operatingTours || 0})</span>
+            <span><i style={{ background: 'var(--dn-danger)' }} /> Hủy ({data.orderDashboard.cancelled || 0})</span>
+            <span><i style={{ background: 'var(--dn-success)' }} /> Hoàn thành ({data.orderDashboard.completed || 0})</span>
           </div>
         </div>
       </header>
@@ -287,7 +287,7 @@ function shortDate(value?: string | null) {
 }
 
 function money(value: unknown) {
-  return `${numberValue(value).toLocaleString('vi-VN')}đ`;
+  return `${numberValue(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 })}đ`;
 }
 
 function numberValue(value: unknown) {

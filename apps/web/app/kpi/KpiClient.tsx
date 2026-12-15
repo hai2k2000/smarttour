@@ -32,7 +32,7 @@ const scopeLabels: Record<Scope, string> = { EMPLOYEE: 'Nhân viên', BRANCH: 'C
 const emptyForm: Form = { targetName: '', revenueTarget: '', orderTarget: '', revenueWeight: '70', note: '' };
 const unassignedNames = new Set(['Chưa gắn nhân viên', 'Chưa gắn chi nhánh']);
 
-const money = (value: number) => Number(value || 0).toLocaleString('vi-VN');
+const money = (value: number) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const currentPeriod = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;

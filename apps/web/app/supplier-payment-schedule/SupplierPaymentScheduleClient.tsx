@@ -65,7 +65,7 @@ const columns = [
 ];
 
 const dateOnly = (value: string | null | undefined) => (value ? value.slice(0, 10).split('-').reverse().join('/') : '-');
-const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN');
+const money = (value: unknown) => Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const localDate = (value: Date) => {
   const month = String(value.getMonth() + 1).padStart(2, '0');
   return `${value.getFullYear()}-${month}-${String(value.getDate()).padStart(2, '0')}`;

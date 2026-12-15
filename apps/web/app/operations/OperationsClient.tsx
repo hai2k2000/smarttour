@@ -1276,7 +1276,7 @@ function statusPillClass(value?: string) {
 
 
 function money(value: unknown) {
-  return new Intl.NumberFormat('vi-VN').format(numberValue(value));
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(numberValue(value));
 }
 
 function date(value?: string) {

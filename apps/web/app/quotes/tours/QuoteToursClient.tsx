@@ -180,7 +180,7 @@ function browserApiBase() {
 }
 
 function money(value: unknown) {
-  return safeNumber(value).toLocaleString('vi-VN');
+  return safeNumber(value).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 }
 
 function safeNumber(value: unknown, fallback = 0) {
