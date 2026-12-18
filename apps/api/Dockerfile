@@ -1,6 +1,8 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
+# Bộ khung Trợ lý AI (@hai2k2000/aiagent) đóng gói sẵn, vì repo gốc riêng tư.
+COPY vendor ./vendor
 COPY apps/api/package*.json apps/api/
 RUN npm ci
 

@@ -37,6 +37,8 @@ import {
   Warehouse,
   WalletCards,
   X,
+  LifeBuoy,
+  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -44,6 +46,7 @@ import { ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { clearAuthSession } from './authFetch';
 import { orderNavigation } from './orders/order-config';
 import { NotificationPanel, useNotifications } from './NotificationCenter';
+import AssistantDock from './ai-assistant/AssistantDock';
 
 const LOGOUT_REQUEST_TIMEOUT_MS = 3000;
 
@@ -278,6 +281,8 @@ const groups = [
       { label: 'Hồ sơ cá nhân', href: '/profile', icon: UserRoundCog },
       { label: 'Phân quyền', href: '/security', icon: ShieldCheck },
       { label: 'Cấu hình công ty', href: '/settings/company', icon: Building2 },
+      { label: 'Cài đặt Trợ lý AI', href: '/settings/ai', icon: Sparkles },
+      { label: 'Ticket hỗ trợ', href: '/support-tickets', icon: LifeBuoy },
       { label: 'Đăng nhập', href: '/login', icon: LogIn },
     ],
   },
@@ -702,6 +707,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
           </aside>
         </div>
       ) : null}
+      {pathname?.startsWith('/login') ? null : <AssistantDock />}
     </div>
   );
 }

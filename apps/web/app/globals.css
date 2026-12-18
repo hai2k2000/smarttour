@@ -2912,3 +2912,18 @@ input[required]:focus, select[required]:focus, textarea[required]:focus { box-sh
 .attendanceActions button { display: inline-flex; align-items: center; gap: 6px; }
 .attendanceMonth { display: inline-flex; align-items: center; gap: 8px; }
 @media (max-width: 900px) { .attendanceLayout { grid-template-columns: 1fr; } }
+
+/* Trợ lý AI (bộ khung @hai2k2000/aiagent) và thẻ nháp tạo tour */
+:root { --aia-accent: #2f7f86; --aia-accent-2: #1f5f8b; }
+.aiTourCard { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.aiTourGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.aiTourDetails summary { cursor: pointer; font-weight: 600; color: var(--dn-primary, #2f7f86); }
+.aiTourDays { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.aiTourDays p { margin: 2px 0 0; white-space: pre-line; color: #334155; }
+.aiTourTable { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+.aiTourTable th, .aiTourTable td { border-bottom: 1px solid #e2e8f0; padding: 4px; text-align: left; vertical-align: top; }
+.aiTourTable td:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.aiTourTotals { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 8px; border-radius: 8px; background: #f1f7f8; }
+.aiTourTotals strong { color: #0f172a; }
+/* Nút link của trợ lý: không ăn kiểu nút chung của app */
+.aia-chat button.aia-linkbtn, .aia-chat button.aia-linkbtn:hover { background: none; border: 0; box-shadow: none; color: var(--aia-accent); min-height: 0; padding: 0; width: auto; text-align: left; }

@@ -84,6 +84,7 @@
     "test:docker-compose-resources": "node scripts/test-docker-compose-resource-limits-contract.js",
     "test:docker-compose-privileges": "node scripts/test-docker-compose-privilege-hardening-contract.js",
     "test:docker-compose-privilege-regressions": "node scripts/test-docker-compose-privilege-hardening-regressions.js",
+    "test:ai-assistant": "node scripts/test-ai-assistant-contract.js",
     "test:luutru-public-endpoint": "node scripts/test-luutru-public-endpoint-contract.js"
   },
   "devDependencies": {
