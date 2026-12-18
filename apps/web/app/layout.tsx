@@ -1,3 +1,4 @@
+import '@hai2k2000/aiagent/styles.css';
 import './globals.css';
 import type { ReactNode } from 'react';
 import { Be_Vietnam_Pro } from 'next/font/google';

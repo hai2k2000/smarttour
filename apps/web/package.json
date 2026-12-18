@@ -9,17 +9,21 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@hai2k2000/aiagent": "file:../../vendor/hai2k2000-aiagent-0.4.0.tgz",
     "@hookform/resolvers": "^5.2.2",
     "@tanstack/react-table": "^8.21.3",
+    "lucide-react": "^0.468.0",
     "next": "^16.2.12",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "lucide-react": "^0.468.0",
     "react-hook-form": "^7.66.1",
     "zod": "^4.1.12"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
     "typescript": "^5.9.3"
