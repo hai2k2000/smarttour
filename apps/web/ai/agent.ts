@@ -10,10 +10,10 @@ import { tourTools } from './tour-tools';
 // Bảng của trợ lý nằm trong schema "aiagent" (migration 20261218150000_ai_assistant), tách khỏi bảng nghiệp vụ.
 
 /**
- * Bộ khung nạp exceljs/mammoth bằng tên lúc chạy nên Next không tự thấy. Tham chiếu tĩnh ở đây (không gọi)
- * để bản build standalone chép hai gói này vào node_modules.
+ * Bộ khung nạp mammoth (đọc Word) bằng tên lúc chạy nên Next không tự thấy. Tham chiếu tĩnh ở đây (không gọi)
+ * để bản build standalone chép gói vào node_modules. Excel bộ khung tự đọc, không cần thư viện.
  */
-export const fileReaderPackages = () => Promise.all([import('exceljs'), import('mammoth')]);
+export const fileReaderPackages = () => import('mammoth');
 
 const globalForAgent = globalThis as unknown as { smarttourAgentPool?: pg.Pool };
 

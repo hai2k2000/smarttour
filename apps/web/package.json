@@ -10,10 +10,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
-    "@hai2k2000/aiagent": "file:../../vendor/hai2k2000-aiagent-0.4.0.tgz",
+    "@hai2k2000/aiagent": "file:../../vendor/hai2k2000-aiagent-0.5.0.tgz",
     "@hookform/resolvers": "^5.2.2",
     "@tanstack/react-table": "^8.21.3",
-    "exceljs": "^4.4.0",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.13.1",
     "next": "^16.2.12",
