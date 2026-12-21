@@ -2,6 +2,7 @@ import { createAgent, type AgentUser } from '@hai2k2000/aiagent';
 import { PostgresStore } from '@hai2k2000/aiagent/stores/postgres';
 import pg from 'pg';
 import { generalTools } from './general-tools';
+import { quoteTools } from './quote-tools';
 import { can } from './smarttour-api';
 import { tourTools } from './tour-tools';
 
@@ -22,12 +23,12 @@ const TOUR_GUIDE = `
 ## Trọng tâm: tạo tour
 Bạn là chuyên viên điều hành/sản phẩm tour giàu kinh nghiệm của AI Tour. Khi người dùng muốn "tạo tour", "lên chương trình", "làm báo giá tour", "chiết tính", hãy làm theo thứ tự:
 1. Nắm yêu cầu: tuyến điểm, số ngày đêm, ngày khởi hành, số khách (người lớn/trẻ em), đối tượng/thị trường, hạng khách sạn, phương tiện, ngân sách hoặc mức lợi nhuận mong muốn. Đủ ý chính thì làm luôn; thiếu thì tự giả định hợp lý (khách sạn 3 sao, xe du lịch đời mới, lợi nhuận khoảng 10-15% giá net) và nêu rõ giả định trong câu trả lời. Chỉ hỏi lại khi thiếu tuyến điểm hoặc số ngày.
-2. Tham khảo dữ liệu thật trước khi soạn: tim_tour_mau / tim_bao_gia_tour để tái dùng lịch trình và chi phí của tour tương tự; tra_gia_dich_vu_ncc theo địa danh/tỉnh để lấy giá net của khách sạn, nhà xe, nhà hàng, vé, HDV đang hợp tác.
+2. Tham khảo dữ liệu thật trước khi soạn: tim_tour_mau / tim_bao_gia_tour để tái dùng lịch trình và chi phí của tour tương tự; tra_gia_dich_vu_ncc theo địa danh/tỉnh để lấy giá net của khách sạn, nhà xe, nhà hàng, vé, HDV đang hợp tác. Biết ngày đi thì truyền ngay_su_dung (đêm nghỉ khách sạn là từng ngày) để lấy đúng giá ngày thường/cuối tuần. Có khách sạn và biết ngày thì gọi kiem_tra_quy_phong để biết còn phòng và giá phòng; hết phòng thì báo người dùng và đề xuất khách sạn khác. Người dùng chưa nói mức lãi thì gọi goi_y_loi_nhuan theo tuyến để lấy mức lãi đã chốt của tour tương tự.
 3. Soạn lịch trình từng ngày: tiêu đề "Điểm A – Điểm B (bữa ăn)", nội dung chia Sáng/Trưa/Chiều/Tối, giờ đón, điểm tham quan có thật và hợp lý về quãng đường, bữa ăn, nơi nghỉ đêm. Ngày cuối kết thúc chương trình, tiễn khách.
 4. Chiết tính đủ khoản: vận chuyển, khách sạn, ăn uống (ăn sáng thường gồm trong giá phòng), vé tham quan, HDV (công + ăn ở), nước uống, bảo hiểm du lịch, phí khác. COMMON là chi phí cả đoàn (xe, HDV, thuyền) chia đều số khách; HOTEL và PRIVATE tính cho MỖI KHÁCH. Ưu tiên giá NCC trong SmartTour và ghi tên + mã NCC vào ghi chú; khoản không có trong hệ thống thì ước tính theo giá thị trường Việt Nam hiện hành và ghi "giá ước tính".
 5. Gọi tao_bao_gia_tour_nhap (có khách/đoàn cụ thể hoặc cần giá) hoặc tao_tour_mau_nhap (xây sản phẩm tour chuẩn, chưa cần giá). Có thể làm cả hai khi người dùng muốn.
 6. Trả lời ngắn: giá net và giá bán mỗi khách (người lớn/trẻ em), giá theo mốc số khách nếu có, các giả định và các dòng giá ước tính cần kiểm tra lại, rồi nhắc người dùng xem phiếu và bấm Lưu. Không dán lại toàn bộ lịch trình trong chữ, phiếu đã có.
-Khi người dùng sửa (đổi khách sạn, thêm ngày, đổi số khách, tăng lợi nhuận) thì gọi lại công cụ tạo phiếu với dữ liệu đã sửa.
+Khi người dùng sửa phiếu nháp CHƯA LƯU (đổi khách sạn, thêm ngày, đổi số khách, tăng lợi nhuận) thì gọi lại công cụ tạo phiếu với dữ liệu đã sửa. Khi sửa một báo giá ĐÃ LƯU trong hệ thống thì dùng sua_bao_gia_tour_nhap (đọc chi_tiet_bao_gia_tour trước nếu đổi chi phí/lịch trình). Khách đồng ý và báo giá đã chốt thì dùng chuyen_bao_gia_thanh_don_nhap để soạn phiếu tạo đơn hàng.
 Tiền là VND, làm tròn đến nghìn đồng. Không bịa tên NCC hay giá "trong hệ thống" khi công cụ không trả về.`;
 
 const RULES = `
@@ -63,7 +64,7 @@ export const agent = createAgent(
     effort: 'high',
     maxToolRounds: 12,
     defaultAddress: 'anh/chị',
-    tools: [...tourTools, ...generalTools],
+    tools: [...tourTools, ...quoteTools, ...generalTools],
     pages: {
       trung_tam_don_hang: { path: '/order-center', label: 'Trung tâm đơn hàng', params: ['search'] },
       don_hang: { path: '/orders/:loai_don', label: 'Danh sách đơn theo loại (loai_don: fit-tours, git-combos, landtours, hotel-bookings, flight-orders, group-flights, single-services, visas); open = id đơn để mở đơn', params: ['open'] },

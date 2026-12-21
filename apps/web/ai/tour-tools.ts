@@ -8,18 +8,18 @@ import { calculateDraftQuote, draftPaxTierPrices, type DraftCostItem, type Draft
 const MAX_DAYS = 60;
 const MAX_COST_ITEMS = 80;
 
-const text = (value: unknown, max = 2000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
-const num = (value: unknown) => {
+export const text = (value: unknown, max = 2000) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+export const num = (value: unknown) => {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
   return Number.isFinite(parsed) ? parsed : undefined;
 };
-const isoDate = (value: unknown) => {
+export const isoDate = (value: unknown) => {
   const raw = text(value, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
 };
 const code = (value: unknown, max = 50) => text(value, max).toUpperCase().replace(/\s+/g, '-');
 
-const itineraryDaySchema = {
+export const itineraryDaySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -30,7 +30,7 @@ const itineraryDaySchema = {
   required: ['ngay', 'tieu_de', 'noi_dung'],
 };
 
-const costItemSchema = {
+export const costItemSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -52,7 +52,7 @@ const costItemSchema = {
   required: ['loai', 'dien_giai', 'so_luong', 'so_luot', 'don_gia'],
 };
 
-function readItinerary(raw: unknown): DraftItinerary[] | string {
+export function readItinerary(raw: unknown): DraftItinerary[] | string {
   if (!Array.isArray(raw) || !raw.length) return 'Thiếu lịch trình từng ngày.';
   if (raw.length > MAX_DAYS) return `Lịch trình tối đa ${MAX_DAYS} ngày.`;
   const days = raw.map((entry, index) => {
@@ -65,7 +65,7 @@ function readItinerary(raw: unknown): DraftItinerary[] | string {
   return days.sort((a, b) => a.dayNo - b.dayNo);
 }
 
-function readCostItems(raw: unknown): DraftCostItem[] | string {
+export function readCostItems(raw: unknown): DraftCostItem[] | string {
   if (!Array.isArray(raw)) return [];
   if (raw.length > MAX_COST_ITEMS) return `Tối đa ${MAX_COST_ITEMS} dòng chi phí.`;
   const items: DraftCostItem[] = [];
@@ -92,6 +92,33 @@ function readCostItems(raw: unknown): DraftCostItem[] | string {
   }
   return items;
 }
+
+const WEEKDAY_NAMES = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+const addDaysIso = (date: string, days: number) => {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+};
+const dateKey = (value: unknown) => (typeof value === 'string' && value.length >= 10 ? value.slice(0, 10) : '');
+
+/**
+ * Giá/quỹ phòng có áp dụng cho ngày này không: trong khoảng startDate–endDate và đúng loại ngày.
+ * Cuối tuần = thứ bảy, chủ nhật (giống màn hình Quỹ phòng). Lễ/cao điểm chưa có lịch ngày lễ nên chỉ xét khoảng ngày.
+ */
+export function priceAppliesOn(row: { startDate?: unknown; endDate?: unknown; dayType?: unknown }, date: string) {
+  const start = dateKey(row.startDate);
+  const end = dateKey(row.endDate);
+  if (start && date < start) return false;
+  if (end && date > end) return false;
+  const weekend = [0, 6].includes(weekdayOf(date));
+  if (row.dayType === 'WEEKDAY') return !weekend;
+  if (row.dayType === 'WEEKEND') return weekend;
+  return true;
+}
+
+const DAY_TYPE_LABEL: Record<string, string> = { ALL_DAYS: 'Mọi ngày', WEEKDAY: 'Ngày thường', WEEKEND: 'Cuối tuần', HOLIDAY: 'Ngày lễ', PEAK: 'Cao điểm' };
+const plain = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
 const canViewQuotes = (user: AgentUser) => can(user, 'quote.view');
 const canViewTours = (user: AgentUser) => can(user, 'tour.view');
@@ -161,14 +188,19 @@ export const tourTools: AgentTool[] = [
     properties: {
       tu_khoa: { type: 'string', description: 'Tên/mã NCC hoặc địa danh trong tên, ví dụ "Hạ Long", "Mường Thanh".' },
       tinh: { type: 'string', description: 'Tỉnh/thành của NCC, ví dụ "Quảng Ninh".' },
+      ngay_su_dung: { type: 'string', description: 'YYYY-MM-DD: ngày dùng dịch vụ (ngày đi, hoặc đêm nghỉ khách sạn). Có ngày thì chỉ giữ giá đang hiệu lực ngày đó, đúng ngày thường/cuối tuần.' },
     },
     enabled: canViewSuppliers,
     run: async (input, ctx) => {
       const keyword = text(input.tu_khoa, 100);
       const province = text(input.tinh, 100);
       if (!keyword && !province) return failure('Cần từ khoá hoặc tỉnh/thành để tra NCC.');
+      const rawDate = text(input.ngay_su_dung, 10);
+      const useDate = isoDate(rawDate);
+      if (rawDate && !useDate) return failure('Ngày sử dụng cần dạng YYYY-MM-DD.');
       const result = await apiGet(ctx.user, '/suppliers', { search: keyword, province, status: 'ACTIVE', take: 25 });
       if (!result.ok) return result.error;
+      let hiddenByDate = 0;
       const suppliers = rowsOf(result.data).map((row) => {
         const category = row.category as { name?: string } | undefined;
         const services = Array.isArray(row.supplierServices) ? (row.supplierServices as Record<string, unknown>[]) : [];
@@ -177,15 +209,94 @@ export const tourTools: AgentTool[] = [
           loai: category?.name,
           dichVu: services
             .filter((service) => !service.deletedAt && (service.status ?? 'ACTIVE') === 'ACTIVE')
+            .filter((service) => {
+              if (!useDate || priceAppliesOn(service, useDate)) return true;
+              hiddenByDate += 1;
+              return false;
+            })
             .slice(0, 20)
             .map((service) => ({
-              ...pick(service, ['sku', 'serviceName', 'dayType', 'startDate', 'endDate', 'note']),
+              ...pick(service, ['sku', 'serviceName', 'startDate', 'endDate', 'note']),
+              loaiNgay: DAY_TYPE_LABEL[String(service.dayType ?? 'ALL_DAYS')] ?? service.dayType,
               giaNet: num(service.netPrice),
               giaBan: num(service.sellingPrice),
             })),
         };
       });
-      return { soLuong: suppliers.length, nhaCungCap: suppliers, luuY: suppliers.length ? undefined : 'Không có NCC khớp; nếu ước tính giá thì ghi rõ "giá ước tính" trong ghi chú dòng chi phí.' };
+      const notes = [
+        suppliers.length ? '' : 'Không có NCC khớp; nếu ước tính giá thì ghi rõ "giá ước tính" trong ghi chú dòng chi phí.',
+        useDate ? `Đã lọc giá hiệu lực ngày ${useDate} (${WEEKDAY_NAMES[weekdayOf(useDate)]}${[0, 6].includes(weekdayOf(useDate)) ? ', cuối tuần' : ', ngày thường'}); ẩn ${hiddenByDate} mức giá không áp dụng. Giá "Ngày lễ"/"Cao điểm" chỉ đúng khi ngày đó là lễ/cao điểm, hỏi lại người dùng nếu không chắc.` : '',
+      ].filter(Boolean);
+      return { soLuong: suppliers.length, nhaCungCap: suppliers, luuY: notes.length ? notes.join(' ') : undefined };
+    },
+  }),
+  defineTool({
+    name: 'kiem_tra_quy_phong',
+    description:
+      'Kiểm tra quỹ phòng khách sạn (allotment) còn trống cho các đêm nghỉ: số phòng còn lại, trạng thái bán (đang bán / ngừng bán / khoá COD), giá net và giá bán mỗi đêm. Dùng khi soạn tour có khách sạn để biết còn phòng và lấy giá phòng thật.',
+    properties: {
+      ngay_nhan_phong: { type: 'string', description: 'YYYY-MM-DD, đêm đầu tiên.' },
+      ngay_tra_phong: { type: 'string', description: 'YYYY-MM-DD, ngày trả phòng (đêm cuối là ngày trước đó). Bỏ trống = 1 đêm.' },
+      tu_khoa: { type: 'string', description: 'Tên/mã khách sạn hoặc loại phòng để lọc, ví dụ "Mường Thanh", "Deluxe".' },
+      so_phong_can: { type: 'integer', description: 'Số phòng cần, để đánh dấu dòng nào đủ phòng.' },
+    },
+    required: ['ngay_nhan_phong'],
+    enabled: canViewSuppliers,
+    run: async (input, ctx) => {
+      const checkIn = isoDate(input.ngay_nhan_phong);
+      if (!checkIn) return failure('Ngày nhận phòng cần dạng YYYY-MM-DD.');
+      const checkOut = isoDate(input.ngay_tra_phong) || addDaysIso(checkIn, 1);
+      if (checkOut <= checkIn) return failure('Ngày trả phòng phải sau ngày nhận phòng.');
+      const nights: string[] = [];
+      for (let day = checkIn; day < checkOut && nights.length < 31; day = addDaysIso(day, 1)) nights.push(day);
+      const lastNight = nights[nights.length - 1];
+      const result = await apiGet(ctx.user, '/suppliers/hotel-allotments/inventory', { startDate: checkIn, endDate: lastNight });
+      if (!result.ok) return result.error;
+      const keyword = plain(text(input.tu_khoa, 100));
+      const need = Math.max(0, Math.trunc(num(input.so_phong_can) ?? 0));
+      const rows = (Array.isArray(result.data) ? (result.data as Record<string, unknown>[]) : rowsOf(result.data))
+        .filter((row) => {
+          if (!keyword) return true;
+          const supplier = (row.supplier ?? {}) as Record<string, unknown>;
+          return plain(`${supplier.name ?? ''} ${supplier.supplierCode ?? ''} ${row.serviceName ?? ''} ${row.sku ?? ''}`).includes(keyword);
+        })
+        .map((row) => {
+          const supplier = (row.supplier ?? {}) as Record<string, unknown>;
+          const coveredNights = nights.filter((night) => priceAppliesOn(row, night));
+          const status = String(row.computedStatus ?? row.status ?? '');
+          const remaining = num(row.remainingQty) ?? 0;
+          const selling = status === 'ACTIVE' && remaining > 0;
+          return {
+            khachSan: supplier.name,
+            maNcc: supplier.supplierCode,
+            loaiPhong: row.serviceName,
+            sku: row.sku || undefined,
+            loaiNgay: DAY_TYPE_LABEL[String(row.dayType ?? 'ALL_DAYS')] ?? row.dayType,
+            tuNgay: dateKey(row.startDate) || undefined,
+            denNgay: dateKey(row.endDate) || undefined,
+            demApDung: coveredNights,
+            phongConLai: remaining,
+            tongQuy: num(row.allotmentQty),
+            trangThai: { ACTIVE: 'Đang bán', STOP_SELL: 'Ngừng bán / hết phòng', COD_LOCKED: 'Trong hạn cut-off, cần hỏi lại khách sạn', INACTIVE: 'Không hoạt động' }[status] ?? status,
+            hanCutoffNgay: num(row.cutoffDays),
+            giaNetMoiDem: num(row.netCostPerDay),
+            giaBanMoiDem: num(row.sellingPricePerDay),
+            duPhong: need ? selling && remaining >= need : undefined,
+            _order: selling ? 0 : 1,
+          };
+        })
+        .filter((row) => row.demApDung.length > 0)
+        .sort((a, b) => a._order - b._order || (b.phongConLai ?? 0) - (a.phongConLai ?? 0))
+        .slice(0, 30)
+        .map(({ _order, ...row }) => row);
+      return {
+        dem: nights,
+        soDong: rows.length,
+        quyPhong: rows,
+        luuY: rows.length
+          ? 'Một loại phòng có thể có nhiều dòng theo ngày thường/cuối tuần; kiểm tra "demApDung" phủ hết các đêm. Giá phòng là giá cả phòng mỗi đêm; khi đưa vào chiết tính HOTEL thì chia cho số khách mỗi phòng.'
+          : 'Không có quỹ phòng cho các đêm này. Có thể tra giá khách sạn bằng tra_gia_dich_vu_ncc rồi báo người dùng cần hỏi phòng trực tiếp.',
+      };
     },
   }),
   defineTool({

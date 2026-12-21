@@ -13,9 +13,9 @@ function browserApiBase() {
   return apiBase.replace(/\/$/, '');
 }
 
-async function postJson(path: string, body: unknown) {
+async function sendJson(method: 'POST' | 'PUT', path: string, body: unknown) {
   const response = await authFetch(`${browserApiBase()}/api${path}`, {
-    method: 'POST',
+    method,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }).catch(() => null);
@@ -27,6 +27,8 @@ async function postJson(path: string, body: unknown) {
   }
   return { ok: true as const, data: data ?? {} };
 }
+
+const postJson = (path: string, body: unknown) => sendJson('POST', path, body);
 
 const numberInput = (value: string) => {
   const parsed = Number(value.replace(/[^\d.-]/g, ''));
@@ -180,6 +182,143 @@ export const TourProgramDraftCard: CardRenderer = ({ card, update }) => {
       {card.error ? <div className="aia-error">{card.error}</div> : null}
       <div className="aia-row">
         <button type="button" className="aia-primary" disabled={card.status === 'sending'} onClick={() => void save()}>{card.status === 'sending' ? 'Đang lưu…' : 'Lưu tour mẫu'}</button>
+        <button type="button" className="aia-secondary" onClick={() => update({ status: 'dismissed' })}>Bỏ</button>
+      </div>
+    </div>
+  );
+};
+
+const STATUS_LABEL: Record<string, string> = { DRAFT: 'Nháp', PENDING: 'Chờ duyệt', APPROVED: 'Đã chốt', REJECTED: 'Từ chối' };
+
+/** Sửa báo giá đã lưu: so giá cũ/mới, người dùng bấm "Cập nhật báo giá" thì gửi PUT như màn hình Báo giá tour. */
+export const TourQuoteUpdateCard: CardRenderer = ({ card, update }) => {
+  const quote = (card.data.quote ?? {}) as DraftQuote;
+  const id = String(card.data.id ?? '');
+  const before = (card.data.before ?? {}) as { netPrice?: number; sellingPrice?: number; totalPax?: number; profit?: number };
+  if (!quote.costItems || !id) return <div className="aia-muted">Phiếu sửa báo giá không đọc được.</div>;
+  const totals = calculateDraftQuote(quote);
+  const tiers = draftPaxTierPrices(quote);
+  const openQuote = () => window.location.assign(`/quotes/tours?open=${encodeURIComponent(id)}`);
+
+  if (card.status === 'dismissed') return <div className="aia-muted">Đã bỏ phiếu sửa báo giá {quote.quoteCode}.</div>;
+  if (card.status === 'sent') {
+    return (
+      <div className="aiTourCard">
+        <div>✅ Đã cập nhật báo giá <strong>{quote.quoteCode}</strong>.</div>
+        <div className="aia-muted">Giá bán {formatVnd(Number(card.result?.sellingPrice ?? totals.sellingPrice))}/khách</div>
+        <button type="button" className="aia-linkbtn" onClick={openQuote}>Mở báo giá</button>
+      </div>
+    );
+  }
+
+  const set = (patch: Partial<DraftQuote>) => update({ data: { ...card.data, quote: { ...quote, ...patch } } });
+  const save = async () => {
+    update({ status: 'sending', error: undefined });
+    const { quoteCode: _code, ...payload } = draftQuotePayload(quote);
+    const result = await sendJson('PUT', `/quotes/tours/${encodeURIComponent(id)}`, payload);
+    if (result.ok) update({ status: 'sent', result: { id, sellingPrice: Number(result.data.sellingPrice ?? totals.sellingPrice) } });
+    else update({ status: 'draft', error: result.error });
+  };
+  const diff = totals.sellingPrice - (before.sellingPrice ?? 0);
+
+  return (
+    <div className="aia-form aiTourCard">
+      <div className="aia-card-title">Sửa báo giá {quote.quoteCode} <span className="aia-muted">({STATUS_LABEL[String(card.data.status)] ?? String(card.data.status ?? '')})</span></div>
+      {card.data.summary ? <div className="aia-muted">{String(card.data.summary)}</div> : null}
+      <label>Tên tour<input value={quote.tourName ?? ''} onChange={(e) => set({ tourName: e.target.value })} /></label>
+      <div className="aiTourGrid">
+        <label>Người lớn<input inputMode="numeric" value={quote.adultQty ?? 1} onChange={(e) => set({ adultQty: Math.max(1, numberInput(e.target.value)) })} /></label>
+        <label>Trẻ em<input inputMode="numeric" value={quote.childQty ?? 0} onChange={(e) => set({ childQty: Math.max(0, numberInput(e.target.value)) })} /></label>
+        <label>Lãi/khách<input inputMode="numeric" value={quote.profit ?? 0} onChange={(e) => set({ profit: Math.max(0, numberInput(e.target.value)) })} /></label>
+      </div>
+      <ItineraryList days={quote.itineraries} />
+      <details className="aiTourDetails">
+        <summary>Chiết tính {quote.costItems.length} khoản</summary>
+        <table className="aiTourTable">
+          <thead><tr><th>Khoản</th><th>Loại</th><th>SL×Lượt</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead>
+          <tbody>
+            {quote.costItems.map((item, index) => (
+              <tr key={index}>
+                <td>{item.description}{item.note ? <div className="aia-muted">{item.note}</div> : null}</td>
+                <td>{COST_LABEL[item.costType] ?? item.costType}</td>
+                <td>{item.quantity ?? 1}×{item.serviceCount ?? 1}</td>
+                <td>{formatVnd(item.unitPrice ?? 0)}{item.currency && item.currency !== 'VND' ? ` ${item.currency}` : ''}</td>
+                <td>{formatVnd(costItemAmount(item))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      <div className="aiTourTotals">
+        <span>Giá net/khách <strong>{formatVnd(before.netPrice ?? 0)} → {formatVnd(totals.netPrice)}</strong></span>
+        <span>Giá bán NL <strong>{formatVnd(before.sellingPrice ?? 0)} → {formatVnd(totals.sellingPrice)}</strong></span>
+        <span>Chênh <strong>{diff >= 0 ? '+' : ''}{formatVnd(diff)}</strong></span>
+        <span>Tỷ lệ lãi <strong>{totals.profitRate}%</strong></span>
+      </div>
+      {tiers.length ? <div className="aia-muted">Theo số khách: {tiers.map((tier) => `${tier.pax} khách ${formatVnd(tier.sellingPrice)}`).join(' · ')}</div> : null}
+      {card.data.status === 'APPROVED' ? <div className="aia-muted">Báo giá đã chốt với khách; sửa xong nhớ gửi lại khách.</div> : null}
+      {card.error ? <div className="aia-error">{card.error}</div> : null}
+      <div className="aia-row">
+        <button type="button" className="aia-primary" disabled={card.status === 'sending'} onClick={() => void save()}>{card.status === 'sending' ? 'Đang lưu…' : 'Cập nhật báo giá'}</button>
+        <button type="button" className="aia-secondary" onClick={() => update({ status: 'dismissed' })}>Bỏ</button>
+      </div>
+    </div>
+  );
+};
+
+const ORDER_TYPE_OPTIONS = [
+  { value: 'landtours', label: 'Đơn LandTour' },
+  { value: 'git-combos', label: 'Đơn GIT / Combo' },
+  { value: 'fit-tours', label: 'Đơn tour FIT' },
+];
+
+/** Tạo đơn từ báo giá đã chốt: cùng API với nút "Tạo đơn hàng" của màn hình Báo giá tour. */
+export const QuoteConvertCard: CardRenderer = ({ card, update }) => {
+  const data = card.data as { id?: string; quoteCode?: string; tourName?: string; departureDate?: string; sellingPrice?: number; orderType?: string; adultQty?: number; childQty?: number; infantQty?: number };
+  const id = String(data.id ?? '');
+  if (!id) return <div className="aia-muted">Phiếu tạo đơn không đọc được.</div>;
+  if (card.status === 'dismissed') return <div className="aia-muted">Đã bỏ phiếu tạo đơn từ báo giá {data.quoteCode}.</div>;
+  if (card.status === 'sent') {
+    const orderId = String(card.result?.orderId ?? '');
+    const route = String(card.result?.route ?? data.orderType ?? 'landtours');
+    return (
+      <div className="aiTourCard">
+        <div>✅ Đã tạo đơn <strong>{String(card.result?.systemCode ?? '')}</strong> từ báo giá {data.quoteCode}.</div>
+        {orderId ? <button type="button" className="aia-linkbtn" onClick={() => window.location.assign(`/orders/${route}?open=${encodeURIComponent(orderId)}`)}>Mở đơn để điều hành dịch vụ</button> : null}
+      </div>
+    );
+  }
+  const set = (patch: Partial<typeof data>) => update({ data: { ...card.data, ...patch } });
+  const save = async () => {
+    update({ status: 'sending', error: undefined });
+    const result = await postJson(`/quotes/tours/${encodeURIComponent(id)}/convert`, {
+      orderType: data.orderType ?? 'landtours',
+      adultQty: data.adultQty ?? 1,
+      childQty: data.childQty ?? 0,
+      infantQty: data.infantQty ?? 0,
+    });
+    if (!result.ok) return update({ status: 'draft', error: result.error });
+    const order = (result.data.convertedOrder ?? {}) as { id?: string; systemCode?: string };
+    update({ status: 'sent', result: { orderId: order.id ?? '', systemCode: order.systemCode ?? '', route: data.orderType ?? 'landtours' } });
+  };
+  return (
+    <div className="aia-form aiTourCard">
+      <div className="aia-card-title">Tạo đơn hàng từ báo giá {data.quoteCode}</div>
+      <div className="aia-muted">{data.tourName}{data.departureDate ? ` · đi ${data.departureDate}` : ''}{data.sellingPrice ? ` · giá bán ${formatVnd(data.sellingPrice)}/khách` : ''}</div>
+      <label>Loại đơn
+        <select value={data.orderType ?? 'landtours'} onChange={(e) => set({ orderType: e.target.value })}>
+          {ORDER_TYPE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      <div className="aiTourGrid">
+        <label>Người lớn chốt<input inputMode="numeric" value={data.adultQty ?? 1} onChange={(e) => set({ adultQty: Math.max(0, numberInput(e.target.value)) })} /></label>
+        <label>Trẻ em<input inputMode="numeric" value={data.childQty ?? 0} onChange={(e) => set({ childQty: Math.max(0, numberInput(e.target.value)) })} /></label>
+        <label>Em bé<input inputMode="numeric" value={data.infantQty ?? 0} onChange={(e) => set({ infantQty: Math.max(0, numberInput(e.target.value)) })} /></label>
+      </div>
+      <div className="aia-muted">Số khách khác báo giá thì giá bán được tính lại theo đúng công thức báo giá; báo giá gốc giữ nguyên.</div>
+      {card.error ? <div className="aia-error">{card.error}</div> : null}
+      <div className="aia-row">
+        <button type="button" className="aia-primary" disabled={card.status === 'sending'} onClick={() => void save()}>{card.status === 'sending' ? 'Đang tạo…' : 'Tạo đơn'}</button>
         <button type="button" className="aia-secondary" onClick={() => update({ status: 'dismissed' })}>Bỏ</button>
       </div>
     </div>

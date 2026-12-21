@@ -26,6 +26,8 @@ export type DraftQuote = {
   tourName?: string;
   route?: string;
   marketGroup?: string;
+  currency?: string;
+  exchangeRate?: number;
   departureDate?: string;
   returnDate?: string;
   customerName?: string;
@@ -90,8 +92,8 @@ export function draftQuotePayload(quote: DraftQuote) {
     tourName: quote.tourName?.trim() || undefined,
     route: quote.route?.trim() || undefined,
     marketGroup: quote.marketGroup?.trim() || undefined,
-    currency: 'VND',
-    exchangeRate: 1,
+    currency: quote.currency || 'VND',
+    exchangeRate: quote.exchangeRate ?? 1,
     departureDate: quote.departureDate || undefined,
     returnDate: quote.returnDate || undefined,
     customerName: quote.customerName?.trim() || undefined,
@@ -116,8 +118,8 @@ export function draftQuotePayload(quote: DraftQuote) {
       quantity: item.quantity ?? 1,
       serviceCount: item.serviceCount ?? 1,
       paxPerRoom: item.paxPerRoom ?? 1,
-      currency: 'VND',
-      exchangeRate: 1,
+      currency: item.currency || 'VND',
+      exchangeRate: item.exchangeRate ?? 1,
       unitPrice: item.unitPrice ?? 0,
       vat: item.vat ?? 0,
       note: item.note || undefined,
