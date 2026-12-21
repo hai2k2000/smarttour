@@ -12,6 +12,18 @@ for (const file of fs.readdirSync('apps/web/ai')) {
   const source = read(path.join('apps/web/ai', file));
   check(!/method:\s*['"](POST|PUT|PATCH|DELETE)['"]/i.test(source), `apps/web/ai/${file}: công cụ trợ lý không được gọi API ghi`);
 }
+// Mỗi thẻ nháp công cụ đẩy ra phải có giao diện; thẻ ghi gọi đúng API mà màn hình Báo giá tour dùng.
+const dock = read('apps/web/app/ai-assistant/AssistantDock.tsx');
+const cardsUi = read('apps/web/app/ai-assistant/TourDraftCards.tsx');
+for (const file of fs.readdirSync('apps/web/ai')) {
+  for (const match of read(path.join('apps/web/ai', file)).matchAll(/type:\s*'([a-z_]+)',\s*data:/g)) {
+    check(dock.includes(`${match[1]}:`), `thẻ ${match[1]} (apps/web/ai/${file}) chưa đăng ký trong AssistantDock cardRenderers`);
+  }
+}
+check(cardsUi.includes("sendJson('PUT', `/quotes/tours/${encodeURIComponent(id)}`"), 'thẻ sửa báo giá phải PUT /quotes/tours/:id');
+check(cardsUi.includes('/quotes/tours/${encodeURIComponent(id)}/convert'), 'thẻ tạo đơn phải gọi POST /quotes/tours/:id/convert');
+const quoteTools = read('apps/web/ai/quote-tools.ts');
+check(quoteTools.includes("can(user, 'quote.manage') && can(user, 'order.manage')"), 'tạo đơn từ báo giá cần quote.manage + order.manage như API');
 const api = read('apps/web/ai/smarttour-api.ts');
 check(api.includes("'Cookie'") || api.includes('Cookie:'), 'smarttour-api.ts phải gọi API bằng phiên của chính người dùng');
 

@@ -11,6 +11,8 @@ const isoDate = (value: unknown) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined;
 };
 
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
 const ORDER_TYPES = Object.keys(orderRouteByType);
 const ORDER_STATUSES = ['DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'SETTLED', 'CANCELLED'];
 
@@ -120,6 +122,88 @@ export const generalTools: AgentTool[] = [
         canhBao: result.data.alerts,
         thongBao: (result.data.items ?? []).slice(0, 15).map((item) => pick(item, ['title', 'body', 'message', 'link', 'readAt', 'createdAt'])),
       };
+    },
+  }),
+  defineTool({
+    name: 'soan_email_nhap',
+    description:
+      'Soạn EMAIL NHÁP gửi khách hàng, nhà cung cấp hoặc nội bộ (gửi báo giá, xác nhận dịch vụ, đặt phòng/xe với NCC, nhắc thanh toán, cảm ơn sau tour). Hiện thẻ để người dùng sửa, sao chép hoặc mở bằng ứng dụng email của họ; trợ lý không tự gửi. Địa chỉ email chỉ lấy từ dữ liệu SmartTour (khách hàng, NCC, báo giá) hoặc người dùng đưa, không tự bịa; không có thì để trống.',
+    properties: {
+      loai: { type: 'string', enum: ['khach_hang', 'nha_cung_cap', 'noi_bo'] },
+      gui_den: { type: 'array', items: { type: 'string' }, description: 'Email người nhận (tối đa 10).' },
+      cc: { type: 'array', items: { type: 'string' } },
+      tieu_de: { type: 'string' },
+      noi_dung: { type: 'string', description: 'Thư hoàn chỉnh bằng văn bản thường (không Markdown): chào, nội dung chính, đề nghị/hạn trả lời, ký tên người dùng và AI Tour. Xuống dòng bằng \\n.' },
+      lien_quan: { type: 'string', description: 'Mã báo giá/đơn/NCC liên quan, hiện trên thẻ để đối chiếu.' },
+    },
+    required: ['loai', 'tieu_de', 'noi_dung'],
+    run: (input, ctx) => {
+      const emails = (value: unknown) => (Array.isArray(value) ? value.map((item) => text(item, 254).toLowerCase()).filter(Boolean) : []);
+      const to = emails(input.gui_den);
+      const cc = emails(input.cc);
+      const bad = [...to, ...cc].filter((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+      if (bad.length) return failure(`Email không hợp lệ: ${bad.join(', ')}. Bỏ đi hoặc hỏi lại người dùng.`);
+      if (to.length + cc.length > 10) return failure('Tối đa 10 người nhận.');
+      const subject = text(input.tieu_de, 200);
+      const body = typeof input.noi_dung === 'string' ? input.noi_dung.trim().slice(0, 8000) : '';
+      if (subject.length < 3 || body.length < 10) return failure('Thiếu tiêu đề hoặc nội dung email.');
+      const kind = ['khach_hang', 'nha_cung_cap', 'noi_bo'].includes(String(input.loai)) ? String(input.loai) : 'khach_hang';
+      ctx.cards.push({ type: 'email_draft', data: { kind, to, cc, subject, body, related: text(input.lien_quan, 100) } });
+      return { ok: true, note: 'Đã hiện email nháp. Người dùng tự sửa rồi sao chép hoặc mở ứng dụng email để gửi; không nói là đã gửi.', thieuNguoiNhan: to.length ? undefined : true };
+    },
+  }),
+  defineTool({
+    name: 'ban_tin_hom_nay',
+    description:
+      'Bản tin đầu ngày của người dùng: đoàn khởi hành hôm nay và vài ngày tới, đơn sắp chạy mà khách còn nợ, báo giá chờ duyệt / đã chốt chưa tạo đơn / nháp sắp tới ngày đi, thông báo và cảnh báo chưa xử lý. Dùng khi người dùng chào buổi sáng, hỏi "hôm nay có gì", "việc cần làm", "bản tin".',
+    properties: { so_ngay_toi: { type: 'integer', description: 'Xem trước bao nhiêu ngày, mặc định 3, tối đa 14.' } },
+    run: async (input, ctx) => {
+      const days = Math.min(14, Math.max(1, Math.trunc(Number(input.so_ngay_toi) || 3)));
+      const until = addDays(ctx.today, days);
+      const user = ctx.user;
+      const [departures, debts, quotes, notes] = await Promise.all([
+        can(user, 'order.view') ? apiGet<{ summary?: unknown }>(user, '/order-center/departures', { startFrom: ctx.today, startTo: until, take: 40 }) : null,
+        can(user, 'order.view') ? apiGet(user, '/order-center', { startFrom: ctx.today, startTo: addDays(ctx.today, 7), hasDebt: 'true', take: 20, compact: 'true' }) : null,
+        can(user, 'quote.view') ? apiGet(user, '/quotes/tours', { take: 200 }) : null,
+        apiGet<{ items?: Record<string, unknown>[]; unread?: number; alerts?: unknown[]; alertTotal?: number }>(user, '/notifications'),
+      ]);
+      const brief: Record<string, unknown> = { homNay: ctx.today, xemDen: until };
+      if (departures) {
+        brief.doanKhoiHanh = departures.ok
+          ? rowsOf(departures.data).map((row) => ({
+              ...pick(row, ['systemCode', 'name', 'startDate', 'endDate', 'status', 'adultQty', 'childQty', 'customerName', 'operatorOwner']),
+              link: row.id && orderRouteByType[String(row.type)] ? `/orders/${orderRouteByType[String(row.type)]}?open=${encodeURIComponent(String(row.id))}` : undefined,
+            }))
+          : departures.error.content;
+      }
+      if (debts) {
+        brief.donSapChayConNo = debts.ok
+          ? rowsOf(debts.data).map((row) => ({
+              ...pick(row, ['systemCode', 'name', 'customerName', 'startDate', 'remainingRevenue']),
+              link: row.id && orderRouteByType[String(row.type)] ? `/orders/${orderRouteByType[String(row.type)]}?open=${encodeURIComponent(String(row.id))}` : undefined,
+            }))
+          : debts.error.content;
+      }
+      if (quotes) {
+        if (quotes.ok) {
+          const rows = rowsOf(quotes.data);
+          const brief2 = (row: Record<string, unknown>) => ({ ...pick(row, ['quoteCode', 'tourName', 'customerName', 'departureDate', 'sellingPrice']), link: `/quotes/tours?open=${encodeURIComponent(String(row.id))}` });
+          const soon = addDays(ctx.today, 14);
+          brief.baoGiaChoDuyet = rows.filter((row) => row.status === 'PENDING').slice(0, 10).map(brief2);
+          brief.baoGiaDaChotChuaTaoDon = rows.filter((row) => row.status === 'APPROVED').slice(0, 10).map(brief2);
+          brief.baoGiaNhapSapToiNgayDi = rows
+            .filter((row) => row.status === 'DRAFT' && typeof row.departureDate === 'string' && row.departureDate.slice(0, 10) >= ctx.today && row.departureDate.slice(0, 10) <= soon)
+            .slice(0, 10)
+            .map(brief2);
+        } else brief.baoGia = quotes.error.content;
+      }
+      if (notes.ok) {
+        brief.thongBaoChuaDoc = notes.data.unread;
+        brief.canhBao = (notes.data.alerts ?? []).slice(0, 10);
+        brief.thongBaoMoi = (notes.data.items ?? []).filter((item) => !item.readAt).slice(0, 8).map((item) => pick(item, ['title', 'body', 'message', 'link', 'createdAt']));
+      }
+      brief.cachTraLoi = 'Viết bản tin ngắn theo thứ tự việc gấp: đoàn đi hôm nay/ngày mai, khách còn nợ sắp đi, báo giá cần duyệt hoặc cần tạo đơn, cảnh báo. Mỗi mục một dòng, có đường dẫn mở. Mục trống thì bỏ qua.';
+      return brief;
     },
   }),
 ];

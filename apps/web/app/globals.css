@@ -2923,6 +2923,11 @@ input[required]:focus, select[required]:focus, textarea[required]:focus { box-sh
 .aiTourTable { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
 .aiTourTable th, .aiTourTable td { border-bottom: 1px solid #e2e8f0; padding: 4px; text-align: left; vertical-align: top; }
 .aiTourTable td:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.aiTourScroll { overflow-x: auto; }
+.aiTourCompare td:nth-child(n+2), .aiTourCompare th:nth-child(n+2) { text-align: right; white-space: normal; min-width: 92px; }
+.aiTourCompare td:first-child { white-space: nowrap; padding-right: 8px; }
+.aiTourCard .aia-row { flex-wrap: wrap; }
+.aiTourCard .aia-row button { white-space: nowrap; }
 .aiTourTotals { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 8px; border-radius: 8px; background: #f1f7f8; }
 .aiTourTotals strong { color: #0f172a; }
 /* Nút link của trợ lý: không ăn kiểu nút chung của app */
