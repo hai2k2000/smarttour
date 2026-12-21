@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
-    "@hai2k2000/aiagent": "file:../../vendor/hai2k2000-aiagent-0.5.0.tgz",
+    "@hai2k2000/aiagent": "file:../../vendor/hai2k2000-aiagent-0.5.1.tgz",
     "@hookform/resolvers": "^5.2.2",
     "@tanstack/react-table": "^8.21.3",
     "lucide-react": "^0.468.0",
