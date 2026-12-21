@@ -1,6 +1,6 @@
 import { defineTool, failure, type AgentTool } from '@hai2k2000/aiagent';
 import { apiGet, can, rowsOf } from './smarttour-api';
-import { calculateDraftQuote, draftPaxTierPrices, type DraftCostItem, type DraftQuote, type QuoteCostType } from './tour-quote-math';
+import { calculateDraftQuote, costItemAmount, draftPaxTierPrices, type DraftCostItem, type DraftQuote, type QuoteCostType } from './tour-quote-math';
 import { costItemSchema, isoDate, itineraryDaySchema, num, readCostItems, readItinerary, text } from './tour-tools';
 
 // Làm tiếp với báo giá ĐÃ LƯU: sửa báo giá, gợi ý lợi nhuận từ lịch sử, chuyển báo giá đã chốt thành đơn.
@@ -85,6 +85,91 @@ async function loadQuote(user: Parameters<typeof apiGet>[0], id: string) {
 }
 
 export const quoteTools: AgentTool[] = [
+  defineTool({
+    name: 'so_sanh_phuong_an_tour',
+    description:
+      'So sánh 2–4 phương án cho cùng một tour (ví dụ khách sạn 3 sao / 4 sao, xe 29 / 45 chỗ, có / không du thuyền ngủ đêm). Tính giá net, giá bán mỗi khách theo đúng công thức báo giá và hiện bảng so sánh trong khung chat. Dùng khi người dùng phân vân hoặc muốn đưa khách nhiều lựa chọn; người dùng chọn xong thì gọi tao_bao_gia_tour_nhap với phương án đã chọn.',
+    properties: {
+      ten_tour: { type: 'string' },
+      nguoi_lon: { type: 'integer', description: 'Số người lớn để chia chi phí chung.' },
+      tre_em: { type: 'integer' },
+      em_be: { type: 'integer' },
+      moc_so_khach: { type: 'array', items: { type: 'integer' }, description: 'Các mốc số khách, tối đa 6.' },
+      loi_nhuan_moi_khach: { type: 'number', description: 'Lãi mỗi khách mặc định cho mọi phương án (VND).' },
+      phuong_an: {
+        type: 'array',
+        description: '2 đến 4 phương án, mỗi phương án ghi ĐỦ các dòng chi phí của nó (không chỉ phần khác nhau).',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            ten: { type: 'string', description: 'Tên ngắn, ví dụ "KS 4 sao + du thuyền ngày".' },
+            diem_khac: { type: 'string', description: 'Một câu nói điểm khác so với phương án khác.' },
+            loi_nhuan_moi_khach: { type: 'number', description: 'Lãi riêng của phương án, bỏ trống = dùng mức chung.' },
+            chi_phi: { type: 'array', items: costItemSchema },
+          },
+          required: ['ten', 'chi_phi'],
+        },
+      },
+    },
+    required: ['ten_tour', 'nguoi_lon', 'phuong_an'],
+    enabled: (user) => can(user, 'quote.view') || can(user, 'quote.manage'),
+    run: (input, ctx) => {
+      const options = Array.isArray(input.phuong_an) ? (input.phuong_an as Record<string, unknown>[]) : [];
+      if (options.length < 2 || options.length > 4) return failure('Cần từ 2 đến 4 phương án để so sánh.');
+      const adultQty = Math.max(1, Math.trunc(num(input.nguoi_lon) ?? 1));
+      const childQty = Math.max(0, Math.trunc(num(input.tre_em) ?? 0));
+      const infantQty = Math.max(0, Math.trunc(num(input.em_be) ?? 0));
+      const tiers = Array.isArray(input.moc_so_khach)
+        ? [...new Set(input.moc_so_khach.map((value) => Math.trunc(num(value) ?? 0)).filter((value) => value > 0))].sort((a, b) => a - b).slice(0, 6)
+        : [];
+      const defaultProfit = Math.max(0, Math.round(num(input.loi_nhuan_moi_khach) ?? 0));
+      const rows = [];
+      for (const option of options) {
+        const name = text(option.ten, 120);
+        if (!name) return failure('Mỗi phương án cần tên.');
+        const items = readCostItems(option.chi_phi);
+        if (typeof items === 'string') return failure(`${name}: ${items}`);
+        if (!items.length) return failure(`${name}: chưa có dòng chi phí.`);
+        const profit = option.loi_nhuan_moi_khach === undefined ? defaultProfit : Math.max(0, Math.round(num(option.loi_nhuan_moi_khach) ?? 0));
+        const quote: DraftQuote = { quoteCode: '', tourCode: '', adultQty, childQty, infantQty, paxTiers: tiers, profit, costItems: items, itineraries: [] };
+        const totals = calculateDraftQuote(quote);
+        const byGroup = new Map<string, number>();
+        for (const item of items) {
+          const group = item.serviceType || 'Khác';
+          const perPax = item.costType === 'COMMON' ? costItemAmount(item) / totals.totalPax : costItemAmount(item);
+          byGroup.set(group, (byGroup.get(group) ?? 0) + perPax);
+        }
+        rows.push({
+          name,
+          difference: text(option.diem_khac, 300),
+          profit,
+          netPrice: totals.netPrice,
+          sellingPrice: totals.sellingPrice,
+          childSellingPrice: totals.childSellingPrice,
+          profitRate: totals.profitRate,
+          commonCostTotal: totals.commonCostTotal,
+          groups: [...byGroup.entries()].map(([group, amount]) => ({ group, perPax: Math.round(amount) })),
+          tierPrices: draftPaxTierPrices(quote),
+          estimatedLines: items.filter((item) => /ước tính|uoc tinh/i.test(item.note ?? '')).length,
+        });
+      }
+      const cheapest = Math.min(...rows.map((row) => row.sellingPrice));
+      ctx.cards.push({ type: 'tour_options_compare', data: { tourName: text(input.ten_tour, 250), pax: { adultQty, childQty, infantQty }, options: rows } });
+      return {
+        ok: true,
+        note: 'Đã hiện bảng so sánh. Hỏi người dùng chọn phương án nào rồi lập báo giá bằng tao_bao_gia_tour_nhap với đúng các dòng chi phí của phương án đó.',
+        phuongAn: rows.map((row) => ({
+          ten: row.name,
+          giaNet: row.netPrice,
+          giaBanNguoiLon: row.sellingPrice,
+          chenhSoVoiReNhat: row.sellingPrice - cheapest,
+          tyLeLai: row.profitRate,
+          soDongGiaUocTinh: row.estimatedLines || undefined,
+        })),
+      };
+    },
+  }),
   defineTool({
     name: 'sua_bao_gia_tour_nhap',
     description:

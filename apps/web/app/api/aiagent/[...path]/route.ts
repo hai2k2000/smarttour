@@ -38,7 +38,8 @@ export const { GET, POST, PUT, PATCH, DELETE } = createAgentHandler({
   getUser,
   isAdmin,
   suggestions: (user) => [
-    ...(can(user, 'quote.manage') ? ['Lên báo giá tour Hà Nội – Hạ Long – Ninh Bình 3N2Đ cho đoàn 25 khách', 'Tạo tour Đà Nẵng – Hội An 4N3Đ, khách sạn 4 sao'] : []),
+    'Bản tin hôm nay của tôi',
+    ...(can(user, 'quote.manage') ? ['Lên báo giá tour Hà Nội – Hạ Long – Ninh Bình 3N2Đ cho đoàn 25 khách', 'So sánh tour Đà Nẵng – Hội An 4N3Đ khách sạn 3 sao và 4 sao'] : []),
     ...(can(user, 'tour.manage') ? ['Xây tour mẫu Sapa – Fansipan 3 ngày 2 đêm'] : []),
     ...(can(user, 'order.view') ? ['Tuần này có những đoàn nào khởi hành?', 'Đơn nào khách còn nợ?'] : []),
     'Có thông báo gì cần tôi xử lý?',

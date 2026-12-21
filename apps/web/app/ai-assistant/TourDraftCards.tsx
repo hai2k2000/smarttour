@@ -324,3 +324,70 @@ export const QuoteConvertCard: CardRenderer = ({ card, update }) => {
     </div>
   );
 };
+
+type CompareOption = {
+  name: string;
+  difference?: string;
+  netPrice: number;
+  sellingPrice: number;
+  childSellingPrice: number;
+  profit: number;
+  profitRate: number;
+  groups: { group: string; perPax: number }[];
+  tierPrices: { pax: number; sellingPrice: number }[];
+  estimatedLines?: number;
+};
+
+/** Bảng so sánh phương án: chỉ để xem, chọn xong trợ lý mới lập phiếu báo giá. */
+export const TourOptionsCompareCard: CardRenderer = ({ card }) => {
+  const options = (card.data.options ?? []) as CompareOption[];
+  const pax = (card.data.pax ?? {}) as { adultQty?: number; childQty?: number };
+  if (!options.length) return <div className="aia-muted">Bảng so sánh không đọc được.</div>;
+  const cheapest = Math.min(...options.map((option) => option.sellingPrice));
+  const groups = [...new Set(options.flatMap((option) => option.groups.map((group) => group.group)))];
+  const tiers = [...new Set(options.flatMap((option) => option.tierPrices.map((tier) => tier.pax)))].sort((a, b) => a - b);
+  return (
+    <div className="aiTourCard">
+      <div className="aia-card-title">So sánh phương án: {String(card.data.tourName ?? '')}</div>
+      <div className="aia-muted">Tính cho {pax.adultQty ?? 1} người lớn{pax.childQty ? `, ${pax.childQty} trẻ em` : ''}; giá mỗi khách.</div>
+      <div className="aiTourScroll">
+        <table className="aiTourTable aiTourCompare">
+          <thead>
+            <tr><th></th>{options.map((option) => <th key={option.name}>{option.name}</th>)}</tr>
+          </thead>
+          <tbody>
+            {options.some((option) => option.difference) ? (
+              <tr><td>Khác biệt</td>{options.map((option) => <td key={option.name} className="aia-muted">{option.difference}</td>)}</tr>
+            ) : null}
+            {groups.map((group) => (
+              <tr key={group}>
+                <td>{group}</td>
+                {options.map((option) => <td key={option.name}>{formatVnd(option.groups.find((entry) => entry.group === group)?.perPax ?? 0)}</td>)}
+              </tr>
+            ))}
+            <tr><td><strong>Giá net</strong></td>{options.map((option) => <td key={option.name}><strong>{formatVnd(option.netPrice)}</strong></td>)}</tr>
+            <tr><td>Lãi/khách</td>{options.map((option) => <td key={option.name}>{formatVnd(option.profit)} ({option.profitRate}%)</td>)}</tr>
+            <tr>
+              <td><strong>Giá bán NL</strong></td>
+              {options.map((option) => (
+                <td key={option.name}>
+                  <strong>{formatVnd(option.sellingPrice)}</strong>
+                  {option.sellingPrice > cheapest ? <div className="aia-muted">+{formatVnd(option.sellingPrice - cheapest)}</div> : <div className="aia-muted">rẻ nhất</div>}
+                </td>
+              ))}
+            </tr>
+            <tr><td>Trẻ em</td>{options.map((option) => <td key={option.name}>{formatVnd(option.childSellingPrice)}</td>)}</tr>
+            {tiers.map((tierPax) => (
+              <tr key={tierPax}>
+                <td>{tierPax} khách</td>
+                {options.map((option) => <td key={option.name}>{formatVnd(option.tierPrices.find((tier) => tier.pax === tierPax)?.sellingPrice ?? 0)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {options.some((option) => option.estimatedLines) ? <div className="aia-muted">Có dòng giá ước tính, cần kiểm tra lại trước khi gửi khách.</div> : null}
+      <div className="aia-muted">Chọn phương án nào thì nhắn trợ lý để lập phiếu báo giá.</div>
+    </div>
+  );
+};

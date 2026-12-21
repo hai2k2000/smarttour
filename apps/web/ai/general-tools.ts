@@ -11,6 +11,8 @@ const isoDate = (value: unknown) => {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined;
 };
 
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
 const ORDER_TYPES = Object.keys(orderRouteByType);
 const ORDER_STATUSES = ['DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'SETTLED', 'CANCELLED'];
 
@@ -120,6 +122,60 @@ export const generalTools: AgentTool[] = [
         canhBao: result.data.alerts,
         thongBao: (result.data.items ?? []).slice(0, 15).map((item) => pick(item, ['title', 'body', 'message', 'link', 'readAt', 'createdAt'])),
       };
+    },
+  }),
+  defineTool({
+    name: 'ban_tin_hom_nay',
+    description:
+      'Bản tin đầu ngày của người dùng: đoàn khởi hành hôm nay và vài ngày tới, đơn sắp chạy mà khách còn nợ, báo giá chờ duyệt / đã chốt chưa tạo đơn / nháp sắp tới ngày đi, thông báo và cảnh báo chưa xử lý. Dùng khi người dùng chào buổi sáng, hỏi "hôm nay có gì", "việc cần làm", "bản tin".',
+    properties: { so_ngay_toi: { type: 'integer', description: 'Xem trước bao nhiêu ngày, mặc định 3, tối đa 14.' } },
+    run: async (input, ctx) => {
+      const days = Math.min(14, Math.max(1, Math.trunc(Number(input.so_ngay_toi) || 3)));
+      const until = addDays(ctx.today, days);
+      const user = ctx.user;
+      const [departures, debts, quotes, notes] = await Promise.all([
+        can(user, 'order.view') ? apiGet<{ summary?: unknown }>(user, '/order-center/departures', { startFrom: ctx.today, startTo: until, take: 40 }) : null,
+        can(user, 'order.view') ? apiGet(user, '/order-center', { startFrom: ctx.today, startTo: addDays(ctx.today, 7), hasDebt: 'true', take: 20, compact: 'true' }) : null,
+        can(user, 'quote.view') ? apiGet(user, '/quotes/tours', { take: 200 }) : null,
+        apiGet<{ items?: Record<string, unknown>[]; unread?: number; alerts?: unknown[]; alertTotal?: number }>(user, '/notifications'),
+      ]);
+      const brief: Record<string, unknown> = { homNay: ctx.today, xemDen: until };
+      if (departures) {
+        brief.doanKhoiHanh = departures.ok
+          ? rowsOf(departures.data).map((row) => ({
+              ...pick(row, ['systemCode', 'name', 'startDate', 'endDate', 'status', 'adultQty', 'childQty', 'customerName', 'operatorOwner']),
+              link: row.id && orderRouteByType[String(row.type)] ? `/orders/${orderRouteByType[String(row.type)]}?open=${encodeURIComponent(String(row.id))}` : undefined,
+            }))
+          : departures.error.content;
+      }
+      if (debts) {
+        brief.donSapChayConNo = debts.ok
+          ? rowsOf(debts.data).map((row) => ({
+              ...pick(row, ['systemCode', 'name', 'customerName', 'startDate', 'remainingRevenue']),
+              link: row.id && orderRouteByType[String(row.type)] ? `/orders/${orderRouteByType[String(row.type)]}?open=${encodeURIComponent(String(row.id))}` : undefined,
+            }))
+          : debts.error.content;
+      }
+      if (quotes) {
+        if (quotes.ok) {
+          const rows = rowsOf(quotes.data);
+          const brief2 = (row: Record<string, unknown>) => ({ ...pick(row, ['quoteCode', 'tourName', 'customerName', 'departureDate', 'sellingPrice']), link: `/quotes/tours?open=${encodeURIComponent(String(row.id))}` });
+          const soon = addDays(ctx.today, 14);
+          brief.baoGiaChoDuyet = rows.filter((row) => row.status === 'PENDING').slice(0, 10).map(brief2);
+          brief.baoGiaDaChotChuaTaoDon = rows.filter((row) => row.status === 'APPROVED').slice(0, 10).map(brief2);
+          brief.baoGiaNhapSapToiNgayDi = rows
+            .filter((row) => row.status === 'DRAFT' && typeof row.departureDate === 'string' && row.departureDate.slice(0, 10) >= ctx.today && row.departureDate.slice(0, 10) <= soon)
+            .slice(0, 10)
+            .map(brief2);
+        } else brief.baoGia = quotes.error.content;
+      }
+      if (notes.ok) {
+        brief.thongBaoChuaDoc = notes.data.unread;
+        brief.canhBao = (notes.data.alerts ?? []).slice(0, 10);
+        brief.thongBaoMoi = (notes.data.items ?? []).filter((item) => !item.readAt).slice(0, 8).map((item) => pick(item, ['title', 'body', 'message', 'link', 'createdAt']));
+      }
+      brief.cachTraLoi = 'Viết bản tin ngắn theo thứ tự việc gấp: đoàn đi hôm nay/ngày mai, khách còn nợ sắp đi, báo giá cần duyệt hoặc cần tạo đơn, cảnh báo. Mỗi mục một dòng, có đường dẫn mở. Mục trống thì bỏ qua.';
+      return brief;
     },
   }),
 ];

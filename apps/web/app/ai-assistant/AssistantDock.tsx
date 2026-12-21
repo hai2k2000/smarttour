@@ -3,13 +3,14 @@
 import { AgentPanel } from '@hai2k2000/aiagent/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { QuoteConvertCard, TourProgramDraftCard, TourQuoteDraftCard, TourQuoteUpdateCard } from './TourDraftCards';
+import { QuoteConvertCard, TourOptionsCompareCard, TourProgramDraftCard, TourQuoteDraftCard, TourQuoteUpdateCard } from './TourDraftCards';
 
 const cardRenderers = {
   tour_quote_draft: TourQuoteDraftCard,
   tour_program_draft: TourProgramDraftCard,
   tour_quote_update: TourQuoteUpdateCard,
   quote_convert_draft: QuoteConvertCard,
+  tour_options_compare: TourOptionsCompareCard,
 };
 
 /** Thanh Trợ lý AI bên phải, chỉ hiện khi đã đăng nhập. */
