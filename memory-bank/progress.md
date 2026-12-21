@@ -3479,3 +3479,4 @@
 - 2026-12-18 Trợ lý AI tạo tour: chat panel, tour quote / tour program draft cards from real supplier prices, read-only order/departure/customer/supplier/notification tools, AI settings and support tickets. Contract `scripts/test-ai-assistant-contract.js`.
 - 2026-12-21 Trợ lý AI đợt 1: giá NCC theo ngày đi + quỹ phòng, sửa báo giá đã lưu, gợi ý lợi nhuận từ báo giá đã chốt, tạo đơn từ báo giá đã chốt (đều qua thẻ người dùng bấm).
 - 2026-12-21 Trợ lý AI đợt 2: so sánh 2–4 phương án tour (bảng so sánh), bản tin đầu ngày.
+- 2026-12-21 Trợ lý AI đợt 3: email nháp gửi khách/NCC (người dùng tự gửi), đọc tệp Excel/Word/PDF của đối tác khi Admin bật.

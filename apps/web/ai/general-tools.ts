@@ -125,6 +125,34 @@ export const generalTools: AgentTool[] = [
     },
   }),
   defineTool({
+    name: 'soan_email_nhap',
+    description:
+      'Soạn EMAIL NHÁP gửi khách hàng, nhà cung cấp hoặc nội bộ (gửi báo giá, xác nhận dịch vụ, đặt phòng/xe với NCC, nhắc thanh toán, cảm ơn sau tour). Hiện thẻ để người dùng sửa, sao chép hoặc mở bằng ứng dụng email của họ; trợ lý không tự gửi. Địa chỉ email chỉ lấy từ dữ liệu SmartTour (khách hàng, NCC, báo giá) hoặc người dùng đưa, không tự bịa; không có thì để trống.',
+    properties: {
+      loai: { type: 'string', enum: ['khach_hang', 'nha_cung_cap', 'noi_bo'] },
+      gui_den: { type: 'array', items: { type: 'string' }, description: 'Email người nhận (tối đa 10).' },
+      cc: { type: 'array', items: { type: 'string' } },
+      tieu_de: { type: 'string' },
+      noi_dung: { type: 'string', description: 'Thư hoàn chỉnh bằng văn bản thường (không Markdown): chào, nội dung chính, đề nghị/hạn trả lời, ký tên người dùng và AI Tour. Xuống dòng bằng \\n.' },
+      lien_quan: { type: 'string', description: 'Mã báo giá/đơn/NCC liên quan, hiện trên thẻ để đối chiếu.' },
+    },
+    required: ['loai', 'tieu_de', 'noi_dung'],
+    run: (input, ctx) => {
+      const emails = (value: unknown) => (Array.isArray(value) ? value.map((item) => text(item, 254).toLowerCase()).filter(Boolean) : []);
+      const to = emails(input.gui_den);
+      const cc = emails(input.cc);
+      const bad = [...to, ...cc].filter((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+      if (bad.length) return failure(`Email không hợp lệ: ${bad.join(', ')}. Bỏ đi hoặc hỏi lại người dùng.`);
+      if (to.length + cc.length > 10) return failure('Tối đa 10 người nhận.');
+      const subject = text(input.tieu_de, 200);
+      const body = typeof input.noi_dung === 'string' ? input.noi_dung.trim().slice(0, 8000) : '';
+      if (subject.length < 3 || body.length < 10) return failure('Thiếu tiêu đề hoặc nội dung email.');
+      const kind = ['khach_hang', 'nha_cung_cap', 'noi_bo'].includes(String(input.loai)) ? String(input.loai) : 'khach_hang';
+      ctx.cards.push({ type: 'email_draft', data: { kind, to, cc, subject, body, related: text(input.lien_quan, 100) } });
+      return { ok: true, note: 'Đã hiện email nháp. Người dùng tự sửa rồi sao chép hoặc mở ứng dụng email để gửi; không nói là đã gửi.', thieuNguoiNhan: to.length ? undefined : true };
+    },
+  }),
+  defineTool({
     name: 'ban_tin_hom_nay',
     description:
       'Bản tin đầu ngày của người dùng: đoàn khởi hành hôm nay và vài ngày tới, đơn sắp chạy mà khách còn nợ, báo giá chờ duyệt / đã chốt chưa tạo đơn / nháp sắp tới ngày đi, thông báo và cảnh báo chưa xử lý. Dùng khi người dùng chào buổi sáng, hỏi "hôm nay có gì", "việc cần làm", "bản tin".',

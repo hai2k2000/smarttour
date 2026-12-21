@@ -391,3 +391,50 @@ export const TourOptionsCompareCard: CardRenderer = ({ card }) => {
     </div>
   );
 };
+
+const EMAIL_KIND: Record<string, string> = { khach_hang: 'gửi khách hàng', nha_cung_cap: 'gửi nhà cung cấp', noi_bo: 'nội bộ' };
+const MAILTO_MAX = 1800;
+const splitEmails = (value: string) => value.split(/[,;\s]+/).map((item) => item.trim()).filter(Boolean);
+
+/** Email nháp: người dùng sửa, sao chép hoặc mở bằng ứng dụng email của mình. Phần mềm không tự gửi. */
+export const EmailDraftCard: CardRenderer = ({ card, update }) => {
+  const data = card.data as { kind?: string; to?: string[]; cc?: string[]; subject?: string; body?: string; related?: string };
+  if (card.status === 'dismissed') return <div className="aia-muted">Đã bỏ email nháp.</div>;
+  const set = (patch: Partial<typeof data>) => update({ data: { ...card.data, ...patch }, error: undefined });
+  const fullText = `${data.subject ?? ''}\n\n${data.body ?? ''}`;
+  const mailto = `mailto:${(data.to ?? []).map(encodeURIComponent).join(',')}?${[
+    data.cc?.length ? `cc=${data.cc.map(encodeURIComponent).join(',')}` : '',
+    `subject=${encodeURIComponent(data.subject ?? '')}`,
+    `body=${encodeURIComponent(data.body ?? '')}`,
+  ].filter(Boolean).join('&')}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(fullText);
+      update({ result: { ...(card.result ?? {}), copied: true }, error: undefined });
+    } catch {
+      update({ error: 'Trình duyệt không cho sao chép, hãy bôi đen nội dung để chép.' });
+    }
+  };
+  const open = () => {
+    if (mailto.length > MAILTO_MAX) return update({ error: 'Thư dài quá để mở thẳng, bấm "Sao chép" rồi dán vào email.' });
+    window.location.href = mailto;
+    update({ result: { ...(card.result ?? {}), opened: true } });
+  };
+  return (
+    <div className="aia-form aiTourCard">
+      <div className="aia-card-title">Email nháp {EMAIL_KIND[data.kind ?? ''] ?? ''}{data.related ? <span className="aia-muted"> · {data.related}</span> : null}</div>
+      <label>Gửi đến<input value={(data.to ?? []).join(', ')} placeholder="email người nhận" onChange={(e) => set({ to: splitEmails(e.target.value) })} /></label>
+      <label>CC<input value={(data.cc ?? []).join(', ')} onChange={(e) => set({ cc: splitEmails(e.target.value) })} /></label>
+      <label>Tiêu đề<input value={data.subject ?? ''} onChange={(e) => set({ subject: e.target.value })} /></label>
+      <label>Nội dung<textarea rows={10} value={data.body ?? ''} onChange={(e) => set({ body: e.target.value })} /></label>
+      {card.result?.copied ? <div className="aia-muted">Đã sao chép tiêu đề và nội dung.</div> : null}
+      {card.result?.opened ? <div className="aia-muted">Đã mở ứng dụng email; thư chỉ đi khi anh/chị bấm Gửi ở đó.</div> : null}
+      {card.error ? <div className="aia-error">{card.error}</div> : null}
+      <div className="aia-row">
+        <button type="button" className="aia-primary" onClick={open} disabled={!(data.to ?? []).length}>Mở ứng dụng email</button>
+        <button type="button" className="aia-secondary" onClick={() => void copy()}>Sao chép</button>
+        <button type="button" className="aia-secondary" onClick={() => update({ status: 'dismissed' })}>Bỏ</button>
+      </div>
+    </div>
+  );
+};

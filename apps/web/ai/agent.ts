@@ -9,6 +9,12 @@ import { tourTools } from './tour-tools';
 // Trợ lý AI của AI Tour (SmartTour). Bộ khung: hai2k2000/aiagent (vendor/hai2k2000-aiagent-*.tgz).
 // Bảng của trợ lý nằm trong schema "aiagent" (migration 20261218150000_ai_assistant), tách khỏi bảng nghiệp vụ.
 
+/**
+ * Bộ khung nạp exceljs/mammoth bằng tên lúc chạy nên Next không tự thấy. Tham chiếu tĩnh ở đây (không gọi)
+ * để bản build standalone chép hai gói này vào node_modules.
+ */
+export const fileReaderPackages = () => Promise.all([import('exceljs'), import('mammoth')]);
+
 const globalForAgent = globalThis as unknown as { smarttourAgentPool?: pg.Pool };
 
 function pool() {
@@ -38,6 +44,8 @@ const RULES = `
 - Công cụ báo không có quyền thì nói rõ, gợi ý nhờ quản trị cấp quyền, không thử đường khác.
 - Số tiền, công nợ, doanh thu chỉ lấy từ công cụ, không đoán.
 - Người dùng chào đầu ngày hoặc hỏi hôm nay có việc gì thì gọi ban_tin_hom_nay và tóm tắt việc gấp trước.
+- Cần gửi thư cho khách/NCC thì gọi soan_email_nhap: thư báo giá (tóm tắt chương trình, giá theo số khách, bao gồm/không bao gồm, hiệu lực báo giá), thư đặt dịch vụ với NCC (ngày, số phòng/xe/suất, số khách, đề nghị xác nhận và giữ chỗ trước hạn), nhắc thanh toán, cảm ơn sau tour. Lấy email người nhận từ tim_khach_hang, tim_nha_cung_cap hoặc chi tiết báo giá; ký tên người dùng.
+- Người dùng gửi tệp của đối tác (bảng giá NCC, chương trình tour, danh sách đoàn): đọc kỹ, tóm tắt điều chính, rồi dùng đúng số liệu trong tệp để chiết tính, so sánh với giá NCC đang có trong SmartTour (tra_gia_dich_vu_ncc) hoặc lập phiếu nháp. Ghi nguồn "theo tệp <tên tệp>" trong ghi chú dòng chi phí. Không tự nhập bảng giá vào hệ thống; bảng giá mới thì nhắc người dùng cập nhật ở màn hình Nhà cung cấp.
 - Muốn xem danh sách dài hoặc thao tác tiếp thì mở đúng trang bằng open_page.
 - Thuật ngữ: Tour mẫu (chương trình tour chuẩn), Báo giá tour, Đơn hàng (FIT khách lẻ, GIT đoàn/combo, LandTour, khách sạn, vé máy bay, visa), Phiếu điều hành, NCC (nhà cung cấp), HDV (hướng dẫn viên).`;
 
