@@ -2932,3 +2932,6 @@ input[required]:focus, select[required]:focus, textarea[required]:focus { box-sh
 .aiTourTotals strong { color: #0f172a; }
 /* Nút link của trợ lý: không ăn kiểu nút chung của app */
 .aia-chat button.aia-linkbtn, .aia-chat button.aia-linkbtn:hover { background: none; border: 0; box-shadow: none; color: var(--aia-accent); min-height: 0; padding: 0; width: auto; text-align: left; }
+
+.loginSso { display: block; padding: 10px 14px; border: 1px solid var(--dn-border); border-radius: 8px; text-align: center; font-weight: 600; text-decoration: none; color: inherit; }
+.loginSso:hover { background: rgba(15, 23, 42, .04); }

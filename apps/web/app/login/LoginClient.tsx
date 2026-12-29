@@ -2,7 +2,7 @@
 
 import { LogIn } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toStoredAuthUser } from '../usePermissions';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
@@ -11,6 +11,19 @@ const DEFAULT_AFTER_LOGIN_PATH = '/order-center';
 export default function LoginClient() {
   const searchParams = useSearchParams();
   const [message, setMessage] = useState('');
+  const sso = searchParams.get('sso');
+
+  useEffect(() => {
+    if (sso === 'done') {
+      // Vừa vào bằng tài khoản DiDi Work: bỏ thông tin người dùng cũ còn lưu ở trình duyệt rồi vào trang chính.
+      window.localStorage.removeItem('smarttour.auth.user');
+      window.location.replace(DEFAULT_AFTER_LOGIN_PATH);
+    } else if (sso === 'unlinked') {
+      setMessage('Tài khoản DiDi Work của bạn chưa được ghép với SmartTour. Hãy báo quản trị ghép tài khoản.');
+    } else if (sso === 'invalid') {
+      setMessage('Phiên đăng nhập từ DiDi Work không hợp lệ hoặc đã hết hạn, hãy thử lại.');
+    }
+  }, [sso]);
 
   async function login(formData: FormData) {
     setMessage('');
@@ -48,6 +61,7 @@ export default function LoginClient() {
           {message ? <span className="formErrors">{message}</span> : null}
           <button type="submit"><LogIn size={16} /> Đăng nhập</button>
         </form>
+        <a className="loginSso" href="/api/auth/sso/didi-work">Đăng nhập bằng tài khoản DiDi Work</a>
       </div>
     </section>
   );
