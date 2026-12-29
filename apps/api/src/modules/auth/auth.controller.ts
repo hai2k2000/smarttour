@@ -1,8 +1,9 @@
-import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Ip, NotFoundException, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Ip, NotFoundException, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthCookieResponse, clearAuthCookie, setAuthCookie } from './auth-cookie';
 import { AuthService } from './auth.service';
-import { didiWorkSsoCode, didiWorkSsoConfig, SSO_STATE_PATTERN } from './auth-sso';
+import { randomBytes } from 'crypto';
+import { cookieValue, didiWorkSsoConfig, SSO_STATE_COOKIE, verifyDidiWorkSsoCode } from './auth-sso';
 import { AuthTokenHeaders, tokenFromHeaders } from './auth-token';
 import { BootstrapAuthDto, ChangePasswordDto, CreateAuthRoleDto, CreateAuthUserDto, LoginAuthDto, UpdateAuthRoleDto, UpdateAuthUserDto } from './dto/auth.dto';
 import { Public, RequirePermissions } from './permissions.decorator';
@@ -16,6 +17,17 @@ type AuthRequest = {
     roles?: Array<{ role?: { status?: string; permissions?: Array<{ permission: string }> } }>;
   };
 };
+
+type SsoCookieOptions = { httpOnly: true; secure: boolean; sameSite: 'lax'; path: string; maxAge?: number };
+type SsoResponse = AuthCookieResponse & {
+  redirect(status: number, url: string): unknown;
+  cookie(name: string, value: string, options: SsoCookieOptions): unknown;
+  clearCookie(name: string, options: SsoCookieOptions): unknown;
+};
+
+function ssoCookieOptions(): SsoCookieOptions {
+  return { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/auth/sso' };
+}
 
 type SessionPayload = {
   token?: string;
@@ -67,26 +79,46 @@ export class AuthController {
     }
   }
 
-  // Chuyển người đang đăng nhập SmartTour sang DiDi Work kèm mã dùng một lần; chưa đăng nhập thì về trang đăng nhập rồi quay lại.
+  // Bắt đầu vào SmartTour bằng tài khoản DiDi Work: ghi state vào cookie rồi sang DiDi Work xin mã.
   @Get('sso/didi-work')
   @Public()
-  async didiWorkSso(
-    @Req() request: AuthRequest,
-    @Query('state') state: string | undefined,
-    @Res() response: { redirect(status: number, url: string): unknown },
-  ) {
+  didiWorkSsoStart(@Res() response: SsoResponse) {
     const config = didiWorkSsoConfig();
     if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
-    if (state === undefined) return response.redirect(302, `${config.url}/api/auth/smarttour`);
-    if (!SSO_STATE_PATTERN.test(state)) throw new BadRequestException('state không hợp lệ');
-    let user: { id: string; username?: string | null; name?: string | null };
-    try {
-      user = (await this.service.validateToken(this.sessionToken(request))).user;
-    } catch {
-      const web = String(process.env.SMARTTOUR_WEB_URL || '').split(',')[0].trim().replace(/\/+$/, '');
-      return response.redirect(302, `${web}/login?next=${encodeURIComponent(`/api/auth/sso/didi-work?state=${state}`)}`);
-    }
-    return response.redirect(302, `${config.url}/api/auth/smarttour/callback?code=${didiWorkSsoCode(user, state, config.secret)}`);
+    const state = randomBytes(24).toString('base64url');
+    response.cookie(SSO_STATE_COOKIE, state, { ...ssoCookieOptions(), maxAge: 600_000 });
+    return response.redirect(302, `${config.url}/api/smarttour/authorize?state=${state}`);
+  }
+
+  // DiDi Work chuyển về đây kèm mã một lần; đúng thì mở phiên SmartTour cho tài khoản đã được ghép.
+  @Get('sso/didi-work/callback')
+  @Public()
+  async didiWorkSsoCallback(
+    @Req() request: AuthRequest,
+    @Query('code') code: string | undefined,
+    @Ip() ip: string,
+    @Res() response: SsoResponse,
+  ) {
+    const web = String(process.env.SMARTTOUR_WEB_URL || '').split(',')[0].trim().replace(/\/+$/, '');
+    const config = didiWorkSsoConfig();
+    if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
+    const state = cookieValue(request.headers.cookie, SSO_STATE_COOKIE);
+    response.clearCookie(SSO_STATE_COOKIE, ssoCookieOptions());
+    const username = verifyDidiWorkSsoCode(code, state, config.secret);
+    if (!username) return response.redirect(302, `${web}/login?sso=invalid`);
+    const result = await this.service.ssoLogin(username, { headers: request.headers, ip });
+    if (!result) return response.redirect(302, `${web}/login?sso=unlinked`);
+    this.setSessionCookie(response, result);
+    return response.redirect(302, `${web}/login?sso=done`);
+  }
+
+  // Lối sang DiDi Work từ menu SmartTour.
+  @Get('sso/didi-work/open')
+  @Public()
+  didiWorkOpen(@Res() response: SsoResponse) {
+    const config = didiWorkSsoConfig();
+    if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
+    return response.redirect(302, config.url);
   }
 
   @Get('me')

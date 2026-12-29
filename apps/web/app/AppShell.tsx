@@ -553,7 +553,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
           <section className="navGroup expanded">
             <div className="navGroupItems">
               {/* Thẻ a thường: đây là đường dẫn API chuyển sang DiDi Work, không phải trang của Next. */}
-              <a href="/api/auth/sso/didi-work">
+              <a href="/api/auth/sso/didi-work/open">
                 <BriefcaseBusiness size={16} />
                 <span>DiDi Work (công việc)</span>
               </a>

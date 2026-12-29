@@ -226,6 +226,17 @@ export class AuthService {
     });
   }
 
+  // Đăng nhập thay mật khẩu khi DiDi Work đã xác nhận người dùng (mã đã được kiểm ở controller).
+  async ssoLogin(username: string, request?: SessionRequest) {
+    const user = await this.prisma.user.findFirst({ where: { username }, select: LOGIN_USER_SELECT });
+    if (!user || user.status !== 'ACTIVE') return null;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+      await this.audit(tx, user.id, 'LOGIN', 'User', user.id, { via: 'didi-work', sessionIssued: true });
+      return this.sessionResponse(tx, user.id, request);
+    });
+  }
+
   async logout(token?: string, actorId?: string) {
     if (!token) throw new UnauthorizedException('Thiếu thông tin phiên đăng nhập');
     const session = await this.validateToken(token);
