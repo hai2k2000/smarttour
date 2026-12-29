@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Headers, HttpCode, Ip, Param, Post, Put, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Ip, NotFoundException, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthCookieResponse, clearAuthCookie, setAuthCookie } from './auth-cookie';
 import { AuthService } from './auth.service';
+import { didiWorkSsoCode, didiWorkSsoConfig, SSO_STATE_PATTERN } from './auth-sso';
 import { AuthTokenHeaders, tokenFromHeaders } from './auth-token';
 import { BootstrapAuthDto, ChangePasswordDto, CreateAuthRoleDto, CreateAuthUserDto, LoginAuthDto, UpdateAuthRoleDto, UpdateAuthUserDto } from './dto/auth.dto';
 import { Public, RequirePermissions } from './permissions.decorator';
@@ -64,6 +65,28 @@ export class AuthController {
     } finally {
       clearAuthCookie(response);
     }
+  }
+
+  // Chuyển người đang đăng nhập SmartTour sang DiDi Work kèm mã dùng một lần; chưa đăng nhập thì về trang đăng nhập rồi quay lại.
+  @Get('sso/didi-work')
+  @Public()
+  async didiWorkSso(
+    @Req() request: AuthRequest,
+    @Query('state') state: string | undefined,
+    @Res() response: { redirect(status: number, url: string): unknown },
+  ) {
+    const config = didiWorkSsoConfig();
+    if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
+    if (state === undefined) return response.redirect(302, `${config.url}/api/auth/smarttour`);
+    if (!SSO_STATE_PATTERN.test(state)) throw new BadRequestException('state không hợp lệ');
+    let user: { id: string; username?: string | null; name?: string | null };
+    try {
+      user = (await this.service.validateToken(this.sessionToken(request))).user;
+    } catch {
+      const web = String(process.env.SMARTTOUR_WEB_URL || '').split(',')[0].trim().replace(/\/+$/, '');
+      return response.redirect(302, `${web}/login?next=${encodeURIComponent(`/api/auth/sso/didi-work?state=${state}`)}`);
+    }
+    return response.redirect(302, `${config.url}/api/auth/smarttour/callback?code=${didiWorkSsoCode(user, state, config.secret)}`);
   }
 
   @Get('me')
