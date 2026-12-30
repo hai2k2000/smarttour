@@ -104,9 +104,9 @@ export class AuthController {
     if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
     const state = cookieValue(request.headers.cookie, SSO_STATE_COOKIE);
     response.clearCookie(SSO_STATE_COOKIE, ssoCookieOptions());
-    const username = verifyDidiWorkSsoCode(code, state, config.secret);
-    if (!username) return response.redirect(302, `${web}/login?sso=invalid`);
-    const result = await this.service.ssoLogin(username, { headers: request.headers, ip });
+    const profile = verifyDidiWorkSsoCode(code, state, config.secret);
+    if (!profile) return response.redirect(302, `${web}/login?sso=invalid`);
+    const result = await this.service.ssoLogin(profile, { headers: request.headers, ip });
     if (!result) return response.redirect(302, `${web}/login?sso=unlinked`);
     this.setSessionCookie(response, result);
     return response.redirect(302, `${web}/login?sso=done`);
