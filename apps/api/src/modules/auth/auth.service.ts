@@ -13,6 +13,7 @@ import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'crypto';
 import { smartTourEnvironment } from '../../config/runtime-env';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthSessionService } from './auth-session.service';
+import { didiWorkSsoConfig } from './auth-sso';
 
 type AnyRecord = Record<string, unknown>;
 type SessionRequest = { headers?: Record<string, string | string[] | undefined>; ip?: string };
@@ -205,6 +206,8 @@ export class AuthService {
   async login(dto: AnyRecord, request?: SessionRequest) {
     const identifier = this.requiredText(dto.username ?? dto.email, 'Cần nhập tên đăng nhập').toLowerCase();
     const password = this.requiredSecret(dto.password, 'Cần nhập mật khẩu');
+    // Đã bật kết nối DiDi Work thì chỉ vào qua DiDi Work; bỏ DIDI_WORK_SSO_SECRET trong .env để mở lại đăng nhập bằng mật khẩu khi cần.
+    if (didiWorkSsoConfig()) throw new ForbiddenException('Hãy đăng nhập bằng tài khoản DiDi Work');
     this.assertLoginNotThrottled(identifier, request);
     const user = await this.prisma.user.findFirst({
       where: { OR: [{ username: identifier }, { email: identifier }] },

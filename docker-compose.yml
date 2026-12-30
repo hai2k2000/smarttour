@@ -116,6 +116,7 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required for web build/runtime}
       SMARTTOUR_SERVER_API_URL: ${SMARTTOUR_SERVER_API_URL:-http://api:4000}
+      DIDI_WORK_URL: ${DIDI_WORK_URL:-}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

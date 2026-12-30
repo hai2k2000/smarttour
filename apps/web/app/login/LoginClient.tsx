@@ -8,7 +8,7 @@ import { toStoredAuthUser } from '../usePermissions';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || '';
 const DEFAULT_AFTER_LOGIN_PATH = '/order-center';
 
-export default function LoginClient() {
+export default function LoginClient({ ssoOnly = false }: { ssoOnly?: boolean }) {
   const searchParams = useSearchParams();
   const [message, setMessage] = useState('');
   const sso = searchParams.get('sso');
@@ -55,12 +55,16 @@ export default function LoginClient() {
             <span>Nền tảng quản lý bán hàng, tour và vận hành</span>
           </div>
         </div>
+        {ssoOnly ? (
+          message ? <span className="formErrors">{message}</span> : null
+        ) : (
         <form action={login} className="loginForm">
           <label>Tên đăng nhập<input name="username" required autoComplete="username" placeholder="admin" /></label>
           <label>Mật khẩu<input name="password" type="password" required autoComplete="current-password" /></label>
           {message ? <span className="formErrors">{message}</span> : null}
           <button type="submit"><LogIn size={16} /> Đăng nhập</button>
         </form>
+        )}
         <a className="loginSso" href="/api/auth/sso/didi-work">Đăng nhập bằng tài khoản DiDi Work</a>
       </div>
     </section>
