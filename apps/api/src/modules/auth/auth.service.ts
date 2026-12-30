@@ -230,13 +230,46 @@ export class AuthService {
   }
 
   // Đăng nhập thay mật khẩu khi DiDi Work đã xác nhận người dùng (mã đã được kiểm ở controller).
-  async ssoLogin(username: string, request?: SessionRequest) {
-    const user = await this.prisma.user.findFirst({ where: { username }, select: LOGIN_USER_SELECT });
+  // Người DiDi Work vào lần đầu mà SmartTour chưa có tài khoản cùng tên đăng nhập thì tạo luôn, quyền theo phòng ban.
+  async ssoLogin(profile: { username: string; name: string; department: string }, request?: SessionRequest) {
+    const { username } = profile;
+    let user = await this.prisma.user.findFirst({ where: { username }, select: LOGIN_USER_SELECT });
+    if (!user) {
+      if (!profile.name || !/^[a-z0-9][a-z0-9._-]{2,49}$/.test(username)) return null;
+      const department = profile.department.toLowerCase();
+      // Không tự cấp quyền quản trị: phòng ban lạ (kể cả BOD) nhận quyền kinh doanh, quản trị SmartTour nâng quyền sau.
+      const roleCode = department.includes('điều hành') ? 'operation' : department.includes('kế toán') ? 'accounting' : 'sales';
+      const role = await this.prisma.role.findFirst({ where: { code: roleCode, status: 'ACTIVE' }, select: { id: true } });
+      if (!role) return null;
+      // shortcut: chi nhánh lấy theo tài khoản SmartTour lâu nhất (hiện chỉ có một chi nhánh); có nhiều chi nhánh thì DiDi Work phải gửi kèm.
+      const oldest = await this.prisma.user.findFirst({ where: { status: 'ACTIVE' }, orderBy: { createdAt: 'asc' }, select: { branch: true } });
+      try {
+        user = await this.prisma.user.create({
+          data: {
+            username,
+            email: `${username}@didiwork.local`,
+            name: profile.name,
+            // Mật khẩu ngẫu nhiên không ai biết: tài khoản này chỉ vào qua DiDi Work.
+            passwordHash: this.hashPassword(randomBytes(32).toString('base64url')),
+            branch: oldest?.branch ?? null,
+            department: profile.department || null,
+            roles: { create: { roleId: role.id } },
+          },
+          select: LOGIN_USER_SELECT,
+        });
+        await this.audit(this.prisma, user.id, 'CREATE', 'User', user.id, { via: 'didi-work', roleCodes: [roleCode] });
+      } catch (error) {
+        // Hai lần vào cùng lúc: lần sau dùng tài khoản lần trước vừa tạo.
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+        user = await this.prisma.user.findFirst({ where: { username }, select: LOGIN_USER_SELECT });
+      }
+    }
     if (!user || user.status !== 'ACTIVE') return null;
+    const userId = user.id;
     return this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-      await this.audit(tx, user.id, 'LOGIN', 'User', user.id, { via: 'didi-work', sessionIssued: true });
-      return this.sessionResponse(tx, user.id, request);
+      await tx.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
+      await this.audit(tx, userId, 'LOGIN', 'User', userId, { via: 'didi-work', sessionIssued: true });
+      return this.sessionResponse(tx, userId, request);
     });
   }
 
