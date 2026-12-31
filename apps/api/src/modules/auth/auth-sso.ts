@@ -67,3 +67,9 @@ export function verifyDidiWorkServiceToken(authorization: string | undefined, se
     return false;
   }
 }
+
+// Chiều ngược lại: SmartTour gọi cổng đọc của DiDi Work, cũng token 60 giây ký khoá chung.
+export function signDidiWorkServiceToken(secret: string, now = Date.now()) {
+  const payload = Buffer.from(JSON.stringify({ aud: 'didi-work-api', exp: now + 60_000 })).toString('base64url');
+  return `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
+}

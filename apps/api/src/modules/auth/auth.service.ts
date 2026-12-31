@@ -239,6 +239,8 @@ export class AuthService {
       const department = profile.department.toLowerCase();
       // Không tự cấp quyền quản trị: phòng ban lạ (kể cả BOD) nhận quyền kinh doanh, quản trị SmartTour nâng quyền sau.
       const roleCode = department.includes('điều hành') ? 'operation' : department.includes('kế toán') ? 'accounting' : 'sales';
+      // Quyền kinh doanh chỉ xem dữ liệu cùng phòng ban, nên phòng ban phải ghi đúng tên SmartTour đang dùng trên đơn hàng.
+      const smartTourDepartment = roleCode === 'operation' ? 'Điều hành' : roleCode === 'accounting' ? 'Kế toán' : department.includes('kinh doanh') ? 'Nhân viên kinh doanh' : profile.department;
       const role = await this.prisma.role.findFirst({ where: { code: roleCode, status: 'ACTIVE' }, select: { id: true } });
       if (!role) return null;
       // shortcut: chi nhánh lấy theo tài khoản SmartTour lâu nhất (hiện chỉ có một chi nhánh); có nhiều chi nhánh thì DiDi Work phải gửi kèm.
@@ -252,7 +254,7 @@ export class AuthService {
             // Mật khẩu ngẫu nhiên không ai biết: tài khoản này chỉ vào qua DiDi Work.
             passwordHash: this.hashPassword(randomBytes(32).toString('base64url')),
             branch: oldest?.branch ?? null,
-            department: profile.department || null,
+            department: smartTourDepartment || null,
             roles: { create: { roleId: role.id } },
           },
           select: LOGIN_USER_SELECT,
@@ -271,6 +273,14 @@ export class AuthService {
       await this.audit(tx, userId, 'LOGIN', 'User', userId, { via: 'didi-work', sessionIssued: true });
       return this.sessionResponse(tx, userId, request);
     });
+  }
+
+  async revokeSsoSessions(username: string) {
+    const user = username ? await this.prisma.user.findFirst({ where: { username }, select: { id: true } }) : null;
+    if (!user) return { revoked: false };
+    await this.sessions.revokeUserSessions(user.id);
+    await this.audit(this.prisma, user.id, 'LOGOUT', 'User', user.id, { via: 'didi-work', allSessions: true });
+    return { revoked: true };
   }
 
   async logout(token?: string, actorId?: string) {

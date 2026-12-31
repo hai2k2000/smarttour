@@ -102,6 +102,14 @@ export class ToursService {
     });
   }
 
+  // Mã tour của các đơn hàng (trong phạm vi người dùng được xem), để hỏi tiến độ việc bên DiDi Work.
+  codesForOrders(orderIds: string[], user?: RequestUser) {
+    return this.prisma.tour.findMany({
+      where: this.tourCore.scopeWhere({ orderId: { in: orderIds } }, user),
+      select: { orderId: true, tourCode: true, systemCode: true },
+    });
+  }
+
   async detail(id: string, user?: RequestUser) {
     const tour = await this.prisma.tour.findFirst({ where: this.tourCore.scopeWhere({ id }, user), include: tourInclude });
     if (!tour) throw new NotFoundException('Không tìm thấy tour');

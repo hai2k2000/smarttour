@@ -2,7 +2,7 @@
 
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { Download, Loader2, RefreshCw, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { authFetch, authHeaders } from '../authFetch';
 import { viStatus } from '../i18n';
 type Dashboard = { total: number; upcoming: number; running: number; completed: number; cancelled: number; unpaid: number; unpaidCost: number; revenue: number; cost: number; profit: number };
@@ -29,6 +29,7 @@ type OrderRow = {
   salesChannel: 'ONLINE' | 'OFFLINE' | null;
 };
 
+type WorkProgress = { code: string; total: number; done: number; overdue: number; next_due: string | null };
 type Filters = Record<string, string>;
 const typeOptions = ['', 'FIT_TOUR', 'GIT_COMBO', 'LANDTOUR', 'HOTEL_BOOKING', 'SINGLE_SERVICE', 'FLIGHT_ORDER', 'GROUP_FLIGHT', 'VISA_ORDER'];
 const statusOptions = ['', 'DRAFT', 'UPCOMING', 'RUNNING', 'COMPLETED', 'CANCELLED', 'SETTLED'];
@@ -99,6 +100,21 @@ export default function OrderCenterClient({
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // Tiến độ việc bên DiDi Work theo đơn hàng; không lấy được thì cột để trống, không chặn trang.
+  const [work, setWork] = useState<{ url: string; items: Record<string, WorkProgress> }>({ url: '', items: {} });
+  useEffect(() => {
+    if (!orders.length) return;
+    let current = true;
+    authFetch(`${browserApiBase()}/api/integrations/didi-work/progress`, {
+      method: 'POST',
+      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderIds: orders.map((order) => order.id) }),
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => { if (current && data?.items) setWork(data); })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [orders]);
   const table = useReactTable({
     data: orders,
     columns: useMemo(() => {
@@ -113,9 +129,18 @@ export default function OrderCenterClient({
         helper.display({ id: 'cost', header: 'Chi', cell: ({ row }) => <span>{money(row.original.totalCost)} · Còn: {money(row.original.remainingCost)}</span> }),
         helper.accessor('profit', { header: 'Lợi nhuận', cell: (info) => money(info.getValue()) }),
         helper.display({ id: 'status', header: 'Trạng thái', cell: ({ row }) => <span className={`statusPill status-${row.original.status.toLowerCase()}`}>{viStatus(row.original.status)}</span> }),
+        helper.display({ id: 'work', header: 'Việc DiDi Work', cell: ({ row }) => {
+          const item = work.items[row.original.id];
+          if (!item) return '-';
+          return (
+            <a href={`${work.url}/tours/${encodeURIComponent(item.code)}`} target="_blank" rel="noreferrer" title={item.next_due ? `Hạn gần nhất: ${item.next_due}` : undefined}>
+              {item.done}/{item.total} xong{item.overdue ? <span className="statusPill status-cancelled"> {item.overdue} quá hạn</span> : null}
+            </a>
+          );
+        } }),
         helper.display({ id: 'owner', header: 'Chi nhánh / NVDH', cell: ({ row }) => <span>{row.original.branch || '-'} · {row.original.operatorOwner || '-'}</span> }),
       ];
-    }, []),
+    }, [work]),
     getCoreRowModel: getCoreRowModel(),
   });
 
@@ -236,7 +261,7 @@ export default function OrderCenterClient({
             <thead>{table.getHeaderGroups().map((group) => <tr key={group.id}>{group.headers.map((header) => <th key={header.id}>{flexRender(header.column.columnDef.header, header.getContext())}</th>)}</tr>)}</thead>
             <tbody>
               {table.getRowModel().rows.map((row) => <tr key={row.id}>{row.getVisibleCells().map((cell) => <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>)}
-              {orders.length === 0 ? <tr><td colSpan={9} className="tableEmptyState">{loading ? 'Đang tải dữ liệu trung tâm đơn hàng...' : 'Không có đơn hàng phù hợp bộ lọc.'}</td></tr> : null}
+              {orders.length === 0 ? <tr><td colSpan={11} className="tableEmptyState">{loading ? 'Đang tải dữ liệu trung tâm đơn hàng...' : 'Không có đơn hàng phù hợp bộ lọc.'}</td></tr> : null}
             </tbody>
           </table>
         </div>
