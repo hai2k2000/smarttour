@@ -52,3 +52,18 @@ export function verifyDidiWorkSsoCode(code: unknown, state: string | undefined, 
     department: typeof data.department === 'string' ? data.department.trim().slice(0, 120) : '',
   };
 }
+
+// DiDi Work gọi API SmartTour bằng token ký cùng khoá chung, sống 60 giây; chỉ dùng cho các cổng đọc dành riêng cho DiDi Work.
+export function verifyDidiWorkServiceToken(authorization: string | undefined, secret: string, now = Date.now()) {
+  const [payload, signature, extra] = String(authorization || '').replace(/^Bearer\s+/i, '').split('.');
+  if (!payload || !signature || extra !== undefined) return false;
+  const expected = createHmac('sha256', secret).update(payload).digest();
+  const actual = Buffer.from(signature, 'base64url');
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return false;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return data?.aud === 'smarttour-api' && typeof data.exp === 'number' && data.exp > now && data.exp <= now + 120_000;
+  } catch {
+    return false;
+  }
+}
