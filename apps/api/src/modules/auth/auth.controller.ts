@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, HttpCode, Ip, NotFoundException, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Ip, NotFoundException, Param, Post, Put, Query, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthCookieResponse, clearAuthCookie, setAuthCookie } from './auth-cookie';
 import { AuthService } from './auth.service';
 import { randomBytes } from 'crypto';
-import { cookieValue, didiWorkSsoConfig, SSO_STATE_COOKIE, verifyDidiWorkSsoCode } from './auth-sso';
+import { cookieValue, didiWorkSsoConfig, SSO_STATE_COOKIE, verifyDidiWorkServiceToken, verifyDidiWorkSsoCode } from './auth-sso';
 import { AuthTokenHeaders, tokenFromHeaders } from './auth-token';
 import { BootstrapAuthDto, ChangePasswordDto, CreateAuthRoleDto, CreateAuthUserDto, LoginAuthDto, UpdateAuthRoleDto, UpdateAuthUserDto } from './dto/auth.dto';
 import { Public, RequirePermissions } from './permissions.decorator';
@@ -110,6 +110,17 @@ export class AuthController {
     if (!result) return response.redirect(302, `${web}/login?sso=unlinked`);
     this.setSessionCookie(response, result);
     return response.redirect(302, `${web}/login?sso=done`);
+  }
+
+  // DiDi Work báo khi một người bị khoá, bị đặt lại mật khẩu hoặc đăng xuất: thoát mọi phiên SmartTour của người đó.
+  @Post('sso/didi-work/revoke')
+  @Public()
+  @HttpCode(200)
+  didiWorkRevoke(@Headers('authorization') authorization: string | undefined, @Body() body: { username?: unknown }) {
+    const config = didiWorkSsoConfig();
+    if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
+    if (!verifyDidiWorkServiceToken(authorization, config.secret)) throw new UnauthorizedException('Token DiDi Work không hợp lệ');
+    return this.service.revokeSsoSessions(typeof body?.username === 'string' ? body.username.toLowerCase() : '');
   }
 
   // Lối sang DiDi Work từ menu SmartTour.

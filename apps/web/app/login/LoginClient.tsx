@@ -19,7 +19,7 @@ export default function LoginClient({ ssoOnly = false }: { ssoOnly?: boolean }) 
       window.localStorage.removeItem('smarttour.auth.user');
       window.location.replace(DEFAULT_AFTER_LOGIN_PATH);
     } else if (sso === 'unlinked') {
-      setMessage('Tài khoản DiDi Work của bạn chưa được ghép với SmartTour. Hãy báo quản trị ghép tài khoản.');
+      setMessage('Tài khoản SmartTour của bạn đang bị khoá hoặc chưa tạo được. Hãy báo quản trị.');
     } else if (sso === 'invalid') {
       setMessage('Phiên đăng nhập từ DiDi Work không hợp lệ hoặc đã hết hạn, hãy thử lại.');
     }

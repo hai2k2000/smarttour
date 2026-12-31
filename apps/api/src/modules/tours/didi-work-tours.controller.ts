@@ -1,10 +1,11 @@
-import { Controller, Get, Headers, NotFoundException, Query, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Post, Query, Req, UnauthorizedException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { didiWorkSsoConfig, verifyDidiWorkServiceToken } from '../auth/auth-sso';
-import { Public } from '../auth/permissions.decorator';
+import { didiWorkSsoConfig, signDidiWorkServiceToken, verifyDidiWorkServiceToken } from '../auth/auth-sso';
+import { RequestUser } from '../auth/data-scope';
+import { Public, RequirePermissions } from '../auth/permissions.decorator';
 import { ToursService } from './tours.service';
 
-// Cổng chỉ đọc cho DiDi Work tra tour khi giao việc: không qua phiên người dùng, xác thực bằng token ký khoá chung.
+// Trao đổi dữ liệu với DiDi Work, cả hai chiều đều chỉ đọc và xác thực bằng token ký khoá chung.
 @ApiTags('integrations')
 @Controller('integrations/didi-work')
 export class DidiWorkToursController {
@@ -27,5 +28,35 @@ export class DidiWorkToursController {
       status: tour.status,
       route: tour.route,
     }));
+  }
+
+  // Tiến độ việc bên DiDi Work của các đơn hàng đang xem; DiDi Work lỗi thì trả rỗng để trang đơn hàng vẫn dùng được.
+  @Post('progress')
+  @HttpCode(200)
+  @RequirePermissions('order.view')
+  async progress(@Body() body: { orderIds?: unknown }, @Req() request?: { user?: RequestUser }) {
+    const config = didiWorkSsoConfig();
+    const orderIds = Array.isArray(body?.orderIds) ? body.orderIds.filter((id): id is string => typeof id === 'string').slice(0, 500) : [];
+    if (!config || !orderIds.length) return { url: config?.url || '', items: {} };
+    const tours = (await this.toursService.codesForOrders(orderIds, request?.user)).filter((tour) => tour.orderId);
+    const items: Record<string, unknown> = {};
+    try {
+      const response = await fetch(`${config.url}/api/smarttour/progress`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${signDidiWorkServiceToken(config.secret)}` },
+        body: JSON.stringify({ tours: tours.map(({ tourCode, systemCode }) => ({ tourCode, systemCode })) }),
+        signal: AbortSignal.timeout(8000),
+        redirect: 'error',
+      });
+      if (!response.ok) throw new Error(`DiDi Work lỗi ${response.status}`);
+      const data = (await response.json()) as { items?: unknown[] };
+      tours.forEach((tour, index) => {
+        const item = data.items?.[index];
+        if (item && tour.orderId) items[tour.orderId] = item;
+      });
+    } catch (error) {
+      console.error('DiDi Work progress', error instanceof Error ? error.message : error);
+    }
+    return { url: config.url, items };
   }
 }
