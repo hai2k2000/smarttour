@@ -11,8 +11,9 @@ export class AuthSessionService {
 
   async issueSession(tx: Prisma.TransactionClient, userId: string, request?: SessionRequest) {
     const token = `${randomBytes(32).toString('base64url')}.${randomBytes(32).toString('base64url')}`;
+    // 7 ngày, bằng phiên DiDi Work: còn ở trong SmartTour thì bấm sang DiDi Work không phải đăng nhập lại.
     const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + Number(process.env.SMARTTOUR_SESSION_DAYS || 14));
+    expiresAt.setDate(expiresAt.getDate() + Number(process.env.SMARTTOUR_SESSION_DAYS || 7));
     await tx.userSession.create({
       data: {
         userId,
