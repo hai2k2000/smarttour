@@ -13,26 +13,17 @@ const failures = [];
 
 const expectedGroupOrder = [
   'Workspace',
-  'Nhà cung cấp',
-  'CRM',
-  'Báo Giá',
-  'Đơn hàng/LKH',
-  'Booking Phòng/Khách sạn',
-  'Vé Máy Bay',
-  'Hướng dẫn viên',
-  'Quản lý xe',
+  'Khách hàng',
+  'Báo giá & Tour mẫu',
+  'Đơn hàng',
   'Điều hành Tour',
+  'Nhà cung cấp',
   'Tài chính/Kế toán',
-  'KPIs',
-  'Hoa Hồng',
-  'Dự án & Công việc',
-  'HRM',
-  'Marketing',
-  'Báo cáo',
-  'Cài đặt hệ thống',
+  'Báo cáo & KPI',
+  'Hệ thống',
 ];
 
-const groupsBlock = source.slice(source.indexOf('const groups = ['), source.indexOf('const shortcuts'));
+const groupsBlock = source.slice(source.indexOf('const groups: '), source.indexOf('const shortcuts'));
 let previousIndex = -1;
 for (const title of expectedGroupOrder) {
   const token = `title: '${title}'`;
@@ -43,7 +34,7 @@ for (const title of expectedGroupOrder) {
 }
 
 const supplierGroupStart = groupsBlock.indexOf("key: 'suppliers'");
-const supplierGroupEnd = groupsBlock.indexOf("key: 'crm'", supplierGroupStart);
+const supplierGroupEnd = groupsBlock.indexOf("key: 'finance'", supplierGroupStart);
 const supplierGroupBlock = groupsBlock.slice(supplierGroupStart, supplierGroupEnd);
 const expectedSupplierItems = [
   ["Tất cả nhà cung cấp", "/suppliers"],
@@ -70,6 +61,14 @@ for (const [label, href] of expectedSupplierItems) {
   if (index >= 0 && index <= previousIndex) failures.push(`supplier menu item out of order: ${label}`);
   if (index >= 0) previousIndex = index;
 }
+
+// Menu gọn: mỗi trang chỉ xuất hiện một lần, và trang gom lại vẫn còn đường vào.
+const hrefs = [...groupsBlock.matchAll(/href: '([^']+)'/g)].map((match) => match[1]);
+for (const href of new Set(hrefs)) if (hrefs.filter((item) => item === href).length > 1) failures.push(`duplicate menu link: ${href}`);
+for (const href of ['/tour-guides/report', '/fit-tours', '/git-tours', '/landtours', '/finance?tab=debt', '/finance?tab=cashflow', '/customers?view=campaigns', '/tour-programs', '/vehicles', '/commission-reports', '/profile']) {
+  if (!hrefs.includes(href)) failures.push(`menu link lost: ${href}`);
+}
+if (!source.includes('if (item.minor && !active) return null;')) failures.push('minor items must stay out of the sidebar unless active');
 
 for (const token of [
   'openNavGroups',

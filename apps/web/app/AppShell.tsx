@@ -67,7 +67,10 @@ function orderMenuItem(type: (typeof orderNavigation)[number]['type']) {
   return { label: item.label, href: item.href, icon: orderIcons[item.type] };
 }
 
-const groups = [
+type MenuItem = { label: string; href: string; icon: typeof Route; minor?: boolean };
+
+// Mỗi trang chỉ nằm ở một nhóm. minor: không hiện ở menu trái (trừ khi đang mở), vẫn có ở thanh module và ô tìm kiếm.
+const groups: { key: string; title: string; icon: typeof Route; items: MenuItem[] }[] = [
   {
     key: 'workspace',
     title: 'Workspace',
@@ -76,8 +79,66 @@ const groups = [
       { label: 'Bàn làm việc', href: '/workspace', icon: BriefcaseBusiness },
       { label: 'Chấm công', href: '/attendance', icon: Clock },
       { label: 'Tổng quan', href: '/workspace/overview', icon: LayoutDashboard },
-      { label: 'Trung tâm đơn hàng', href: '/order-center', icon: ClipboardList },
+    ],
+  },
+  {
+    key: 'crm',
+    title: 'Khách hàng',
+    icon: Users,
+    items: [
+      { label: 'CRM khách hàng', href: '/customers', icon: Users },
+      { label: 'Sale Pipeline', href: '/sales-pipeline', icon: HandCoins },
+      { label: 'Chia số Sale', href: '/lead-assignment', icon: Users },
+      { label: 'Lịch hẹn khách hàng', href: '/customer-care', icon: CalendarDays },
+      { label: 'Phản hồi khách hàng', href: '/customer-feedback', icon: ReceiptText },
+      { label: 'Chiến dịch khách hàng', href: '/customers?view=campaigns', icon: Bell },
+    ],
+  },
+  {
+    key: 'quotes',
+    title: 'Báo giá & Tour mẫu',
+    icon: Calculator,
+    items: [
+      { label: 'Danh sách báo giá', href: '/quotations', icon: Calculator },
+      { label: 'Báo giá tour', href: '/quotes/tours', icon: FileText },
+      { label: 'Báo giá combo', href: '/quotes/combos', icon: TicketCheck },
       { label: 'Tour mẫu', href: '/tour-programs', icon: BookOpen },
+    ],
+  },
+  {
+    key: 'orders',
+    title: 'Đơn hàng',
+    icon: ClipboardList,
+    items: [
+      { label: 'Trung tâm đơn hàng', href: '/order-center', icon: ClipboardList },
+      orderMenuItem('fit-tours'),
+      orderMenuItem('git-combos'),
+      orderMenuItem('landtours'),
+      orderMenuItem('hotel-bookings'),
+      orderMenuItem('flight-orders'),
+      orderMenuItem('group-flights'),
+      orderMenuItem('single-services'),
+      orderMenuItem('visas'),
+      { label: 'Booking-Online', href: '/order-center?salesChannel=ONLINE', icon: Globe },
+    ],
+  },
+  {
+    key: 'operations',
+    title: 'Điều hành Tour',
+    icon: ClipboardCheck,
+    items: [
+      { label: 'Lịch khởi hành', href: '/departure-schedule', icon: CalendarDays },
+      { label: 'Phiếu điều hành', href: '/operation-vouchers', icon: FileCheck2 },
+      { label: 'Vận hành tour', href: '/operations', icon: ClipboardCheck },
+      { label: 'Booking tour', href: '/bookings', icon: FileCheck2 },
+      { label: 'Hướng dẫn viên', href: '/tour-guides', icon: Users },
+      { label: 'Lịch điều HDV', href: '/tour-guide-calendar', icon: CalendarDays },
+      { label: 'Kho xe và lịch điều xe', href: '/vehicles', icon: Route },
+      { label: 'Quỹ phòng', href: '/room-fund', icon: BedDouble },
+      { label: 'Báo cáo hướng dẫn viên', href: '/tour-guides/report', icon: BarChart3, minor: true },
+      { label: 'Tour khách lẻ FIT', href: '/fit-tours', icon: Route, minor: true },
+      { label: 'Tour đoàn GIT', href: '/git-tours', icon: BriefcaseBusiness, minor: true },
+      { label: 'LandTour / Combo', href: '/landtours', icon: Landmark, minor: true },
     ],
   },
   {
@@ -87,116 +148,19 @@ const groups = [
     items: [
       { label: 'Tất cả nhà cung cấp', href: '/suppliers', icon: Warehouse },
       { label: 'Khách sạn', href: '/suppliers/hotels', icon: BedDouble },
-      { label: 'Vouchers', href: '/suppliers/vouchers', icon: TicketCheck },
+      { label: 'Vouchers', href: '/suppliers/vouchers', icon: TicketCheck, minor: true },
       { label: 'Vé tham quan', href: '/suppliers/attraction-tickets', icon: TicketCheck },
       { label: 'Nhà hàng', href: '/suppliers/restaurants', icon: ReceiptText },
       { label: 'Vé máy bay', href: '/suppliers/flights', icon: Plane },
       { label: 'LandTour', href: '/suppliers/landtour-suppliers', icon: Landmark },
-      { label: 'Nước suối', href: '/suppliers/water', icon: ReceiptText },
+      { label: 'Nước suối', href: '/suppliers/water', icon: ReceiptText, minor: true },
       { label: 'Vận chuyển', href: '/suppliers/transport', icon: Route },
-      { label: 'Nhà xe', href: '/suppliers/bus', icon: Route },
-      { label: 'Chi phí khác', href: '/suppliers/other', icon: ReceiptText },
-      { label: 'Villas', href: '/suppliers/villas', icon: Warehouse },
-      { label: 'Hộ chiếu', href: '/suppliers/passport', icon: FileText },
-      { label: 'Tour Guide', href: '/suppliers/guides', icon: Users },
-      { label: 'Series vé', href: '/suppliers/series-tickets', icon: TicketCheck },
-    ],
-  },
-  {
-    key: 'crm',
-    title: 'CRM',
-    icon: Users,
-    items: [
-      { label: 'CRM khách hàng', href: '/customers', icon: Users },
-      { label: 'Sale Pipeline', href: '/sales-pipeline', icon: HandCoins },
-      { label: 'Chia số Sale', href: '/lead-assignment', icon: Users },
-      { label: 'Lịch hẹn khách hàng', href: '/customer-care', icon: CalendarDays },
-      { label: 'Công nợ khách hàng', href: '/customer-debts', icon: ReceiptText },
-      { label: 'Nhắc nợ khách hàng', href: '/payment-reminders', icon: ReceiptText },
-      { label: 'Phản hồi khách hàng', href: '/customer-feedback', icon: ReceiptText },
-    ],
-  },
-  {
-    key: 'quotes',
-    title: 'Báo Giá',
-    icon: Calculator,
-    items: [
-      { label: 'Danh sách báo giá', href: '/quotations', icon: Calculator },
-      { label: 'Báo giá tour', href: '/quotes/tours', icon: FileText },
-      { label: 'Báo giá combo', href: '/quotes/combos', icon: TicketCheck },
-    ],
-  },
-  {
-    key: 'orders',
-    title: 'Đơn hàng/LKH',
-    icon: ClipboardList,
-    items: [
-      { label: 'Trung tâm đơn hàng', href: '/order-center', icon: ClipboardList },
-      orderMenuItem('fit-tours'),
-      orderMenuItem('git-combos'),
-      orderMenuItem('landtours'),
-      orderMenuItem('single-services'),
-      orderMenuItem('visas'),
-      { label: 'Booking-Online', href: '/order-center?salesChannel=ONLINE', icon: Globe },
-    ],
-  },
-  {
-    key: 'hotel-bookings',
-    title: 'Booking Phòng/Khách sạn',
-    icon: BedDouble,
-    items: [
-      orderMenuItem('hotel-bookings'),
-      { label: 'Nhà cung cấp khách sạn', href: '/suppliers/hotels', icon: Warehouse },
-    ],
-  },
-  {
-    key: 'flight-orders',
-    title: 'Vé Máy Bay',
-    icon: Plane,
-    items: [
-      orderMenuItem('flight-orders'),
-      orderMenuItem('group-flights'),
-      { label: 'Nhà cung cấp vé máy bay', href: '/suppliers/flights', icon: Plane },
-      { label: 'Series vé giữ chỗ', href: '/suppliers/series-tickets', icon: TicketCheck },
-    ],
-  },
-  {
-    key: 'guides',
-    title: 'Hướng dẫn viên',
-    icon: Users,
-    items: [
-      { label: 'Danh sách hướng dẫn viên', href: '/tour-guides', icon: Users },
-      { label: 'Báo cáo hướng dẫn viên', href: '/tour-guides/report', icon: BarChart3 },
-      { label: 'Nhà cung cấp hướng dẫn viên', href: '/suppliers/guides', icon: Warehouse },
-    ],
-  },
-  {
-    key: 'vehicles',
-    title: 'Quản lý xe',
-    icon: Route,
-    items: [
-      { label: 'Kho xe và lịch điều xe', href: '/vehicles', icon: Route },
-      { label: 'Nhà cung cấp vận chuyển', href: '/suppliers/transport', icon: Route },
-      { label: 'Nhà xe tuyến cố định', href: '/suppliers/bus', icon: Route },
-      { label: 'Tàu thuyền / đường thủy', href: '/suppliers/water', icon: Landmark },
-    ],
-  },
-  {
-    key: 'operations',
-    title: 'Điều hành Tour',
-    icon: ClipboardCheck,
-    items: [
-      { label: 'Lịch khởi hành', href: '/departure-schedule', icon: CalendarDays },
-      { label: 'Lịch thanh toán NCC', href: '/supplier-payment-schedule', icon: CalendarDays },
-      { label: 'Công nợ NCC', href: '/supplier-debts', icon: HandCoins },
-      { label: 'Lịch điều HDV', href: '/tour-guide-calendar', icon: CalendarDays },
-      { label: 'Quỹ phòng', href: '/room-fund', icon: BedDouble },
-      { label: 'Booking tour', href: '/bookings', icon: FileCheck2 },
-      { label: 'Phiếu điều hành', href: '/operation-vouchers', icon: FileCheck2 },
-      { label: 'Vận hành tour', href: '/operations', icon: ClipboardCheck },
-      { label: 'Tour khách lẻ FIT', href: '/fit-tours', icon: Route },
-      { label: 'Tour đoàn GIT', href: '/git-tours', icon: BriefcaseBusiness },
-      { label: 'LandTour / Combo', href: '/landtours', icon: Landmark },
+      { label: 'Nhà xe', href: '/suppliers/bus', icon: Route, minor: true },
+      { label: 'Chi phí khác', href: '/suppliers/other', icon: ReceiptText, minor: true },
+      { label: 'Villas', href: '/suppliers/villas', icon: Warehouse, minor: true },
+      { label: 'Hộ chiếu', href: '/suppliers/passport', icon: FileText, minor: true },
+      { label: 'Tour Guide', href: '/suppliers/guides', icon: Users, minor: true },
+      { label: 'Series vé', href: '/suppliers/series-tickets', icon: TicketCheck, minor: true },
     ],
   },
   {
@@ -205,85 +169,44 @@ const groups = [
     icon: WalletCards,
     items: [
       { label: 'Tổng quan tài chính', href: '/finance', icon: WalletCards },
-      { label: 'Phiếu thu chờ', href: '/finance?tab=pending', icon: ReceiptText },
+      { label: 'Phiếu thu chờ', href: '/finance?tab=pending', icon: ReceiptText, minor: true },
       { label: 'Phiếu thu', href: '/finance?tab=receipts', icon: ReceiptText },
       { label: 'Phiếu chi', href: '/finance?tab=payments', icon: HandCoins },
-      { label: 'Hoàn tiền khách', href: '/finance?tab=refunds', icon: HandCoins },
+      { label: 'Hoàn tiền khách', href: '/finance?tab=refunds', icon: HandCoins, minor: true },
       { label: 'Hóa đơn VAT', href: '/finance?tab=invoices', icon: FileText },
-      { label: 'Dòng tiền', href: '/finance?tab=cashflow', icon: BarChart3 },
-      { label: 'Công nợ', href: '/finance?tab=debt', icon: WalletCards },
-    ],
-  },
-  {
-    key: 'kpis',
-    title: 'KPIs',
-    icon: BarChart3,
-    items: [
-      { label: 'Tổng quan KPIs', href: '/reports?view=kpis', icon: BarChart3 },
-      { label: 'Hiệu suất nhân viên', href: '/reports?tab=employee-performance', icon: Users },
-      { label: 'Thiết lập KPI', href: '/kpi', icon: Settings },
-    ],
-  },
-  {
-    key: 'commission',
-    title: 'Hoa Hồng',
-    icon: HandCoins,
-    items: [
-      { label: 'Báo cáo hoa hồng', href: '/commission-reports', icon: HandCoins },
-      { label: 'Thiết lập % hoa hồng', href: '/commission-rules', icon: Settings },
-      { label: 'Công nợ hoa hồng', href: '/finance?tab=debt', icon: WalletCards },
-    ],
-  },
-  {
-    key: 'projects',
-    title: 'Dự án & Công việc',
-    icon: BriefcaseBusiness,
-    items: [
-      { label: 'Dự án tour mẫu', href: '/tour-programs', icon: BookOpen },
-      { label: 'Công việc điều hành', href: '/operations', icon: ClipboardCheck },
-      // Internal tasks/projects live in DiDi Work (separate app); link instead of duplicating it here.
-      { label: 'DiDi Work (việc nội bộ)', href: 'https://admin.diditravel.net', icon: BriefcaseBusiness },
-    ],
-  },
-  {
-    key: 'hrm',
-    title: 'HRM',
-    icon: Users,
-    items: [
-      { label: 'Người dùng & vai trò', href: '/security?tab=users', icon: Users },
-      { label: 'Phân quyền nhân sự', href: '/security?tab=roles', icon: ShieldCheck },
-    ],
-  },
-  {
-    key: 'marketing',
-    title: 'Marketing',
-    icon: Bell,
-    items: [
-      { label: 'Chiến dịch khách hàng', href: '/customers?view=campaigns', icon: Bell },
-      { label: 'Tệp khách hàng CRM', href: '/customers', icon: Users },
+      { label: 'Dòng tiền', href: '/finance?tab=cashflow', icon: BarChart3, minor: true },
+      { label: 'Công nợ', href: '/finance?tab=debt', icon: WalletCards, minor: true },
+      { label: 'Công nợ khách hàng', href: '/customer-debts', icon: ReceiptText },
+      { label: 'Nhắc nợ khách hàng', href: '/payment-reminders', icon: ReceiptText },
+      { label: 'Công nợ NCC', href: '/supplier-debts', icon: HandCoins },
+      { label: 'Lịch thanh toán NCC', href: '/supplier-payment-schedule', icon: CalendarDays },
     ],
   },
   {
     key: 'reports',
-    title: 'Báo cáo',
+    title: 'Báo cáo & KPI',
     icon: BarChart3,
     items: [
       { label: 'Báo cáo tổng quan', href: '/reports', icon: BarChart3 },
-      { label: 'Báo cáo tài chính', href: '/finance?tab=cashflow', icon: WalletCards },
-      { label: 'Báo cáo công nợ', href: '/finance?tab=debt', icon: FileText },
+      { label: 'Tổng quan KPIs', href: '/reports?view=kpis', icon: BarChart3 },
+      { label: 'Hiệu suất nhân viên', href: '/reports?tab=employee-performance', icon: Users },
+      { label: 'Báo cáo hoa hồng', href: '/commission-reports', icon: HandCoins },
+      { label: 'Thiết lập KPI', href: '/kpi', icon: Settings },
+      { label: 'Thiết lập % hoa hồng', href: '/commission-rules', icon: Settings },
     ],
   },
   {
     key: 'settings',
-    title: 'Cài đặt hệ thống',
+    title: 'Hệ thống',
     icon: Settings,
     items: [
-      { label: 'Hồ sơ cá nhân', href: '/profile', icon: UserRoundCog },
-      { label: 'Phân quyền', href: '/security', icon: ShieldCheck },
+      { label: 'Người dùng & vai trò', href: '/security?tab=users', icon: Users },
+      { label: 'Phân quyền nhân sự', href: '/security?tab=roles', icon: ShieldCheck },
       { label: 'Cấu hình công ty', href: '/settings/company', icon: Building2 },
       { label: 'Cài đặt Trợ lý AI', href: '/settings/ai', icon: Sparkles },
       { label: 'Ticket hỗ trợ', href: '/support-tickets', icon: LifeBuoy },
-      { label: 'Đăng nhập', href: '/login', icon: LogIn },
+      { label: 'Hồ sơ cá nhân', href: '/profile', icon: UserRoundCog, minor: true },
+      { label: 'Đăng nhập', href: '/login', icon: LogIn, minor: true },
     ],
   },
 ];
@@ -299,7 +222,7 @@ const workflowLinks: Record<string, { label: string; href: string }[]> = Object.
 );
 
 type SearchReader = Pick<URLSearchParams, 'get'>;
-type ShellItem = (typeof groups)[number]['items'][number] & { group: string };
+type ShellItem = MenuItem & { group: string };
 
 function normalizePath(value: string) {
   const [rawPath] = value.split('?');
@@ -539,6 +462,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const active = isRouteActive(item.href, pathname, searchParams, group.items);
+                    if (item.minor && !active) return null;
                     return (
                       <Link key={item.href} href={item.href} prefetch={false} className={active ? 'active' : ''} onClick={() => setOpen(false)}>
                         <Icon size={16} />
