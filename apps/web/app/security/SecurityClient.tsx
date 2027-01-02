@@ -42,6 +42,7 @@ type User = {
   department?: string;
   dataScope?: 'all' | 'branch' | 'department' | 'none';
   lastLoginAt?: string;
+  didiWorkLinked?: boolean;
   roles: { code: string; name: string }[];
   permissions: string[];
 };
@@ -470,6 +471,8 @@ function UserModal({
             <label>Họ và tên<input name="name" required defaultValue={user?.name || ''} autoComplete="name" /></label>
             <label>{creating ? 'Mật khẩu' : 'Mật khẩu mới'}<input name="password" type="password" required={creating} minLength={8} placeholder={creating ? 'Tối thiểu 8 ký tự' : 'Để trống nếu không đổi'} autoComplete="new-password" /></label>
             {!creating ? <label>Trạng thái<select name="status" defaultValue={user?.status || 'ACTIVE'}>{USER_STATUS_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label> : null}
+            {!creating ? <input type="hidden" name="didiWorkLinkedBefore" value={String(Boolean(user?.didiWorkLinked))} /> : null}
+            {!creating ? <label>Đăng nhập bằng DiDi Work<select name="didiWorkLinked" defaultValue={user?.didiWorkLinked ? 'true' : 'false'}><option value="false">Chưa ghép</option><option value="true">Cho phép, theo tên đăng nhập</option></select></label> : null}
           </div>
         </fieldset>
         <fieldset>
@@ -614,6 +617,8 @@ function userPayload(formData: FormData, roles: Role[], creating: boolean) {
     department,
     roleCodes,
     ...(status ? { status } : {}),
+    // Chỉ gửi khi người dùng đổi lựa chọn, để lưu hồ sơ không vô tình bỏ ghép.
+    ...(!creating && formData.get('didiWorkLinked') !== formData.get('didiWorkLinkedBefore') ? { didiWorkLinked: formData.get('didiWorkLinked') === 'true' } : {}),
     ...(password ? { password } : {}),
   };
 }

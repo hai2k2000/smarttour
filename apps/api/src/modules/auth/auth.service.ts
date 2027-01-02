@@ -13,10 +13,11 @@ import { pbkdf2Sync, randomBytes, timingSafeEqual } from 'crypto';
 import { smartTourEnvironment } from '../../config/runtime-env';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthSessionService } from './auth-session.service';
-import { didiWorkSsoConfig } from './auth-sso';
+import { didiWorkDepartmentAccess, didiWorkSsoConfig } from './auth-sso';
 
 type AnyRecord = Record<string, unknown>;
 type SessionRequest = { headers?: Record<string, string | string[] | undefined>; ip?: string };
+type DidiWorkProfile = { username: string; userId?: string; name: string; department: string };
 type PermissionUser = {
   id?: string;
   branch?: string | null;
@@ -78,6 +79,7 @@ const SAFE_USER_SELECT = {
   branch: true,
   department: true,
   lastLoginAt: true,
+  didiWorkLinkedAt: true,
   roles: {
     where: { role: { status: 'ACTIVE' } },
     select: {
@@ -97,6 +99,19 @@ const LOGIN_USER_SELECT = {
   id: true,
   status: true,
   passwordHash: true,
+} satisfies Prisma.UserSelect;
+
+const SSO_USER_SELECT = {
+  id: true,
+  status: true,
+  department: true,
+  didiWorkUserId: true,
+  didiWorkLinkedAt: true,
+  didiWorkDepartment: true,
+  roles: {
+    where: { role: { status: 'ACTIVE' } },
+    select: { role: { select: { code: true } } },
+  },
 } satisfies Prisma.UserSelect;
 
 const ROLE_MANAGEMENT_SELECT = {
@@ -119,6 +134,7 @@ const ROLE_ASSIGNMENT_SELECT = {
   permissions: { select: { permission: true } },
 } satisfies Prisma.RoleSelect;
 
+type SsoUserRow = Prisma.UserGetPayload<{ select: typeof SSO_USER_SELECT }>;
 type SafeUserRow = Prisma.UserGetPayload<{ select: typeof SAFE_USER_SELECT }>;
 type RoleAssignment = Prisma.RoleGetPayload<{ select: typeof ROLE_ASSIGNMENT_SELECT }>;
 type RoleManagementRow = Prisma.RoleGetPayload<{ select: typeof ROLE_MANAGEMENT_SELECT }>;
@@ -231,17 +247,14 @@ export class AuthService {
 
   // Đăng nhập thay mật khẩu khi DiDi Work đã xác nhận người dùng (mã đã được kiểm ở controller).
   // Người DiDi Work vào lần đầu mà SmartTour chưa có tài khoản cùng tên đăng nhập thì tạo luôn, quyền theo phòng ban.
-  async ssoLogin(profile: { username: string; name: string; department: string }, request?: SessionRequest) {
-    const { username } = profile;
-    let user = await this.prisma.user.findFirst({ where: { username }, select: LOGIN_USER_SELECT });
+  // Trả 'confirm' khi SmartTour đã có tài khoản cùng tên mà quản trị chưa cho ghép: trùng tên không đủ để vào tài khoản của người khác.
+  async ssoLogin(profile: DidiWorkProfile, request?: SessionRequest) {
+    const { username, userId: didiWorkUserId } = profile;
+    let user = await this.findDidiWorkUser(username, didiWorkUserId);
     if (!user) {
       if (!profile.name || !/^[a-z0-9][a-z0-9._-]{2,49}$/.test(username)) return null;
-      const department = profile.department.toLowerCase();
-      // Không tự cấp quyền quản trị: phòng ban lạ (kể cả BOD) nhận quyền kinh doanh, quản trị SmartTour nâng quyền sau.
-      const roleCode = department.includes('điều hành') ? 'operation' : department.includes('kế toán') ? 'accounting' : 'sales';
-      // Quyền kinh doanh chỉ xem dữ liệu cùng phòng ban, nên phòng ban phải ghi đúng tên SmartTour đang dùng trên đơn hàng.
-      const smartTourDepartment = roleCode === 'operation' ? 'Điều hành' : roleCode === 'accounting' ? 'Kế toán' : department.includes('kinh doanh') ? 'Nhân viên kinh doanh' : profile.department;
-      const role = await this.prisma.role.findFirst({ where: { code: roleCode, status: 'ACTIVE' }, select: { id: true } });
+      const access = didiWorkDepartmentAccess(profile.department);
+      const role = await this.prisma.role.findFirst({ where: { code: access.roleCode, status: 'ACTIVE' }, select: { id: true } });
       if (!role) return null;
       // shortcut: chi nhánh lấy theo tài khoản SmartTour lâu nhất (hiện chỉ có một chi nhánh); có nhiều chi nhánh thì DiDi Work phải gửi kèm.
       const oldest = await this.prisma.user.findFirst({ where: { status: 'ACTIVE' }, orderBy: { createdAt: 'asc' }, select: { branch: true } });
@@ -254,31 +267,81 @@ export class AuthService {
             // Mật khẩu ngẫu nhiên không ai biết: tài khoản này chỉ vào qua DiDi Work.
             passwordHash: this.hashPassword(randomBytes(32).toString('base64url')),
             branch: oldest?.branch ?? null,
-            department: smartTourDepartment || null,
+            department: access.department,
+            didiWorkUserId: didiWorkUserId ?? null,
+            didiWorkLinkedAt: new Date(),
+            didiWorkDepartment: profile.department || null,
             roles: { create: { roleId: role.id } },
           },
-          select: LOGIN_USER_SELECT,
+          select: SSO_USER_SELECT,
         });
-        await this.audit(this.prisma, user.id, 'CREATE', 'User', user.id, { via: 'didi-work', roleCodes: [roleCode] });
+        await this.audit(this.prisma, user.id, 'CREATE', 'User', user.id, { via: 'didi-work', roleCodes: [access.roleCode] });
       } catch (error) {
         // Hai lần vào cùng lúc: lần sau dùng tài khoản lần trước vừa tạo.
         if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
-        user = await this.prisma.user.findFirst({ where: { username }, select: LOGIN_USER_SELECT });
+        user = await this.findDidiWorkUser(username, didiWorkUserId);
       }
     }
     if (!user || user.status !== 'ACTIVE') return null;
-    const userId = user.id;
+    // Tài khoản này đã ghép với một người DiDi Work khác.
+    if (didiWorkUserId && user.didiWorkUserId && user.didiWorkUserId !== didiWorkUserId) return null;
+    if (!user.didiWorkLinkedAt) return 'confirm' as const;
+    const current = user;
     return this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
-      await this.audit(tx, userId, 'LOGIN', 'User', userId, { via: 'didi-work', sessionIssued: true });
-      return this.sessionResponse(tx, userId, request);
+      // Ghép có điều kiện: hai người cùng vào lần đầu thì chỉ một người được ghép.
+      const linked = await tx.user.updateMany({
+        where: {
+          id: current.id,
+          status: 'ACTIVE',
+          didiWorkLinkedAt: { not: null },
+          ...(didiWorkUserId ? { OR: [{ didiWorkUserId: null }, { didiWorkUserId }] } : {}),
+        },
+        data: {
+          lastLoginAt: new Date(),
+          ...(didiWorkUserId ? { didiWorkUserId } : {}),
+          ...(profile.department ? { didiWorkDepartment: profile.department } : {}),
+        },
+      });
+      if (!linked.count) return null;
+      if (profile.department && current.didiWorkDepartment && current.didiWorkDepartment !== profile.department) {
+        await this.syncDidiWorkDepartment(tx, current, profile.department);
+      }
+      await this.audit(tx, current.id, 'LOGIN', 'User', current.id, { via: 'didi-work', sessionIssued: true });
+      return this.sessionResponse(tx, current.id, request);
     });
   }
 
-  async revokeSsoSessions(username: string) {
-    const user = username ? await this.prisma.user.findFirst({ where: { username }, select: { id: true } }) : null;
-    if (!user) return { revoked: false };
-    await this.sessions.revokeUserSessions(user.id);
+  private async findDidiWorkUser(username: string, didiWorkUserId?: string) {
+    const linked = didiWorkUserId ? await this.prisma.user.findUnique({ where: { didiWorkUserId }, select: SSO_USER_SELECT }) : null;
+    return linked ?? this.prisma.user.findFirst({ where: { username }, select: SSO_USER_SELECT });
+  }
+
+  // Người này đã chuyển phòng bên DiDi Work. Chỉ đổi phần do kết nối tự cấp; phòng ban hay vai trò quản trị SmartTour đã chỉnh tay thì giữ nguyên.
+  private async syncDidiWorkDepartment(tx: Prisma.TransactionClient, user: SsoUserRow, department: string) {
+    const before = didiWorkDepartmentAccess(user.didiWorkDepartment || '');
+    const after = didiWorkDepartmentAccess(department);
+    const roleCodes = user.roles.map((row) => row.role.code);
+    const autoRole = roleCodes.length === 1 && roleCodes[0] === before.roleCode;
+    const autoDepartment = user.department === before.department;
+    if (!autoRole || !autoDepartment) return;
+    const role = await tx.role.findFirst({ where: { code: after.roleCode, status: 'ACTIVE' }, select: { id: true } });
+    if (!role) return;
+    await tx.user.update({ where: { id: user.id }, data: { department: after.department } });
+    if (after.roleCode !== before.roleCode) {
+      await tx.userRole.deleteMany({ where: { userId: user.id } });
+      await tx.userRole.create({ data: { userId: user.id, roleId: role.id } });
+    }
+    await this.audit(tx, user.id, 'UPDATE', 'User', user.id, {
+      via: 'didi-work',
+      changes: { department: { before: user.department, after: after.department } },
+      roleChanges: this.arrayChanges(roleCodes, [after.roleCode]),
+    });
+  }
+
+  async revokeSsoSessions({ username, userId, before }: { username: string; userId?: string; before?: Date }) {
+    const user = username || userId ? await this.findDidiWorkUser(username, userId) : null;
+    if (!user?.didiWorkLinkedAt || (userId && user.didiWorkUserId && user.didiWorkUserId !== userId)) return { revoked: false };
+    await this.sessions.revokeUserSessions(user.id, undefined, before);
     await this.audit(this.prisma, user.id, 'LOGOUT', 'User', user.id, { via: 'didi-work', allSessions: true });
     return { revoked: true };
   }
@@ -404,6 +467,7 @@ export class AuthService {
     const nextPassword = dto.password === undefined ? undefined : this.requiredSecret(dto.password, 'Cần nhập mật khẩu');
     const nextStatus = dto.status === undefined ? undefined : this.normalizeStatus(dto.status, USER_STATUSES, 'trạng thái người dùng');
     const nextName = dto.name === undefined ? undefined : this.requiredText(dto.name, 'Cần nhập họ tên');
+    const nextLinked = typeof dto.didiWorkLinked === 'boolean' ? dto.didiWorkLinked : undefined;
     const profileData = this.userProfileData(dto);
     if (nextPassword) this.assertPasswordPolicy(nextPassword);
 
@@ -419,6 +483,7 @@ export class AuthService {
         this.assertRoleScope(roles, nextBranch, nextDepartment);
         this.assertAssignableRoles(actor, roles);
 
+        const unlinked = nextLinked === false && Boolean(current.didiWorkLinkedAt);
         let nextUsername: string | undefined;
         if (dto.username !== undefined) {
           nextUsername = this.optionalUsername(dto.username) || undefined;
@@ -441,11 +506,14 @@ export class AuthService {
             ...(dto.branch !== undefined ? { branch: nextBranch } : {}),
             ...(dto.department !== undefined ? { department: nextDepartment } : {}),
             ...(nextPassword ? { passwordHash: this.hashPassword(nextPassword) } : {}),
+            // Ghép: người DiDi Work cùng tên vào lần tới được nhận tài khoản này. Bỏ ghép: xoá người đã ghép.
+            ...(nextLinked === true && !current.didiWorkLinkedAt ? { didiWorkLinkedAt: new Date() } : {}),
+            ...(unlinked ? { didiWorkLinkedAt: null, didiWorkUserId: null, didiWorkDepartment: null } : {}),
           },
           select: SAFE_USER_SELECT,
         });
 
-        if (nextPassword || (nextStatus !== undefined && nextStatus !== 'ACTIVE')) {
+        if (nextPassword || unlinked || (nextStatus !== undefined && nextStatus !== 'ACTIVE')) {
           await this.sessions.revokeUserSessions(id, tx);
         }
         const before = this.userAuditSnapshot(current);
@@ -458,7 +526,8 @@ export class AuthService {
           after,
           roleChanges: this.arrayChanges(before.roleCodes, after.roleCodes),
           passwordChanged: Boolean(nextPassword),
-          sessionsRevoked: Boolean(nextPassword || (nextStatus !== undefined && nextStatus !== 'ACTIVE')),
+          didiWorkLinked: { before: Boolean(current.didiWorkLinkedAt), after: Boolean(user.didiWorkLinkedAt) },
+          sessionsRevoked: Boolean(nextPassword || unlinked || (nextStatus !== undefined && nextStatus !== 'ACTIVE')),
         });
         return this.safeUser(user);
       });
@@ -704,6 +773,7 @@ export class AuthService {
       branch: user.branch,
       department: user.department,
       dataScope,
+      didiWorkLinked: Boolean(user.didiWorkLinkedAt),
       lastLoginAt: user.lastLoginAt,
       roles,
       permissions,

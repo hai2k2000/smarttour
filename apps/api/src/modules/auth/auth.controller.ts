@@ -107,6 +107,7 @@ export class AuthController {
     const profile = verifyDidiWorkSsoCode(code, state, config.secret);
     if (!profile) return response.redirect(302, `${web}/login?sso=invalid`);
     const result = await this.service.ssoLogin(profile, { headers: request.headers, ip });
+    if (result === 'confirm') return response.redirect(302, `${web}/login?sso=confirm`);
     if (!result) return response.redirect(302, `${web}/login?sso=unlinked`);
     this.setSessionCookie(response, result);
     return response.redirect(302, `${web}/login?sso=done`);
@@ -116,11 +117,15 @@ export class AuthController {
   @Post('sso/didi-work/revoke')
   @Public()
   @HttpCode(200)
-  didiWorkRevoke(@Headers('authorization') authorization: string | undefined, @Body() body: { username?: unknown }) {
+  didiWorkRevoke(@Headers('authorization') authorization: string | undefined, @Body() body: { username?: unknown; userId?: unknown; before?: unknown }) {
     const config = didiWorkSsoConfig();
     if (!config) throw new NotFoundException('Chưa cấu hình kết nối DiDi Work');
     if (!verifyDidiWorkServiceToken(authorization, config.secret)) throw new UnauthorizedException('Token DiDi Work không hợp lệ');
-    return this.service.revokeSsoSessions(typeof body?.username === 'string' ? body.username.toLowerCase() : '');
+    return this.service.revokeSsoSessions({
+      username: typeof body?.username === 'string' ? body.username.toLowerCase() : '',
+      userId: typeof body?.userId === 'string' ? body.userId : undefined,
+      before: typeof body?.before === 'number' && Number.isFinite(body.before) && body.before > 0 ? new Date(Math.min(body.before, Date.now())) : undefined,
+    });
   }
 
   // Lối sang DiDi Work từ menu SmartTour.

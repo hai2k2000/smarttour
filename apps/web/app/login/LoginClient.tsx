@@ -20,6 +20,8 @@ export default function LoginClient({ ssoOnly = false }: { ssoOnly?: boolean }) 
       window.location.replace(DEFAULT_AFTER_LOGIN_PATH);
     } else if (sso === 'unlinked') {
       setMessage('Tài khoản SmartTour của bạn đang bị khoá hoặc chưa tạo được. Hãy báo quản trị.');
+    } else if (sso === 'confirm') {
+      setMessage('SmartTour đã có tài khoản trùng tên đăng nhập và chưa ghép với DiDi Work. Nhờ quản trị SmartTour mở người dùng đó và bật Đăng nhập bằng DiDi Work.');
     } else if (sso === 'invalid') {
       setMessage('Phiên đăng nhập từ DiDi Work không hợp lệ hoặc đã hết hạn, hãy thử lại.');
     }
