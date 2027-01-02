@@ -54,10 +54,11 @@ export class AuthSessionService {
     });
   }
 
-  async revokeUserSessions(userId: string, tx?: Prisma.TransactionClient) {
+  // before: chỉ thoát các phiên mở trước thời điểm này (lệnh gửi lại muộn không được thoát phiên mới).
+  async revokeUserSessions(userId: string, tx?: Prisma.TransactionClient, before?: Date) {
     const client = tx || this.prisma;
     await client.userSession.updateMany({
-      where: { userId, revokedAt: null },
+      where: { userId, revokedAt: null, ...(before ? { createdAt: { lt: before } } : {}) },
       data: { revokedAt: new Date() },
     });
   }

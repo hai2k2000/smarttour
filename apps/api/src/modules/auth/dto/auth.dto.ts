@@ -1,4 +1,4 @@
-import { ArrayNotEmpty, IsArray, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 const userStatuses = ['ACTIVE', 'INACTIVE', 'LOCKED'] as const;
 const roleStatuses = ['ACTIVE', 'INACTIVE'] as const;
@@ -192,6 +192,10 @@ export class UpdateAuthUserDto extends UserProfileDto {
   @MinLength(8)
   @MaxLength(128)
   password?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  didiWorkLinked?: boolean;
 
   @IsOptional()
   @IsIn(userStatuses)

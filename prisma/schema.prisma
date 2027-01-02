@@ -359,6 +359,12 @@ model User {
   branch       String?
   department   String?
   lastLoginAt  DateTime?
+  /// Id người dùng DiDi Work đã ghép với tài khoản này; người khác trùng tên đăng nhập không vào được.
+  didiWorkUserId     String?   @unique
+  /// Có giá trị = được phép vào bằng DiDi Work. Tài khoản có sẵn phải được quản trị cho ghép trước.
+  didiWorkLinkedAt   DateTime?
+  /// Phòng ban DiDi Work gửi lần gần nhất, để biết khi nào người này chuyển phòng.
+  didiWorkDepartment String?
   roles        UserRole[]
   sessions     UserSession[]
   receiptsToApprove FinanceReceipt[] @relation("FinanceReceiptApprover")

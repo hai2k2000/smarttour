@@ -18,14 +18,14 @@ export function cookieValue(header: string | string[] | undefined, name: string)
   return found ? found.slice(name.length + 1) : undefined;
 }
 
-// Trả tên đăng nhập SmartTour (kèm họ tên, phòng ban bên DiDi Work) nếu mã đúng chữ ký, còn hạn, đúng state của trình duyệt này và chưa dùng; ngược lại trả null.
+// Trả tên đăng nhập SmartTour (kèm id, họ tên, phòng ban bên DiDi Work) nếu mã đúng chữ ký, còn hạn, đúng state của trình duyệt này và chưa dùng; ngược lại trả null.
 export function verifyDidiWorkSsoCode(code: unknown, state: string | undefined, secret: string, now = Date.now()) {
   const [payload, signature, extra] = String(code || '').split('.');
   if (!payload || !signature || extra !== undefined || !state) return null;
   const expected = createHmac('sha256', secret).update(payload).digest();
   const actual = Buffer.from(signature, 'base64url');
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-  let data: { aud?: unknown; username?: unknown; name?: unknown; department?: unknown; state?: unknown; jti?: unknown; exp?: unknown };
+  let data: { aud?: unknown; sub?: unknown; username?: unknown; name?: unknown; department?: unknown; state?: unknown; jti?: unknown; exp?: unknown };
   try {
     data = JSON.parse(Buffer.from(payload, 'base64url').toString());
   } catch {
@@ -47,10 +47,22 @@ export function verifyDidiWorkSsoCode(code: unknown, state: string | undefined, 
   if (used.has(data.jti)) return null;
   used.set(data.jti, data.exp);
   return {
+    // Bản DiDi Work cũ chưa gửi sub.
+    userId: typeof data.sub === 'string' && data.sub ? data.sub.slice(0, 80) : undefined,
     username: data.username.toLowerCase(),
     name: typeof data.name === 'string' ? data.name.trim().slice(0, 120) : '',
     department: typeof data.department === 'string' ? data.department.trim().slice(0, 120) : '',
   };
+}
+
+// Quyền và phòng ban SmartTour cho người đến từ một phòng ban DiDi Work.
+// Không tự cấp quyền quản trị: phòng ban lạ (kể cả BOD) nhận quyền kinh doanh, quản trị SmartTour nâng quyền sau.
+export function didiWorkDepartmentAccess(name: string) {
+  const department = name.toLowerCase();
+  const roleCode = department.includes('điều hành') ? 'operation' : department.includes('kế toán') ? 'accounting' : 'sales';
+  // Quyền kinh doanh chỉ xem dữ liệu cùng phòng ban, nên phòng ban phải ghi đúng tên SmartTour đang dùng trên đơn hàng.
+  const smartTourDepartment = roleCode === 'operation' ? 'Điều hành' : roleCode === 'accounting' ? 'Kế toán' : department.includes('kinh doanh') ? 'Nhân viên kinh doanh' : name;
+  return { roleCode, department: smartTourDepartment || null };
 }
 
 // DiDi Work gọi API SmartTour bằng token ký cùng khoá chung, sống 60 giây; chỉ dùng cho các cổng đọc dành riêng cho DiDi Work.
